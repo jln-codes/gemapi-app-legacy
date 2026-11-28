@@ -2,6 +2,8 @@
 
 **Proposition pour validation.** Le gestionnaire actuel garde ses cases, ses dépliants, son ordre de dessin, la sélection Leaflet et le lien vers Base. Les changements portent sur les entrées que l’utilisateur peut activer et sur l’identité des objets au clic. Le shell technique livré par INIT-06B reste celui qui s’exécute aujourd’hui.
 
+**Rectification sur les systèmes d’endiguement.** Conserver leur entrée de menu, le panneau Patrimoine, la sélection de leurs descendants, le zoom et la navigation Carte ↔ Base. Les 16 représentations ci-dessous décrivent les sources disponibles en v0.6.1. La représentation cartographique des systèmes reste à examiner après validation de leur définition métier. INIT-07B et INIT-07C sont suspendus.
+
 ## Du gestionnaire hérité au gestionnaire proposé
 
 | Avant dans Carte | Décision | Après proposé |

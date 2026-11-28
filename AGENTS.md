@@ -2,6 +2,8 @@
 
 **Chantiers terminés sur `development`.** INIT-00 figure dans `b9fe3b1`. Le bilan `e0240ff` clôt INIT-01 à INIT-04. Le bilan `56c1f49` clôt INIT-05, INIT-06 et QGIS-01, issus de la livraison SIG `90bf36947be15f834905f20f73148adc9c45d197`. PUBLICATION-01 a achevé la préparation locale de la publication à `1d417bd`. L’étude INIT-06B est archivée à `9e2a29a`. La révision applicative `be358bc` met en œuvre le [contrat d’authentification](docs/GEMAPI-AUTH.md).
 
+**Point d’arrêt après INIT-07A.** INIT-07B et INIT-07C sont suspendus. Conserver les composants hérités des systèmes d’endiguement et leurs témoins. Leur absence du modèle v0.6.1 est un oubli de conception. Le responsable du projet doit valider la nouvelle définition de cette famille avant toute modification du modèle. [Feuille de route](docs/GEMAPI-ROADMAP.md)
+
 ## Périmètre et sources
 
 - Travailler dans gemapi-dev, dépôt Git indépendant. Consulter digues-app et le worktree gemapi-app-sirs en lecture seule. Préserver leur branche et leur état local. Ne pas lancer chez eux de tests, de génération, d’installation ou de commande de synchronisation susceptible d’écrire.

@@ -96,6 +96,12 @@ L’option A validée affecte une connexion SCRAM physique à chaque session, da
 
 Pour toute évolution du modèle métier ou des permissions communes, analyser l’impact sur le SQL unique, le Mermaid, la documentation, les données de démonstration, la webapp, le plugin QGIS et le générateur QGZ. Adapter et qualifier les composants concernés avant validation. Préserver les périmètres Apache 2.0 du socle web et GPL-2.0-or-later des apports originaux du plugin.
 
+### Préalable à INIT-07B et INIT-07C — Réintégrer les systèmes d’endiguement
+
+**INIT-07B et INIT-07C sont suspendus.** Le responsable du projet a identifié un oubli de conception en v0.6.1. Les propositions INIT-07A concernant les systèmes d’endiguement ne sont pas validées. Conserver les entrées Carte et Base, les fiches, formulaires, routes API, catalogues, composants de navigation et tests hérités de digues-app.
+
+Le chantier préalable doit d’abord soumettre la nouvelle définition métier au responsable du projet. Toute modification du modèle attend sa validation explicite. Les champs et parcours hérités documentent l’existant. La définition des attributs, des rattachements, des cardinalités et de la localisation reste ouverte. Après validation, appliquer l’analyse d’impact du modèle commun ci-dessus et réexaminer les propositions de consultation concernées avant la reprise des travaux web.
+
 ### 07 — Relier les couches et vues de consultation
 
 **Objectif et périmètre.** Pour chaque parcours de lecture validé, relier catalogue de couches, requête SQL, API/GeoJSON, filtres, légende, fiche Base, relations et sélection Carte/Base. Raccorder les services territoriaux, les masques LiDAR et les exports de lecture retenus.
