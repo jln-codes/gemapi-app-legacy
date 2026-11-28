@@ -147,7 +147,7 @@ class Sessions:
             self._close(key, session)
 
     @contextmanager
-    def transaction(self, token, *, expected=None, activity=False):
+    def transaction(self, token, *, expected=None, activity=False, readonly=False):
         key = digest(token)
         with self.lock:
             session = self.active.get(key)
@@ -166,6 +166,8 @@ class Sessions:
                 if conn.info.transaction_status != TransactionStatus.IDLE:
                     raise database.DatabaseUnavailable
                 with conn.transaction():
+                    if readonly:
+                        conn.execute("SET TRANSACTION READ ONLY")
                     database.check_admission(conn, session.login, session.schema)
                     yield session
                     if session.revoked or self.expired(session):

@@ -272,7 +272,13 @@ class Fixture:
         routes = next(ast.literal_eval(node.value) for node in module.body if isinstance(node, ast.Assign)
                       and node.targets[0].id == "PROTECTED_ROUTES")
         assert len(routes) == 144
-        for method, template in routes:
+        # Le manifeste chargé dans l’image identifie exactement la frontière de Carte.
+        payload = docker("exec", self.app, "python", "-c",
+                         "import json; from digues_webapp.map_routes import OPEN_HISTORICAL; "
+                         "print(json.dumps(sorted(OPEN_HISTORICAL)))")
+        opened = {tuple(pair) for pair in json.loads(payload)}
+        assert len(opened) == 28 and opened <= routes.keys()
+        for method, template in routes.keys() - opened:
             path = re.sub(r"\{[^}]+\}", "50bfe115-8e16-4899-bbf4-5917c03e18f9", template)
             client.request(path, method=method, status=403)
         siblings = [self.browser() for _ in range(2)]

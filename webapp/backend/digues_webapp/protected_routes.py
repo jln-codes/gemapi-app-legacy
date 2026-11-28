@@ -159,6 +159,8 @@ def access_closed():
     raise HTTPException(403, "Les accès protégés sont fermés.", headers={"Cache-Control": "no-store"})
 
 
-def register_closed_routes(app):
+def register_closed_routes(app, opened=()):
     for method, path in PROTECTED_ROUTES:
+        if (method, path) in opened:
+            continue
         app.add_api_route(path, access_closed, methods=[method], include_in_schema=False)

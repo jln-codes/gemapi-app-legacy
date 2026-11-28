@@ -1,0 +1,643 @@
+"""Projections de consultation de Carte. Les noms SQL proviennent de ce catalogue fermé."""
+
+from dataclasses import dataclass
+from math import isfinite
+
+from fastapi import HTTPException
+from psycopg.rows import dict_row
+
+from .database import quote_identifier
+
+
+@dataclass(frozen=True)
+class Family:
+    title: str
+    label: str
+    fields: str
+    geom: str = ""
+    view: str = ""
+    path: str = ""
+    parameter: str = "identifier"
+
+
+FAMILIES = {
+    "communes": Family("Communes", "nom", "insee nom", "geom"),
+    "cours_eau": Family(
+        "Cours d’eau", "nom", "nom type_ecoulement direction section valide source", "geom"
+    ),
+    "systemes": Family(
+        "Systèmes d’endiguement",
+        "libelle",
+        "libelle designation classement niveau_protection population_protegee commentaire valid version",
+        path="systemes-endiguement",
+        parameter="systeme_id",
+    ),
+    "digues": Family(
+        "Digues", "nom", "nom identifiant_externe commentaire", path="digues", parameter="digue_id"
+    ),
+    "digues_reperes": Family(
+        "Repères de digues",
+        "digue_nom",
+        "digue_nom riviere_nom rive debut_fraction fin_fraction etat_referentiel digue_id",
+        "geom",
+        "digues_carte",
+    ),
+    "troncons": Family(
+        "Tronçons",
+        "designation",
+        "designation type_troncon_id typologie_troncon_id date_debut date_fin commentaire valid version digue_id",
+        "geometry",
+        path="troncons",
+        parameter="troncon_id",
+    ),
+    "ah": Family("Aménagements hydrauliques", "nom", "nom", path="amenagements-hydrauliques"),
+    "ah_ouvrage": Family("Ouvrages d’aménagement", "nom", "nom ah_id", "geom"),
+    "ah_stockage": Family(
+        "Zones de stockage", "nom", "nom categorie surface_ha ah_id", "geom", path="zones-stockage"
+    ),
+    "ah_sections": Family(
+        "Sections référencées",
+        "etat_reference",
+        "etat_reference debut_fraction fin_fraction commentaire revision_validation",
+        "geom",
+        "ah_sections_carte",
+    ),
+    "sites_terrestres": Family("Sites terrestres", "nom", "nom", "geom"),
+    "vegetation": Family(
+        "Végétation",
+        "designation",
+        "designation famille_vegetation commentaire date_debut date_fin",
+        "geometry",
+        path="vegetation",
+    ),
+    "mobilier": Family(
+        "Mobilier",
+        "designation",
+        "designation type_id commentaire date_debut date_fin",
+        "geometry",
+        path="mobilier",
+        parameter="mobilier_id",
+    ),
+    "cheminements": Family(
+        "Cheminements",
+        "designation",
+        "designation type_cheminement_id commentaire date_debut date_fin",
+        "geometry",
+        path="cheminements",
+    ),
+    "ouvrages_hydrauliques": Family(
+        "Ouvrages hydrauliques", "designation", "designation type_id commentaire longueur valid", "geometry"
+    ),
+    "ouvrages_particuliers": Family(
+        "Ouvrages particuliers",
+        "designation",
+        "designation type_id commentaire date_debut date_fin valid",
+        "geometry",
+        path="ouvrages-particuliers",
+    ),
+    "equipements_mesure": Family(
+        "Équipements de mesure",
+        "designation",
+        "designation type_id commentaire dimension_horizontale dimension_verticale valid",
+        "geometry",
+        path="equipements-mesure",
+    ),
+    "prestations": Family(
+        "Prestations",
+        "intitule",
+        "intitule statut_id quantite unite date_debut date_fin description origine_mesures longueur_m surface_m2",
+        "geom",
+        "prestations_carte",
+        "prestations",
+    ),
+    "desordres": Family(
+        "Désordres",
+        "designation",
+        "designation type_desordre_id categorie_desordre_id date_debut date_fin commentaire lieu_dit valid version",
+        "geometry",
+        path="desordres",
+        parameter="desordre_id",
+    ),
+    "observations": Family(
+        "Observations",
+        "designation",
+        "designation date_observation observateur urgence_id evolution suite valid",
+        path="observations",
+        parameter="observation_id",
+    ),
+    "photos": Family(
+        "Photographies",
+        "designation",
+        "designation date_photo commentaire photographe",
+        path="photos",
+        parameter="photo_id",
+    ),
+}
+LAYERS = {key for key, spec in FAMILIES.items() if spec.geom}
+INITIAL = ("cours_eau", "troncons", "ah_ouvrage", "ah_stockage", "sites_terrestres")
+
+# Relations métier retenues, y compris les alternatives de rattachement et les associations N:N.
+PARENTS = {
+    "digues": {"systeme_endiguement_id": "systemes"},
+    "troncons": {"digue_id": "digues"},
+    "digues_reperes": {"digue_id": "digues", "riviere_id": "cours_eau"},
+    "ah_sections": {"ah_id": "ah", "cours_eau_id": "cours_eau"},
+    "ah_stockage": {"ah_id": "ah"},
+    "ah_ouvrage": {"ah_id": "ah"},
+    "ouvrages_particuliers": {"troncon_id": "troncons"},
+    "equipements_mesure": {"troncon_id": "troncons"},
+    "ouvrages_hydrauliques": {
+        "troncon_id": "troncons",
+        "ah_ouvrage_id": "ah_ouvrage",
+        "ah_stockage_id": "ah_stockage",
+    },
+    "photos": {"observation_id": "observations"},
+}
+LAND = {
+    "troncon_id": "troncons",
+    "ah_ouvrage_id": "ah_ouvrage",
+    "ah_stockage_id": "ah_stockage",
+    "site_terrestre_id": "sites_terrestres",
+    "ah_section_id": "ah_sections",
+}
+for family in ("vegetation", "mobilier", "cheminements"):
+    PARENTS[family] = LAND
+TARGETS = {
+    **LAND,
+    "mobilier_id": "mobilier",
+    "cheminement_id": "cheminements",
+    "vegetation_id": "vegetation",
+}
+PARENTS["desordres"] = {**TARGETS, "digue_id": "digues"}
+PARENTS["prestations"] = {**TARGETS, "digue_id": "digues", "cours_eau_id": "cours_eau"}
+PARENTS["observations"] = {
+    **TARGETS,
+    "desordre_id": "desordres",
+    "ouvrage_hydraulique_id": "ouvrages_hydrauliques",
+    "equipement_mesure_id": "equipements_mesure",
+    "ouvrage_particulier_id": "ouvrages_particuliers",
+}
+LINKS = [
+    ("prestations__ah", "prestation_id", "prestations", "ah_id", "ah"),
+    (
+        "prestations__sites_terrestres",
+        "prestation_id",
+        "prestations",
+        "site_terrestre_id",
+        "sites_terrestres",
+    ),
+]
+for table, col in (
+    ("equipements_mesure", "equipement_mesure_id"),
+    ("ouvrages_particuliers", "ouvrage_particulier_id"),
+    ("ouvrages_hydrauliques", "ouvrage_hydraulique_id"),
+):
+    LINKS.append((table + "__desordres", col, table, "desordre_id", "desordres"))
+for col, target in (
+    ("cheminement_id", "cheminements"),
+    ("autre_ouvrage_hydraulique_id", "ouvrages_hydrauliques"),
+    ("ouvrage_particulier_id", "ouvrages_particuliers"),
+    ("equipement_mesure_id", "equipements_mesure"),
+    ("berge_id", "troncons"),
+    ("digue_id", "digues"),
+):
+    LINKS.append(
+        (
+            "ouvrages_hydrauliques__objets_lies",
+            "ouvrage_hydraulique_id",
+            "ouvrages_hydrauliques",
+            col,
+            target,
+        )
+    )
+
+
+def fail(status, detail):
+    raise HTTPException(status, detail, headers={"Cache-Control": "private, no-store"})
+
+
+def bounds(value):
+    if value is None:
+        return None
+    try:
+        west, south, east, north = map(float, value.split(","))
+        if (
+            all(map(isfinite, (west, south, east, north)))
+            and -180 <= west < east <= 180
+            and -90 <= south < north <= 90
+        ):
+            return [west, south, east, north]
+    except ValueError:
+        pass
+    fail(422, "Emprise WGS84 invalide.")
+
+
+class MapReader:
+    def __init__(self, session):
+        self.db = session.connection
+        self.schema = quote_identifier(session.schema)
+
+    def source(self, family):
+        return f"{self.schema}.{FAMILIES[family].view or family}"
+
+    def rows(self, query, args=None):
+        with self.db.cursor(row_factory=dict_row) as cur:
+            cur.execute(query, args)
+            return cur.fetchall()
+
+    def location(self, family):
+        if family == "prestations":
+            return "CASE WHEN t.origine_mesures='Prestation' THEN 'propre' ELSE 'rattachement' END"
+        return "'référence'" if family in ("digues_reperes", "ah_sections") else "'propre'"
+
+    def observation_location(self, family):
+        """La cible unique de l’observation fournit sa géométrie réelle, y compris pour sa photo."""
+        observation = "t" if family == "observations" else "observation"
+        parts = []
+        for fk, key in PARENTS["observations"].items():
+            column = FAMILIES[key].geom
+            parts.append(
+                f"SELECT '{key}' AS famille, obj.id,obj.{column} AS geom FROM {self.source(key)} obj "
+                f"WHERE obj.id={observation}.{fk}"
+            )
+        joins = (
+            ""
+            if family == "observations"
+            else f"JOIN {self.schema}.observations observation ON observation.id=t.observation_id "
+        )
+        return joins + " LEFT JOIN LATERAL (" + " UNION ALL ".join(parts) + ") cible ON true"
+
+    def territorial_match(self, family):
+        column = FAMILIES[family].geom
+        shapes = []
+        if column:
+            shapes = [f"SELECT t.{column} AS geom"]
+        elif family in ("observations", "photos"):
+            join = self.observation_location(family)
+            # Une ligne de départ permet de conserver les références corrélées au sujet.
+            shapes = [f"SELECT cible.geom FROM (VALUES (1)) anchor(n) {join}"]
+        elif family in ("systemes", "digues", "ah"):
+            shapes = [self.children_sql(family, "t.id")]
+        if not shapes:
+            return "FALSE"
+        return (
+            f"EXISTS (SELECT FROM {self.schema}.communes c WHERE c.insee=ANY(%(communes)s) AND "
+            "EXISTS (SELECT FROM ("
+            + " UNION ALL ".join(shapes)
+            + ") geo WHERE ST_Intersects(c.geom,geo.geom)))"
+        )
+
+    def filters(self, family, bbox, communes, archives):
+        spec = FAMILIES[family]
+        predicates, args = [], {}
+        if family == "desordres" and not archives:
+            predicates.append("t.date_fin IS NULL")
+        if bbox:
+            predicates.append(
+                f"ST_Intersects(t.{spec.geom}, ST_Transform(ST_MakeEnvelope(%(w)s,%(s)s,%(e)s,%(n)s,4326),3950))"
+            )
+            args.update(zip(("w", "s", "e", "n"), bbox))
+        if communes:
+            if len(communes) > 100:
+                fail(422, "Trop de communes.")
+            predicates.append(self.territorial_match(family))
+            args["communes"] = communes
+        return predicates, args
+
+    def reference_labels(self, family):
+        references = {
+            "troncons": [
+                ("type_troncon_id", "types_troncon"),
+                ("typologie_troncon_id", "typologies_troncon"),
+            ],
+            "desordres": [
+                ("type_desordre_id", "types_desordre"),
+                ("categorie_desordre_id", "categories_desordre"),
+            ],
+            "observations": [("urgence_id", "urgences")],
+            "mobilier": [("type_id", "types_mobilier")],
+            "cheminements": [("type_cheminement_id", "types_cheminement")],
+            "equipements_mesure": [("type_id", "types_equipement_mesure")],
+            "ouvrages_hydrauliques": [("type_id", "types_ouvrage_hydraulique")],
+            "ouvrages_particuliers": [("type_id", "types_ouvrage_particulier")],
+        }
+        fields, joins = [], []
+        for key, table in references.get(family, []):
+            fields.append(f"{table}.libelle AS {key.removesuffix('_id')}")
+            joins.append(f"LEFT JOIN {self.schema}.{table} {table} ON {table}.id=t.{key}")
+        return fields, " ".join(joins)
+
+    def projection(self, family):
+        spec = FAMILIES[family]
+        columns = [f"t.{field}" for field in spec.fields.split()]
+        joins = ""
+        if family == "desordres":
+            joins = f"""LEFT JOIN LATERAL (SELECT o.id, o.urgence_id FROM {self.schema}.observations o
+                WHERE o.desordre_id=t.id ORDER BY o.date_observation DESC,o.id DESC LIMIT 1) obs ON true"""
+            joins += f" LEFT JOIN {self.schema}.urgences u ON u.id=obs.urgence_id"
+            columns.extend(
+                [
+                    "obs.id AS derniere_observation_id",
+                    "obs.urgence_id AS dernier_niveau_urgence_id",
+                    "CASE WHEN obs.id IS NULL THEN 'Sans observation' ELSE coalesce(u.libelle,'Non renseignée') END AS urgence_recente",
+                ]
+            )
+        if family == "prestations":
+            joins = f"JOIN {self.schema}.statuts_prestations st ON st.id=t.statut_id"
+            columns.append("st.libelle AS statut")
+        return ", ".join(columns), joins
+
+    def features(self, family, bbox, communes, archives, cursor, limit):
+        if family not in LAYERS:
+            fail(404, "Couche inconnue.")
+        spec = FAMILIES[family]
+        where, args = self.filters(family, bbox, communes, archives)
+        where.append(f"t.{spec.geom} IS NOT NULL")
+        if cursor:
+            where.append("t.id > %(cursor)s")
+            args["cursor"] = cursor
+        fields, joins = self.projection(family)
+        rows = self.rows(
+            f"""SELECT t.id, ST_AsGeoJSON(ST_Transform(t.{spec.geom},4326))::json AS geometry,
+                {self.location(family)} AS origine, {fields}
+            FROM {self.source(family)} t {joins} WHERE {' AND '.join(where)}
+            ORDER BY t.id LIMIT %(limit)s""",
+            {**args, "limit": limit + 1},
+        )
+        features = []
+        for row in rows[:limit]:
+            identifier = row.pop("id")
+            geometry = row.pop("geometry")
+            fiche = (
+                {"famille": "digues", "id": row["digue_id"]}
+                if family == "digues_reperes"
+                else {"famille": family, "id": identifier}
+            )
+            features.append(
+                {
+                    "type": "Feature",
+                    "id": identifier,
+                    "geometry": geometry,
+                    "properties": {
+                        **row,
+                        "famille": family,
+                        "libelle": row[spec.label] or spec.title,
+                        "fiche": fiche,
+                    },
+                }
+            )
+        return {
+            "type": "FeatureCollection",
+            "features": features,
+            "suite": features[-1]["id"] if len(rows) > limit else None,
+        }
+
+    def detail(self, family, identifier):
+        spec = FAMILIES[family]
+        fields, joins = self.projection(family)
+        labels, lookup = self.reference_labels(family)
+        joins += " " + lookup
+        if family != "digues_reperes":
+            labels.extend(["t.modifie_par", "t.date_modification"])
+            if family not in ("ah_sections", "prestations"):
+                labels.append("t.cree_le")
+        if family == "prestations":
+            labels.extend(
+                [
+                    "(t.photo_1 IS NOT NULL AND t.photo_1 <> '') AS photo_1_presente",
+                    "(t.photo_2 IS NOT NULL AND t.photo_2 <> '') AS photo_2_presente",
+                    "t.photo_1_commentaire",
+                    "t.photo_2_commentaire",
+                ]
+            )
+        if labels:
+            fields += ", " + ", ".join(labels)
+        geo = f"ST_AsGeoJSON(ST_Transform(t.{spec.geom},4326))::json" if spec.geom else "NULL"
+        if family in ("observations", "photos"):
+            joins += " " + self.observation_location(family)
+            geo = "ST_AsGeoJSON(ST_Transform(cible.geom,4326))::json"
+            fields += ", cible.famille AS famille_cible, cible.id AS id_cible"
+        rows = self.rows(
+            f"SELECT t.id,{fields},{geo} AS geometry FROM {self.source(family)} t {joins} WHERE t.id=%s",
+            (identifier,),
+        )
+        if not rows:
+            fail(404, "Objet introuvable.")
+        row = rows[0]
+        geometry = row.pop("geometry")
+        origin = (
+            "rattachement"
+            if family == "prestations" and row.get("origine_mesures") != "Prestation"
+            else "propre"
+        )
+        if family in ("observations", "photos"):
+            origin = "rattachement"
+        if family in ("digues_reperes", "ah_sections"):
+            origin = "référence"
+        return {
+            "famille": family,
+            "id": row.pop("id"),
+            "libelle": row[spec.label] or spec.title,
+            "champs": row,
+            "geometry": geometry,
+            "origine": origin if geometry else "aucune",
+        }
+
+    def relations(self, family, identifier, offset, limit):
+        parts = []
+
+        def add(target, join, predicate):
+            spec = FAMILIES[target]
+            parts.append(
+                f"SELECT '{target}' AS famille,t.id,coalesce(t.{spec.label},'{spec.title}') AS libelle FROM {self.source(target)} t {join} WHERE {predicate}"
+            )
+
+        for child, parents in PARENTS.items():
+            for fk, parent in parents.items():
+                if family == parent:
+                    add(child, "", f"t.{fk}=%(id)s")
+                if family == child:
+                    add(parent, f"JOIN {self.schema}.{child} link ON link.{fk}=t.id", "link.id=%(id)s")
+        for table, left, a, right, b in LINKS:
+            for current, target, key, other in ((a, b, left, right), (b, a, right, left)):
+                if current == family:
+                    add(
+                        target,
+                        f"JOIN {self.schema}.{table} link ON link.{other}=t.id",
+                        f"link.{key}=%(id)s",
+                    )
+        if not parts:
+            return {"items": [], "suite": None}
+        rows = self.rows(
+            "SELECT DISTINCT * FROM ("
+            + " UNION ALL ".join(parts)
+            + ") links ORDER BY famille,id OFFSET %(offset)s LIMIT %(limit)s",
+            {"id": identifier, "offset": offset, "limit": limit + 1},
+        )
+        return {"items": rows[:limit], "suite": offset + limit if len(rows) > limit else None}
+
+    def search(self, families, q, communes, archives, offset, limit):
+        parts = []
+        args = {"q": q, "limit": limit + 1, "offset": offset}
+        for family in families:
+            spec = FAMILIES[family]
+            where, params = self.filters(family, None, communes, archives)
+            args.update(params)
+            terms = [f"strpos(lower(coalesce(t.{spec.label},'')),lower(%(q)s))>0", "t.id::text=%(q)s"]
+            if family == "communes":
+                terms.append("t.insee=%(q)s")
+            where.append("(" + " OR ".join(terms) + ")")
+            parts.append(
+                f"SELECT '{family}' AS famille,t.id,coalesce(t.{spec.label},'{spec.title}') AS libelle FROM {self.source(family)} t WHERE {' AND '.join(where)}"
+            )
+        rows = self.rows(
+            "SELECT * FROM ("
+            + " UNION ALL ".join(parts)
+            + ") found ORDER BY libelle,famille,id OFFSET %(offset)s LIMIT %(limit)s",
+            args,
+        )
+        return {"items": rows[:limit], "suite": offset + limit if len(rows) > limit else None}
+
+    def hierarchy(self):
+        # Un seul aller-retour, projections bornées. Ne jamais afficher un arbre amputé.
+        branches = {
+            "systemes": (),
+            "digues": ("systeme_endiguement_id",),
+            "troncons": ("digue_id",),
+            "digues_reperes": ("digue_id", "riviere_id"),
+            "ah": (),
+            "ah_stockage": ("ah_id",),
+            "ah_ouvrage": ("ah_id",),
+            "ah_sections": ("ah_id", "cours_eau_id"),
+            "cours_eau": (),
+            "sites_terrestres": (),
+            "mobilier": ("site_terrestre_id",),
+            "vegetation": ("site_terrestre_id",),
+            "cheminements": ("site_terrestre_id",),
+        }
+        parts = []
+        for key, parents in branches.items():
+            cols = ",".join(
+                [
+                    "t.id",
+                    f"coalesce(t.{FAMILIES[key].label},'{FAMILIES[key].title}') AS libelle",
+                    *(f"t.{col}" for col in parents),
+                ]
+            )
+            parts.append(
+                f"(SELECT '{key}' AS family,to_jsonb(n) AS item FROM (SELECT {cols} FROM {self.source(key)} t ORDER BY t.id LIMIT 5001) n)"
+            )
+        groups = {k: [] for k in branches}
+        for row in self.rows(" UNION ALL ".join(parts)):
+            groups[row["family"]].append(row["item"])
+        if any(len(items) > 5000 for items in groups.values()):
+            fail(413, "Patrimoine trop volumineux pour l’arbre complet. Utilisez la recherche.")
+
+        def attach(parent, child, fk, slot):
+            parents = {row["id"]: row for row in groups[parent]}
+            for row in parents.values():
+                row[slot] = []
+            for row in groups[child]:
+                if row[fk] in parents:
+                    parents[row[fk]][slot].append(row)
+
+        for parent, child, fk, slot in [
+            ("systemes", "digues", "systeme_endiguement_id", "digues"),
+            ("digues", "troncons", "digue_id", "troncons"),
+            ("digues", "digues_reperes", "digue_id", "reperes"),
+            ("cours_eau", "digues_reperes", "riviere_id", "reperes"),
+            ("ah", "ah_stockage", "ah_id", "zones_stockage"),
+            ("ah", "ah_ouvrage", "ah_id", "ouvrages"),
+            ("ah", "ah_sections", "ah_id", "sections"),
+            ("cours_eau", "ah_sections", "cours_eau_id", "sections"),
+        ]:
+            attach(parent, child, fk, slot)
+        for child in ("mobilier", "vegetation", "cheminements"):
+            attach("sites_terrestres", child, "site_terrestre_id", child)
+        return {
+            "systemes": groups["systemes"],
+            "amenagements_hydrauliques": groups["ah"],
+            "sites_terrestres": groups["sites_terrestres"],
+            "cours_eau": groups["cours_eau"],
+        }
+
+    def children_sql(self, family, identifier_sql):
+        keys = (
+            ("ah_stockage", "ah_ouvrage", "ah_sections")
+            if family == "ah"
+            else ("troncons", "digues_reperes")
+        )
+        parts = []
+        for key in keys:
+            parent = (
+                f"child.ah_id={identifier_sql}" if family == "ah" else f"child.digue_id={identifier_sql}"
+            )
+            if family == "systemes":
+                parent = f"child.digue_id IN (SELECT id FROM {self.schema}.digues WHERE systeme_endiguement_id={identifier_sql})"
+            geom = FAMILIES[key].geom
+            parts.append(
+                f"SELECT '{key}' AS famille,child.id,child.{geom} AS geom FROM {self.source(key)} child "
+                f"WHERE {parent} AND child.{geom} IS NOT NULL"
+            )
+        return " UNION ALL ".join(parts)
+
+    def descendants(self, family, identifier):
+        if family not in ("systemes", "digues", "ah"):
+            fail(404, "Famille sans collection de descendants localisables.")
+        rows = self.rows(
+            "SELECT famille,id,ST_AsGeoJSON(ST_Transform(geom,4326))::json AS geometry FROM ("
+            + self.children_sql(family, "%(id)s")
+            + ") children ORDER BY famille,id LIMIT 2001",
+            {"id": identifier},
+        )
+        if len(rows) > 2000:
+            fail(
+                413,
+                "Plus de 2 000 géométries. Sélectionnez une digue ou utilisez le cadrage des descendants.",
+            )
+        return {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "id": row["id"],
+                    "type": "Feature",
+                    "geometry": row["geometry"],
+                    "properties": {"famille": row["famille"]},
+                }
+                for row in rows
+            ],
+        }
+
+    def initial_extent(self):
+        parts = [
+            f"SELECT ST_Extent({FAMILIES[key].geom})::geometry AS geom FROM {self.source(key)}"
+            for key in INITIAL
+        ]
+        return self.rows(
+            "SELECT ARRAY[ST_XMin(b),ST_YMin(b),ST_XMax(b),ST_YMax(b)] AS bbox "
+            "FROM (SELECT ST_Extent(ST_Transform(ST_SetSRID(geom,3950),4326)) b FROM ("
+            + " UNION ALL ".join(parts)
+            + ") bounds) merged WHERE b IS NOT NULL"
+        )
+
+    def extent(self, family, identifier):
+        # L'emprise est calculée à la demande à partir des géométries réelles.
+        if family in ("digues", "systemes", "ah"):
+            rows = [self.children_sql(family, "%(id)s")]
+        elif family in ("observations", "photos"):
+            rows = [
+                f"SELECT cible.geom FROM {self.source(family)} t {self.observation_location(family)} WHERE t.id=%(id)s"
+            ]
+        elif FAMILIES[family].geom:
+            rows = [f"SELECT {FAMILIES[family].geom} AS geom FROM {self.source(family)} WHERE id=%(id)s"]
+        else:
+            return None
+        return (
+            self.rows(
+                "SELECT ARRAY[ST_XMin(b),ST_YMin(b),ST_XMax(b),ST_YMax(b)] AS bbox FROM (SELECT ST_Extent(ST_Transform(geom,4326)) b FROM ("
+                + " UNION ALL ".join(rows)
+                + ") g) extent WHERE b IS NOT NULL",
+                {"id": identifier},
+            )
+            or []
+        )

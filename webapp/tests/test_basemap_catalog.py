@@ -64,7 +64,8 @@ class BasemapCatalogTest(unittest.TestCase):
             self.assertEqual(response.json(), client.get('/api/basemaps').json())
             self.assertEqual([row['id'] for row in response.json()['basemaps']],
                              ['ign-epure', 'ign-plan', 'ign-ortho'])
-            self.assertEqual(client.get('/api/desordres').status_code, 403)
+            self.assertEqual(client.get('/api/desordres').status_code, 401)
+            self.assertEqual(client.post('/api/desordres').status_code, 403)
             self.assertEqual(client.get('/api/bases/autre/desordres').status_code, 404)
 
     def test_default_catalog_declares_three_independent_basemaps(self):

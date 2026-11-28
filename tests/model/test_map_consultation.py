@@ -1,0 +1,311 @@
+"""Recette HTTP de Carte sur son propre cluster SCRAM, fermé à TCP."""
+
+from collections import Counter
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+import psycopg
+from psycopg import sql
+from fastapi.testclient import TestClient
+from digues_webapp.app import create_app
+from digues_webapp.map_routes import OPEN_HISTORICAL
+from digues_webapp.protected_routes import PROTECTED_ROUTES
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA = "Carte d'essai"
+GROUPS = ["milieux_consultation", "milieux_prestations", "milieux_patrimoine"]
+ORIGIN = "http://127.0.0.1:8080"
+
+
+class ConsultationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory(prefix="gemapi-carte-")
+        cls.addClassCleanup(tmp.cleanup)
+        folder = Path(tmp.name)
+        pg = Path(subprocess.check_output(["pg_config", "--bindir"], text=True).strip())
+        db = folder / "database"
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("PG", "DATABASE_", "AUTH_"))}
+        env.update(PGHOST=str(folder), PGPORT="5432", PGUSER="postgres", PGDATABASE="demo_carte")
+
+        def run(*args):
+            subprocess.run(args, cwd=ROOT, env=env, check=True, stdout=subprocess.DEVNULL)
+
+        run(pg / "initdb", "-D", db, "-U", "postgres", "-A", "trust", "--no-locale", "--encoding=UTF8")
+        (db / "pg_hba.conf").write_text("local all postgres trust\nlocal all all scram-sha-256\n")
+        run(
+            pg / "pg_ctl",
+            "-D",
+            db,
+            "-l",
+            folder / "pg.log",
+            "-o",
+            f"-c listen_addresses='' -k '{folder}'",
+            "-w",
+            "start",
+        )
+        cls.addClassCleanup(run, pg / "pg_ctl", "-D", db, "-m", "fast", "-w", "stop")
+        run(pg / "createdb", "demo_carte")
+        run(
+            pg / "psql",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-c",
+            "CREATE SCHEMA extensions; CREATE EXTENSION postgis SCHEMA extensions",
+        )
+        run("bash", "demo/data/importer_base_neuve.sh", "demo_carte", "--schema", SCHEMA)
+        cls.password = secrets.token_urlsafe(32)
+        cls.admin = psycopg.connect(host=str(folder), dbname="demo_carte", user="postgres", autocommit=True)
+        cls.addClassCleanup(cls.admin.close)
+        cls.admin.execute(
+            "CREATE ROLE milieux_consultation; CREATE ROLE milieux_prestations IN ROLE milieux_consultation; "
+            "CREATE ROLE milieux_patrimoine IN ROLE milieux_prestations; GRANT USAGE ON SCHEMA extensions TO milieux_consultation"
+        )
+        for user, group in zip(("lecture", "prestation", "patrimoine"), GROUPS):
+            cls.admin.execute(
+                sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE {}").format(
+                    sql.Identifier(user), sql.Literal(cls.password), sql.Identifier(group)
+                )
+            )
+        run(
+            "python3",
+            "model/install.py",
+            "permissions",
+            "--database",
+            "demo_carte",
+            "--schema",
+            SCHEMA,
+            "--groups",
+            *GROUPS,
+        )
+        cls.admin.execute(
+            sql.SQL("SET search_path = pg_catalog, extensions, {}").format(sql.Identifier(SCHEMA))
+        )
+        config = patch.dict(
+            os.environ,
+            env
+            | {
+                "DATABASE_URL": f"host={folder} dbname=demo_carte user=postgres",
+                "DATABASE_SCHEMA": SCHEMA,
+                "AUTH_ORIGIN": ORIGIN,
+                "MEDIA_ROOT": str(ROOT / "demo"),
+                "MEDIA_BACKEND": "filesystem",
+            },
+            clear=True,
+        )
+        config.start()
+        cls.addClassCleanup(config.stop)
+
+    @contextmanager
+    def login(self, user):
+        with TestClient(create_app(), base_url=ORIGIN, raise_server_exceptions=True) as client:
+            hdr = {"Origin": ORIGIN, "X-Gemapi-CSRF": "1"}
+            res = client.post(
+                "/api/auth/login", json={"login": user, "password": self.password}, headers=hdr
+            )
+            self.assertEqual(res.status_code, 200, res.text)
+            client.headers.update(hdr | {"X-Gemapi-Context": res.json()["context"]})
+            try:
+                yield client
+            finally:
+                client.post("/api/auth/logout")
+
+    def test_profiles_catalogue_layers_and_details(self):
+        for user in ("lecture", "prestation", "patrimoine"):
+            with self.subTest(user=user), self.login(user) as c:
+                catalogue = c.get("/api/consultation/catalogue-carte").json()
+                self.assertEqual(len(catalogue), 21)
+                self.assertEqual(sum(bool(f["couche"]) for f in catalogue), 16)
+                self.assertEqual(sum(f["initial"] for f in catalogue), 5)
+                for family in catalogue:
+                    key = family["famille"]
+                    with self.subTest(key=key):
+                        row = c.get(
+                            "/api/consultation/recherche", params={"famille": key, "limite": 1}
+                        ).json()["items"][0]
+                        obj = c.get(family["fiche"] + row["id"]).json()
+                        self.assertEqual(obj["id"], row["id"])
+                        links = c.get(f"/api/consultation/{key}/{row['id']}/relations")
+                        self.assertEqual(links.status_code, 200)
+                        if family["couche"]:
+                            res = c.get(family["couche"])
+                            self.assertEqual(res.headers["cache-control"], "private, no-store")
+                            self.assertEqual(res.json()["type"], "FeatureCollection")
+                self.assertEqual(
+                    c.get(
+                        "/api/consultation/catalogue-carte",
+                        headers={"X-Gemapi-Context": "périmé".encode().hex()},
+                    ).status_code,
+                    409,
+                )
+
+    def test_closed_inventory(self):
+        self.assertEqual((len(PROTECTED_ROUTES), len(OPEN_HISTORICAL)), (144, 28))
+        self.assertLessEqual(OPEN_HISTORICAL, PROTECTED_ROUTES.keys())
+        with self.login("lecture") as c:
+            for method, template in PROTECTED_ROUTES.keys() - OPEN_HISTORICAL:
+                path = re.sub(r"\{[^}]+\}", str(uuid4()), template)
+                self.assertEqual(c.request(method, path).status_code, 403, (method, path))
+            for path in (
+                "/api/consultation/couches/pg_roles",
+                "/api/consultation/recherche?famille=pg_catalog",
+            ):
+                self.assertEqual(c.get(path).status_code, 404)
+            self.assertEqual(c.get("/api/prestations?bbox=NaN,0,2,4").status_code, 422)
+
+    def test_geometries_pagination_territoire_et_relations(self):
+        with self.login("lecture") as c:
+            features = c.get("/api/prestations").json()["features"]
+            self.assertEqual(
+                Counter(f["properties"]["origine"] for f in features), {"propre": 88, "rattachement": 12}
+            )
+            self.assertEqual(
+                {f["geometry"]["type"].removeprefix("Multi") for f in features},
+                {"Point", "LineString", "Polygon"},
+            )
+            page = c.get("/api/prestations?limite=3").json()
+            next_page = c.get("/api/prestations", params={"curseur": page["suite"], "limite": 3}).json()
+            self.assertEqual(page["features"] + next_page["features"], features[:6])
+            self.assertEqual(c.get("/api/prestations?bbox=-5,40,-4,41").json()["features"], [])
+            codes = self.admin.execute(
+                "SELECT c.insee FROM communes c JOIN prestations_carte p ON ST_Intersects(c.geom,p.geom) GROUP BY c.insee ORDER BY count(*) DESC LIMIT 2"
+            ).fetchall()
+            values = [row[0] for row in codes]
+            result = c.get("/api/prestations", params={"commune": values + values}).json()["features"]
+            truth = self.admin.execute(
+                "SELECT DISTINCT p.id::text FROM prestations_carte p JOIN communes c ON ST_Intersects(c.geom,p.geom) WHERE c.insee=ANY(%s)",
+                (values,),
+            ).fetchall()
+            self.assertCountEqual([f["id"] for f in result], [row[0] for row in truth])
+            self.assertTrue(result)
+            tree = c.get("/api/systemes-endiguement").json()
+            self.assertEqual(sorted(len(s["digues"]) for s in tree["systemes"]), [1, 2])
+            for s in tree["systemes"]:
+                self.assertIsNone(c.get("/api/systemes-endiguement/" + s["id"]).json()["geometry"])
+                children = c.get("/api/consultation/systemes/" + s["id"] + "/descendants").json()[
+                    "features"
+                ]
+                expected = {r["id"] for d in s["digues"] for r in d["reperes"] + d["troncons"]}
+                self.assertEqual({f["id"] for f in children}, expected)
+                self.assertEqual(
+                    len(c.get("/api/consultation/systemes/" + s["id"] + "/emprise").json()["bbox"]), 4
+                )
+            self.assertEqual(c.get("/api/desordres").json()["features"], [])
+            ds = c.get("/api/desordres/search?archives=true").json()["items"]
+            self.assertEqual(len(ds), 2)
+            for item in ds:
+                response = c.get("/api/desordres/" + item["id"]).json()
+                self.assertEqual(response["origine"], "aucune")
+                links = c.get("/api/consultation/desordres/" + item["id"] + "/relations").json()["items"]
+                self.assertTrue(any(r["famille"] == "troncons" for r in links))
+            photos = c.get("/api/consultation/recherche?famille=photos").json()["items"]
+            self.assertEqual(len(photos), 3)
+            for photo in photos:
+                res = c.get("/api/photos/" + photo["id"] + "/content")
+                if photo["libelle"] == "Fichier attendu non fourni":
+                    self.assertEqual(res.status_code, 404)
+                else:
+                    self.assertEqual(res.status_code, 200)
+                    self.assertEqual(res.content[:2], b"\xff\xd8")
+
+    def test_observation_photo_et_media_de_prestation(self):
+        with self.login("lecture") as c:
+            for item in c.get("/api/consultation/recherche?famille=observations").json()["items"]:
+                obj = c.get("/api/observations/" + item["id"]).json()
+                if item["libelle"] == "Lecture de routine":
+                    self.assertEqual(obj["origine"], "rattachement")
+                    self.assertIsNotNone(obj["geometry"])
+                else:
+                    self.assertEqual(obj["origine"], "aucune")
+            for item in c.get("/api/consultation/recherche?famille=photos").json()["items"]:
+                self.assertIsNone(c.get("/api/photos/" + item["id"]).json()["geometry"])
+            code = self.admin.execute("SELECT insee FROM communes ORDER BY insee LIMIT 1").fetchone()[0]
+            self.assertEqual(c.get("/api/consultation/recherche", params={"commune": code}).status_code, 200)
+            pid = self.admin.execute(
+                "SELECT id FROM prestations WHERE photo_1='photos/photo_4x3.jpg' LIMIT 1"
+            ).fetchone()[0]
+            self.assertTrue(c.get("/api/prestations/" + str(pid)).json()["champs"]["photo_1_presente"])
+            image = c.get(f"/api/consultation/prestations/{pid}/photos/1")
+            self.assertEqual(image.content[:2], b"\xff\xd8")
+            self.assertEqual(c.get(f"/api/consultation/prestations/{pid}/photos/3").status_code, 422)
+
+    def test_recent_urgency_and_archives(self):
+        id = uuid4()
+        self.admin.execute(
+            "INSERT INTO desordres(id,designation,geometry,date_fin) VALUES (%s,'Témoin',ST_SetSRID(ST_MakePoint(1700000,9200000),3950),current_date)",
+            (id,),
+        )
+        try:
+            with self.login("lecture") as c:
+                uri = "/api/desordres/" + str(id)
+                self.assertIsNone(c.get(uri).json()["champs"]["derniere_observation_id"])
+                for number, day, level in [
+                    (1, "2025-01-01", 4),
+                    (2, "2025-01-02", 3),
+                    (3, "2025-01-02", 99),
+                ]:
+                    self.admin.execute(
+                        "INSERT INTO observations(id,desordre_id,date_observation,urgence_id) VALUES (%s,%s,%s,%s)",
+                        (f"00000000-0000-0000-0000-{number:012d}", id, day, f"RefUrgence:{level}"),
+                    )
+                recent = c.get(uri).json()["champs"]
+                self.assertEqual(recent["dernier_niveau_urgence_id"], "RefUrgence:99")
+                self.assertTrue(recent["derniere_observation_id"].endswith("003"))
+                self.assertFalse(c.get("/api/desordres").json()["features"])
+                self.assertEqual(c.get("/api/desordres?archives=true").json()["features"][0]["id"], str(id))
+        finally:
+            self.admin.execute("DELETE FROM observations WHERE desordre_id=%s", (id,))
+            self.admin.execute("DELETE FROM desordres WHERE id=%s", (id,))
+
+    def test_revocation_during_navigation(self):
+        with self.login("lecture") as c:
+            self.assertEqual(c.get("/api/troncons").status_code, 200)
+            self.admin.execute("REVOKE SELECT ON cours_eau FROM milieux_consultation")
+            try:
+                denied = c.get("/api/troncons")
+                self.assertEqual(denied.status_code, 403)
+                self.assertNotIn("features", denied.json())
+                self.assertEqual(c.get("/api/troncons").status_code, 401)
+            finally:
+                self.admin.execute("GRANT SELECT ON cours_eau TO milieux_consultation")
+
+    def test_mesures_demo_et_volume(self):
+        with self.login("lecture") as c:
+            for path in [
+                "/api/prestations",
+                "/api/systemes-endiguement",
+                "/api/consultation/recherche?q=site",
+            ]:
+                times = []
+                for _ in range(7):
+                    start = time.perf_counter()
+                    self.assertEqual(c.get(path).status_code, 200)
+                    times.append(round((time.perf_counter() - start) * 1000, 1))
+                print(path, "médiane ms", sorted(times)[3], "max", max(times))
+            # Les données synthétiques vivent uniquement dans ce cluster privé.
+            self.admin.execute(
+                "INSERT INTO sites_terrestres(nom,geom) SELECT 'volume-07b-'||n,s.geom FROM generate_series(1,4000) n CROSS JOIN (SELECT geom FROM sites_terrestres LIMIT 1)s"
+            )
+            try:
+                start = time.perf_counter()
+                first = c.get("/api/consultation/couches/sites_terrestres?limite=500").json()
+                self.assertEqual(len(first["features"]), 500)
+                second = c.get(
+                    "/api/consultation/couches/sites_terrestres",
+                    params={"curseur": first["suite"], "limite": 500},
+                ).json()
+                self.assertFalse(
+                    {f["id"] for f in first["features"]} & {f["id"] for f in second["features"]}
+                )
+                print("4012 sites, deux pages de 500, ms", round((time.perf_counter() - start) * 1000, 1))
+            finally:
+                self.admin.execute("DELETE FROM sites_terrestres WHERE nom LIKE 'volume-07b-%'")

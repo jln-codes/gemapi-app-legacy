@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from .map_routes import OPEN_HISTORICAL, register_map_routes
 from .auth import Authentication
 from .basemap_catalog import basemap_catalog_payload
 from .protected_routes import register_closed_routes
@@ -100,7 +101,8 @@ def create_app() -> FastAPI:
     def health():
         return {"status": "ok"}
 
-    register_closed_routes(application)
+    register_closed_routes(application, OPEN_HISTORICAL)
+    register_map_routes(application, auth)
     application.mount("/branding", StaticFiles(directory=FRONTEND_DIRECTORY / "branding"), name="branding")
     application.mount("/static", StaticFiles(directory=FRONTEND_DIRECTORY), name="static")
     return application
