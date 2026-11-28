@@ -58,7 +58,7 @@ assert.equal(networkStateIcon("offline", false), "network-off");
 assert.equal(networkStateIcon("online", true), "wifi");
 assert.equal(networkStateIcon("offline", true), "wifi-off");
 assert.throws(() => capabilities({ interfaceType: "other", width: 1200, standalone: false }));
-assert.ok(Object.values(capabilities({ interfaceType: "admin", width: 1200, standalone: false })).every(value => value === false));
+assert.throws(() => capabilities({ interfaceType: "admin", width: 1200, standalone: false }), /Interface inconnue/);
 '''], check=True)
 
     def test_both_interfaces_expose_the_disorder_catalogue_tool(self):
@@ -82,13 +82,9 @@ assert.match(header.innerHTML, /class="heritage-tab"[^>]*aria-controls="heritage
 assert.match(header.innerHTML, /id="show-statistics"[^>]*aria-controls="data-statistics-view"[^>]*>Statistiques</);
 assert.match(header.innerHTML, /class="header-actions"/);
 const actions = header.innerHTML.split('<div class="header-actions"')[1].split('<p id="status"')[0];
-for (const token of ['class="view-toggle"', 'id="open-business-session"', 'id="network-status"']) {
-  assert.ok(actions.includes(token));
-}
-assert.ok(actions.indexOf('class="view-toggle"') < actions.indexOf('id="open-business-session"'));
-assert.ok(actions.indexOf('id="open-business-session"') < actions.indexOf('id="network-status"'));
-assert.match(header.innerHTML, /id="open-business-session"/);
-assert.match(header.innerHTML, /id="network-status"/);
+assert.match(actions, /class="view-toggle"/);
+assert.ok(actions.indexOf('id="network-status"') > actions.indexOf('class="view-toggle"'));
+assert.doesNotMatch(header.innerHTML, /open-business-session/);
 const statusTag = header.innerHTML.match(/<span id="network-status"[^>]*>/)?.[0];
 assert.ok(statusTag);
 assert.match(statusTag, /class="header-action header-network-status"/);
@@ -97,7 +93,7 @@ assert.match(statusTag, /aria-label="État du serveur en cours de vérification"
 assert.match(statusTag, /title="État du serveur en cours de vérification"/);
 assert.doesNotMatch(statusTag, /tabindex|aria-disabled|onclick/);
 assert.doesNotMatch(header.innerHTML, /<button id="network-status"/);
-assert.match(header.innerHTML, /<button id="open-business-session" class="header-action"/);
+
 for (const icon of ["network", "network-off", "wifi", "wifi-off"]) {
   assert.match(header.innerHTML, new RegExp(`data-network-icon="${icon}"`));
 }
@@ -128,10 +124,13 @@ for (const name of ["network", "network-off"]) {
   assert.match(svg, /<path stroke="none" d="M0 0h24v24H0z" fill="none"\/>/);
   assert.doesNotMatch(svg, /<circle\b/);
 }
-assert.equal((header.innerHTML.match(/class="header-action"/g) || []).length, 1);
-assert.equal((header.innerHTML.match(/aria-disabled="true"/g) || []).length, 1);
-assert.equal((header.innerHTML.match(/stroke="currentColor"/g) || []).length, 7);
-assert.equal((header.innerHTML.match(/aria-hidden="true"/g) || []).length, 9);
+const actionIcons = [...actions.matchAll(/<svg\b[^>]*>/g)];
+assert.equal(actionIcons.length, 6); // Deux interfaces et quatre états réseau.
+for (const [icon] of actionIcons) {
+  assert.match(icon, /stroke="currentColor"/);
+  assert.match(icon, /aria-hidden="true"/);
+}
+assert.doesNotMatch(actions, /aria-disabled="true"/);
 assert.match(header.innerHTML, /aria-label="Base"[^>]*aria-current="page"/);
 assert.match(header.innerHTML, /href="\/carte"[^>]*aria-label="Carte"[^>]*title="Ouvrir Cartographie"/);
 Header.render(header, "map");
@@ -141,10 +140,16 @@ assert.doesNotMatch(header.innerHTML, /show-statistics/);
 assert.match(header.innerHTML, /data-tool-action="disorder-catalogue"/);
 assert.match(header.innerHTML, /data-tool-action="print-map"/);
 assert.match(header.innerHTML, /class="header-actions"/);
-Header.render(header, "admin");
-assert.match(header.innerHTML, /href="\/diagnostics"/);
-assert.doesNotMatch(header.innerHTML, /toggle-ai|toggle-pwa|view-switcher|Patrimoine|header-actions/);
-assert.doesNotThrow(() => Header.createController({ header, interfaceType: "admin" }));
+assert.throws(() => Header.render(header, "admin"), /Interface inconnue/);
+assert.throws(() => Header.createController({ header, interfaceType: "admin" }), /Header invalide/);
+header.parentElement = { hasAttribute: name => name === "data-technical-shell" };
+for (const page of ["map", "data"]) {
+  Header.render(header, page);
+  assert.match(header.innerHTML, /<a[^>]*id="session-login" href="\/" hidden>Connexion</);
+  assert.match(header.innerHTML, /<button[^>]*id="session-logout" hidden>Déconnexion</);
+  assert.doesNotMatch(header.innerHTML, /open-business-session|href="\/diagnostics"|data-tool-action="disorder-catalogue"/);
+  assert.equal(header.innerHTML.includes('id="open-technical-basemaps"'), page === "map");
+}
 '''], check=True)
 
 
