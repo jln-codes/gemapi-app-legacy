@@ -160,7 +160,8 @@ LAND = {
     "site_terrestre_id": "sites_terrestres",
     "ah_section_id": "ah_sections",
 }
-for family in ("vegetation", "mobilier", "cheminements"):
+PATRIMONY_ELEMENTS = ("vegetation", "mobilier", "cheminements")
+for family in PATRIMONY_ELEMENTS:
     PARENTS[family] = LAND
 TARGETS = {
     **LAND,
@@ -417,6 +418,16 @@ class MapReader:
             joins += " " + self.observation_location(family)
             geo = "ST_AsGeoJSON(ST_Transform(cible.geom,4326))::json"
             fields += ", cible.famille AS famille_cible, cible.id AS id_cible"
+        if family in PATRIMONY_ELEMENTS:
+            targets = []
+            for fk, target in LAND.items():
+                parent = FAMILIES[target]
+                targets.append(
+                    f"SELECT '{target}' AS famille, p.id, coalesce(p.{parent.label},'{parent.title}') AS libelle "
+                    f"FROM {self.source(target)} p WHERE p.id=t.{fk}"
+                )
+            joins += " LEFT JOIN LATERAL (" + " UNION ALL ".join(targets) + ") parent ON true"
+            fields += ", to_jsonb(parent) AS parent"
         rows = self.rows(
             f"SELECT t.id,{fields},{geo} AS geometry FROM {self.source(family)} t {joins} WHERE t.id=%s",
             (identifier,),
@@ -425,6 +436,7 @@ class MapReader:
             fail(404, "Objet introuvable.")
         row = rows[0]
         geometry = row.pop("geometry")
+        parent = row.pop("parent", None)
         origin = (
             "rattachement"
             if family == "prestations" and row.get("origine_mesures") != "Prestation"
@@ -441,6 +453,7 @@ class MapReader:
             "champs": row,
             "geometry": geometry,
             "origine": origin if geometry else "aucune",
+            **({"parent": parent} if family in PATRIMONY_ELEMENTS else {}),
         }
 
     def relations(self, family, identifier, offset, limit):
@@ -511,9 +524,7 @@ class MapReader:
             "ah_sections": ("ah_id", "cours_eau_id"),
             "cours_eau": (),
             "sites_terrestres": (),
-            "mobilier": ("site_terrestre_id",),
-            "vegetation": ("site_terrestre_id",),
-            "cheminements": ("site_terrestre_id",),
+            **{element: tuple(LAND) for element in PATRIMONY_ELEMENTS},
         }
         parts = []
         for key, parents in branches.items():
@@ -552,8 +563,9 @@ class MapReader:
             ("cours_eau", "ah_sections", "cours_eau_id", "sections"),
         ]:
             attach(parent, child, fk, slot)
-        for child in ("mobilier", "vegetation", "cheminements"):
-            attach("sites_terrestres", child, "site_terrestre_id", child)
+        for fk, parent in LAND.items():
+            for child in PATRIMONY_ELEMENTS:
+                attach(parent, child, fk, child)
         return {
             "systemes": groups["systemes"],
             "amenagements_hydrauliques": groups["ah"],

@@ -257,6 +257,11 @@
           preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 19 9 Q24 11 24 15 V135 Q24 139 19 141 L0 150 Z"/></svg>
         <span aria-hidden="true">${[..."PATRIMOINE"].map(letter => `<span>${letter}</span>`).join("")}</span></button>
       <div class="header-actions" role="group" aria-label="Choix de vue, compte et état du serveur">
+        ${technical && interfaceType === "map" ? `
+          <button id="toggle-map-search" class="header-action" type="button" hidden aria-label="Rechercher sur la carte"
+            title="Rechercher sur la carte" aria-controls="map-search" aria-expanded="false">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-search"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
+          </button>` : ""}
         ${interfaceToggle(interfaceType, config)}
         <span id="network-status" class="header-action header-network-status" role="img" aria-label="État du serveur en cours de vérification" title="État du serveur en cours de vérification" aria-live="polite" aria-atomic="true">
           <svg data-network-icon="network" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M6 9a6 6 0 1 0 12 0a6 6 0 0 0 -12 0"/><path d="M12 3c1.333 .333 2 2.333 2 6s-.667 5.667 -2 6"/><path d="M12 3c-1.333 .333 -2 2.333 -2 6s.667 5.667 2 6"/><path d="M6 9h12"/><path d="M3 20h7"/><path d="M14 20h7"/><path d="M10 20a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M12 15v3"/></svg>

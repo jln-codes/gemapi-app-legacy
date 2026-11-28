@@ -99,6 +99,14 @@ npx playwright test gemapi-carte.spec.js gemapi-shell.spec.js --workers=1
 
 La recherche des familles et la photographie sont qualifiées en ligne. Le shell PWA peut s’ouvrir hors connexion. Les parcours métier PWA, les brouillons terrain, la capture de photos et le rejeu restent à INIT-09. INIT-07C reprendra les contrats pour les tableaux, la conservation du contexte et la navigation complète de Base. INIT-08 reprendra les descripteurs de création, d’édition, de géométrie et de mutation avec ses propres contrôles. La lecture ne confère aucun droit applicatif d’écriture.
 
+### Retours de validation visuelle
+
+La commande de recherche occupe l’emplacement immédiatement à gauche du commutateur de vues dans l’en-tête de Carte. Le panneau s’ouvre à la demande et laisse place à la fiche quand un résultat est sélectionné. L’arbre Patrimoine conserve son rôle de navigation.
+
+La légende regroupe végétation, mobilier et cheminements sous « Éléments patrimoniaux ». Le DDL v0.7.0 impose exactement une des cinq références pour ces trois familles. Quinze objets synthétiques, créés dans le cluster de test, qualifient l’inclusion dans la couche, la projection du parent et le classement de la réponse d’arbre sous le parent effectif. Six insertions supplémentaires vérifient le refus de zéro ou deux parents. La proposition de Base adopte le même groupe et prévoit l’affichage du rattachement effectif. [Organisation proposée pour Base](../docs/GEMAPI-BASE-PROPOSAL.md)
+
+La suite intégrée Carte a réussi ses huit tests et 81 sous-cas. Firefox sur bureau et Chromium en mode PWA émulé ont confirmé le focus à l’ouverture, la fermeture par Échap, la sélection d’un résultat, l’accès au parent dans la fiche et le regroupement de la légende sur la démonstration locale.
+
 Le rendu de tuiles IGN en direct, le réseau institutionnel, le fonctionnement matériel du GPS, les flux météo/hydrométriques externes, l’impression complète de la nouvelle composition et les masques LiDAR tributaires du patrimoine n’ont pas été qualifiés dans cette recette. Leurs composants existants sont conservés. L’ouverture des routes techniques qui dépendent des anciennes tables/cache nécessite son propre raccordement.
 
 ## Révisions locales

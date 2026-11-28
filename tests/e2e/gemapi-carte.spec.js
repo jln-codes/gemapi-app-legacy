@@ -28,6 +28,10 @@ test("visibilités, légende, arbre patrimonial et sélection des descendants",a
   await expect(layers).toHaveCount(16);
   expect(await layers.evaluateAll(nodes => nodes.filter(n=>n.checked).map(n=>n.dataset.mapLayer).sort()))
     .toEqual(["ah_ouvrage","ah_stockage","cours_eau","sites_terrestres","troncons"]);
+  const elements = page.locator("#legend-business-layers > details")
+    .filter({has:page.getByText("Éléments patrimoniaux",{exact:true})});
+  expect(await elements.locator("[data-map-layer]").evaluateAll(nodes => nodes.map(n=>n.dataset.mapLayer).sort()))
+    .toEqual(["cheminements","mobilier","vegetation"]);
   await expect(page.locator(".leaflet-overlay-pane path").first()).toBeAttached();
   expect(reads).not.toContain("/api/prestations");
   await expect(page.locator("#map")).toHaveAttribute("aria-busy","false",{timeout:45000});
@@ -62,13 +66,18 @@ test("visibilités, légende, arbre patrimonial et sélection des descendants",a
 });
 test("recherche, objets sans géométrie, galerie et changement de compte",async ({page,context}) => {
   await login(page,"prestataire");
-  await page.locator("#toggle-heritage").click();
   const form = page.locator("#map-search");
+  const search = page.getByRole("button",{name:"Rechercher sur la carte"});
+  await expect(form).toBeHidden();
+  await expect(page.locator("#heritage-panel #map-search")).toHaveCount(0);
   async function find(key, query = "") {
+    await search.click();
+    await expect(form.locator("[name=q]")).toBeFocused();
     await form.locator("[name=q]").fill(query);
     await form.locator("[name=family]").selectOption(key);
     await form.getByRole("button",{name:"Rechercher",exact:true}).click();
     await form.locator("#map-results button").first().click();
+    await expect(form).toBeHidden();
     await expect(page.locator("#map-read-detail")).toBeVisible();
   }
   await find("desordres");
@@ -85,6 +94,7 @@ test("recherche, objets sans géométrie, galerie et changement de compte",async
   const tab = await context.newPage(); await login(tab,"gestion");
   await expect(page.locator("#map-read-detail")).toHaveCount(0);
   await expect(page.locator("#map-results")).toBeEmpty();
+  await expect(form).toBeHidden();
   await tab.locator("#session-logout").click();
   await expect(page.locator("#toggle-heritage")).toBeHidden();
 });
@@ -107,8 +117,8 @@ test("filtre communal, repères, aménagements et archives depuis les outils hé
   const filtered = page.waitForRequest(r => r.method() === "GET" && r.url().includes("bbox=") && r.url().includes("commune="+code));
   await page.locator("#submit-territoire").click();
   await filtered;
-  await page.locator("#toggle-heritage").click();
   const form = page.locator("#map-search");
+  await page.getByRole("button",{name:"Rechercher sur la carte"}).click();
   await form.locator("#open-map-territory").click();
   await page.locator("#clear-territoire").click(); await page.locator("#submit-territoire").click();
   await form.locator("[name=family]").selectOption("digues_reperes");
@@ -118,12 +128,14 @@ test("filtre communal, repères, aménagements et archives depuis les outils hé
   await page.locator(".map-read-relation button").filter({hasText:/^Digues ·/}).first().click();
   await expect(page.locator("#map-read-detail")).toContainText("Localiser les descendants");
   await page.locator("#map-read-detail [data-role=close]").click();
+  await page.locator("#toggle-heritage").click();
   await page.locator('[data-object-resource="amenagements_hydrauliques"]').first().click();
   await expect(page.locator("#map-read-detail")).toContainText("Aménagement hydraulique");
   await expect(page.locator(".map-read-relation").first()).toBeVisible();
   await page.locator("#map-read-detail [data-role=close]").click();
   await page.locator("#toggle-tools-menu").click();
   await page.locator('[data-tool-action="disorder-catalogue"]').click();
+  await expect(form).toBeVisible();
   const archived = page.waitForResponse(r => r.url().includes("/api/consultation/recherche?") && r.url().includes("archives=true"));
   await form.locator("[name=archives]").check(); expect((await archived).status()).toBe(200);
   await page.locator("#session-logout").click();
@@ -138,9 +150,16 @@ test("lecture en vue étroite et suppression des couches à la déconnexion", as
   await expect(page.locator('path[fill="#b2df8a"]').first()).toBeAttached();
   await capture(page,"carte-mobile");
   await page.locator("#toggle-map-legend").click();
+  const search = page.getByRole("button",{name:"Rechercher sur la carte"});
+  await search.click();
+  await expect(page.locator("#map-search [name=q]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#map-search")).toBeHidden();
+  await expect(search).toBeFocused();
   await page.locator("#session-logout").click();
   await expect(page.getByRole("heading",{name:"Connexion"})).toBeVisible();
   await page.goto("/carte");
+  await expect(search).toBeHidden();
   await expect(page.locator("#toggle-heritage")).toBeHidden();
   await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(0);
 });

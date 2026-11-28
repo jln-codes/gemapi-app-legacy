@@ -306,10 +306,14 @@
         const heading = document.createElement("h3"); heading.textContent = title;
         section.append(heading); tree.append(section); return section;
       };
+      const elementNodes = (parent, level) => [
+        ["vegetation", "Végétation"], ["mobilier", "Mobilier"], ["cheminements", "Cheminement"],
+      ].flatMap(([resource, label]) => (parent[resource] || []).map(item =>
+        createNode(label, item, parent, [], level, {navigationOnly: true, resource})));
       const systemsBranch = branch("Systèmes d'endiguement");
       data.systemes.forEach((systeme) => {
         const digues = systeme.digues.map((digue) => {
-          const troncons = digue.troncons.map((troncon) => createNode("Tronçon", troncon, digue, [], 3,
+          const troncons = digue.troncons.map((troncon) => createNode("Tronçon", troncon, digue, elementNodes(troncon, 4), 3,
             { typeLabel: troncon.type_physique_libelle || troncon.type_physique_id }));
           for (const row of digue.reperes || []) troncons.push(createNode("Repère", row, digue, [], 3, {navigationOnly:true,resource:"digues_reperes"}));
           return createNode("Digue", digue, systeme, troncons, 2);
@@ -319,11 +323,11 @@
       const ahBranch = branch("Aménagements hydrauliques");
       for (const ah of data.amenagements_hydrauliques || []) {
         const children = [
-          ...(ah.zones_stockage || []).map(zone => createNode("Zone de stockage", zone, ah, [], 2,
+          ...(ah.zones_stockage || []).map(zone => createNode("Zone de stockage", zone, ah, elementNodes(zone, 3), 2,
             { navigationOnly: true, resource: "zones_stockage", typeLabel: "Zone" })),
-          ...(ah.ouvrages || []).map(o => createNode("Ouvrage d’aménagement",o,ah,[],2,{navigationOnly:true,resource:"ah_ouvrage"})),
-          ...(ah.sections || []).map(o => createNode("Section",o,ah,[],2,{navigationOnly:true,resource:"ah_sections"})),
-          ...(ah.troncons || []).map(troncon => createNode("Tronçon", troncon, ah, [], 2,
+          ...(ah.ouvrages || []).map(o => createNode("Ouvrage d’aménagement",o,ah,elementNodes(o, 3),2,{navigationOnly:true,resource:"ah_ouvrage"})),
+          ...(ah.sections || []).map(o => createNode("Section",o,ah,elementNodes(o, 3),2,{navigationOnly:true,resource:"ah_sections"})),
+          ...(ah.troncons || []).map(troncon => createNode("Tronçon", troncon, ah, elementNodes(troncon, 3), 2,
             { resource: "troncons", typeLabel: troncon.type_physique_libelle || troncon.type_physique_id })),
         ];
         ahBranch.append(createNode("Aménagement hydraulique", ah, null, children, 1,
@@ -331,21 +335,22 @@
       }
       for (const [key,title,kind,children] of [
         ["cours_eau","Réseau hydrographique","Cours d’eau",[["sections","Section","ah_sections"],["reperes","Repère","digues_reperes"]]],
-        ["sites_terrestres","Milieux terrestres","Site terrestre",[["vegetation","Végétation","vegetation"],["mobilier","Mobilier","mobilier"],["cheminements","Cheminement","cheminements"]]]
+        ["sites_terrestres","Milieux terrestres","Site terrestre",[]]
       ]) {
         if (!data[key]) continue;
         const group=branch(title);
         for (const row of data[key]) {
           const nodes=children.flatMap(([slot,label,resource]) => (row[slot] || []).map(child =>
-            createNode(label,child,row,[],2,{navigationOnly:true,resource})));
+            createNode(label,child,row,elementNodes(child, 3),2,{navigationOnly:true,resource})));
+          nodes.push(...elementNodes(row, 2));
           group.append(createNode(kind,row,null,nodes,1,{navigationOnly:true,resource:key}));
         }
       }
       const unbound=data.troncons_sans_parent?.length && branch("Tronçons sans parent");
-      for(const row of data.troncons_sans_parent || []) unbound.append(createNode("Tronçon",row,null,[],1,{typeLabel:row.type_physique_libelle}));
+      for(const row of data.troncons_sans_parent || []) unbound.append(createNode("Tronçon",row,null,elementNodes(row, 2),1,{typeLabel:row.type_physique_libelle}));
       if (data.troncons_hors_se?.length) {
         const prepared = branch("Autres tronçons préparés");
-        for (const row of data.troncons_hors_se) prepared.append(createNode("Tronçon", row, null, [], 1,
+        for (const row of data.troncons_hors_se) prepared.append(createNode("Tronçon", row, null, elementNodes(row, 2), 1,
           { typeLabel: row.type_physique_libelle || row.type_physique_id }));
       }
       if (!Array.isArray(data.amenagements_hydrauliques)) {

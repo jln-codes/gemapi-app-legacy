@@ -5,7 +5,8 @@
     "Réseau hydrographique": ["cours_eau"],
     "Systèmes d’endiguement": ["troncons", "digues_reperes"],
     "Aménagements hydrauliques": ["ah_ouvrage", "ah_stockage", "ah_sections"],
-    "Milieux terrestres": ["sites_terrestres", "vegetation", "mobilier", "cheminements"],
+    "Milieux terrestres": ["sites_terrestres"],
+    "Éléments patrimoniaux": ["vegetation", "mobilier", "cheminements"],
     "Ouvrages et équipements": ["ouvrages_hydrauliques", "ouvrages_particuliers", "equipements_mesure"],
     "Suivi": ["prestations", "desordres"],
     "Territoire": ["communes"],
@@ -32,7 +33,8 @@
 
   function attach(map) {
     const main = $("main"), legend = $("#map-legend"), legendButton = $("#toggle-map-legend");
-    const form = $("#map-search"), results = $("#map-results"), editor = $("#editor-panel");
+    const form = $("#map-search"), searchButton = $("#toggle-map-search");
+    const results = $("#map-results"), editor = $("#editor-panel");
     const host = $("#business-editor-content"), status = $("#status");
     const layers = new Map(), catalogue = new Map(), requests = new Map();
     const hiddenTroncons = new Set(), highlight = L.layerGroup().addTo(map);
@@ -152,6 +154,18 @@
     }
     let communes = new Map(), pendingCommunes, communeOffset;
     const territory = $("#territoire-modal"), choices = $("#territoire-choices");
+    function setSearchOpen(open, restoreFocus = false) {
+      form.hidden = !open;
+      searchButton.setAttribute("aria-expanded", String(open));
+      if (open) form.elements.q.focus();
+      else if (restoreFocus) searchButton.focus();
+    }
+    searchButton.addEventListener("click", () => setSearchOpen(form.hidden, true));
+    document.addEventListener("pointerdown", event => {
+      if (!form.hidden && territory.hidden && !form.contains(event.target) && !searchButton.contains(event.target)) {
+        setSearchOpen(false);
+      }
+    });
     function territoryCount() {
       $("#territoire-current-state").textContent = pendingCommunes.size ? pendingCommunes.size+" commune(s) sélectionnée(s)" : "Toutes les communes";
     }
@@ -182,7 +196,7 @@
     for (const action of toolsList.querySelectorAll("[data-tool-action]")) {
       if (action.dataset.toolAction === "territoire-administratif") action.onclick = () => { openTools(false); openTerritory(); };
       else if (action.dataset.toolAction === "disorder-catalogue") action.onclick = () => {
-        openTools(false); setTree(true); form.elements.family.value = "desordres"; form.elements.q.value = ""; perform(search());
+        openTools(false); setSearchOpen(true); form.elements.family.value = "desordres"; form.elements.q.value = ""; perform(search());
       };
       else action.remove();
     }
@@ -197,6 +211,7 @@
       if (!$("#photo-lightbox").hidden) closePhoto();
       else if (!territory.hidden) closeTerritory();
       else if (!toolsList.hidden) { openTools(false); toolsToggle.focus(); }
+      else if (!form.hidden) { event.preventDefault(); setSearchOpen(false, true); }
       else if (!legend.hidden) setLegend(false);
     });
     function openTerritory() {
@@ -368,7 +383,7 @@
     function publishSelection() {
       if (active) window.InterPageBus?.publish("map-selection", {famille:active.famille,id:active.id,libelle:active.libelle});
     }
-    async function inspect(key,id) {
+    async function inspect(key,id,{focusDetail = false} = {}) {
       if (!catalogue.has(key)) return;
       closeDetail(); const signal = begin("detail");
       const data = await read(catalogue.get(key).fiche+encodeURIComponent(id),signal);
@@ -389,6 +404,7 @@
       view.sync({mode:"read",objectId:id}); view.setSubject({objectName:data.libelle});
       for (const [name,control] of view.controls) control.textContent = typeof values[name] === "boolean" ? (values[name] ? "Oui" : "Non") : values[name] ?? "Non renseigné";
       host.replaceChildren(view.element); host.hidden = editor.hidden = false; main.classList.add("editor-open");
+      if (focusDetail) view.element.querySelector("[data-role=close]")?.focus({preventScroll:true});
       map.invalidateSize(); paintSelection(); publishSelection();
       if (data.geometry || ["systemes","digues","ah"].includes(key))
         view.extensions.append(button(data.geometry ? "Localiser" : "Localiser les descendants",() => perform(zoom(key,id))));
@@ -403,13 +419,23 @@
           view.extensions.append(button("Voir la photographie "+slot,() => void showPhoto(index)));
         }
       }
-      const heading = document.createElement("h3"); heading.textContent = "Objets liés"; view.extensions.append(heading);
+      const objectLink = row => button(catalogue.get(row.famille).titre+" · "+row.libelle,
+        () => perform(inspect(row.famille,row.id)));
+      if (data.parent) {
+        const parentHeading = document.createElement("h3"); parentHeading.textContent = "Rattachement";
+        view.extensions.append(parentHeading,objectLink(data.parent));
+      }
+      const heading = document.createElement("h3");
+      heading.textContent = data.parent ? "Autres objets liés" : "Objets liés";
+      view.extensions.append(heading);
       async function relations(offset) {
         const page = await read("/api/consultation/"+key+"/"+id+"/relations?offset="+offset,signal);
-        if (!page.items.length && !offset) heading.textContent = "Aucun objet lié";
-        for (const row of page.items) {
+        const items = page.items.filter(row => row.famille !== data.parent?.famille || row.id !== data.parent?.id);
+        if (!items.length && !offset && page.suite === null)
+          heading.textContent = data.parent ? "Aucun autre objet lié" : "Aucun objet lié";
+        for (const row of items) {
           const line = document.createElement("div"); line.className = "map-read-relation";
-          line.append(button(catalogue.get(row.famille).titre+" · "+row.libelle,() => perform(inspect(row.famille,row.id))));
+          line.append(objectLink(row));
           if (!data.geometry && (catalogue.get(row.famille).couche || ["digues","ah","systemes"].includes(row.famille)))
             line.append(button("Localiser le rattachement",() => perform(zoom(row.famille,row.id))));
           if (row.famille === "photos") {
@@ -441,8 +467,12 @@
       if (!offset) results.replaceChildren();
       const page = await read("/api/consultation/recherche?"+params,begin("recherche"));
       if (!page.items.length && !offset) results.textContent = "Aucun résultat.";
-      for (const row of page.items)
-        results.append(button(catalogue.get(row.famille).titre+" · "+row.libelle,() => perform(inspect(row.famille,row.id))));
+      for (const row of page.items) {
+        results.append(button(catalogue.get(row.famille).titre+" · "+row.libelle,() => {
+          setSearchOpen(false, true);
+          perform(inspect(row.famille,row.id,{focusDetail:true}));
+        }));
+      }
       if (page.suite !== null) {
         const more = button("Résultats suivants",() => { more.remove(); perform(search(page.suite)); }); results.append(more);
       }
@@ -454,6 +484,7 @@
       map.getContainer().setAttribute("aria-busy","false");
       for (const slot of requests.keys()) cancel(slot);
       closeDetail(); setTree(false); heritage.reset(); setLegend(false);
+      setSearchOpen(false); searchButton.hidden = true;
       heritage.toggleButton.hidden = legendButton.hidden = toolsMenu.hidden = true; openTools(false);
       for (const item of layers.values()) { item.group.clearLayers(); map.removeLayer(item.group); }
       layers.clear(); catalogue.clear(); results.replaceChildren(); form.reset();
@@ -474,7 +505,7 @@
       for (const spec of items) {
         catalogue.set(spec.famille,spec); form.elements.family.add(new Option(spec.titre,spec.famille));
       }
-      buildLegend(); legendButton.hidden = heritage.toggleButton.hidden = toolsMenu.hidden = false;
+      buildLegend(); legendButton.hidden = heritage.toggleButton.hidden = toolsMenu.hidden = searchButton.hidden = false;
       window.InterPageBus?.subscribe("request-selection",publishSelection);
       window.InterPageBus?.subscribe("locate-selection", item => {
         if (active && item?.famille === active.famille && item.id === active.id) perform(zoom(item.famille,item.id));

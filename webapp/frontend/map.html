@@ -27,6 +27,14 @@
     <main data-technical-shell>
       <header class="app-header" data-interface="map"></header>
       <script src="/static/js/app-header.js"></script>
+      <form id="map-search" class="map-read-filters" aria-label="Recherche cartographique" hidden>
+        <label>Rechercher un objet<input type="search" name="q" maxlength="128" placeholder="Nom, désignation ou UUID"></label>
+        <label>Famille<select name="family"><option value="">Toutes les familles</option></select></label>
+        <button type="button" id="open-map-territory">Toutes les communes</button>
+        <label><input type="checkbox" name="archives"> Inclure les désordres archivés</label>
+        <button type="submit">Rechercher</button>
+        <div id="map-results" aria-live="polite"></div>
+      </form>
       <div id="app-workspace" class="app-workspace">
         <aside id="heritage-panel" class="heritage-panel" hidden>
           <div class="heritage-title">
@@ -36,14 +44,6 @@
             </div>
             <button id="close-heritage" class="icon-button" type="button" aria-label="Fermer">×</button>
           </div>
-          <form id="map-search" class="map-read-filters">
-            <label>Rechercher un objet<input type="search" name="q" maxlength="128" placeholder="Nom, désignation ou UUID"></label>
-            <label>Famille<select name="family"><option value="">Toutes les familles</option></select></label>
-            <button type="button" id="open-map-territory">Toutes les communes</button>
-            <label><input type="checkbox" name="archives"> Inclure les désordres archivés</label>
-            <button type="submit">Rechercher</button>
-            <div id="map-results" aria-live="polite"></div>
-          </form>
           <p id="heritage-selection-summary" class="heritage-selection-summary" role="status"></p>
           <section class="heritage-tree-section" aria-labelledby="heritage-tree-title">
             <h2 id="heritage-tree-title">Navigation</h2>

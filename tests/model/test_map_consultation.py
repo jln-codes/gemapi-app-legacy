@@ -222,6 +222,81 @@ class ConsultationTest(unittest.TestCase):
                     self.assertEqual(res.status_code, 200)
                     self.assertEqual(res.content[:2], b"\xff\xd8")
 
+    def test_elements_patrimoniaux_ont_exactement_un_des_cinq_parents(self):
+        families = {
+            "vegetation": ("famille_vegetation", "familles_vegetation"),
+            "mobilier": ("type_id", "types_mobilier"),
+            "cheminements": ("type_cheminement_id", "types_cheminement"),
+        }
+        parents = {
+            "site_terrestre_id": "sites_terrestres",
+            "troncon_id": "troncons",
+            "ah_ouvrage_id": "ah_ouvrage",
+            "ah_stockage_id": "ah_stockage",
+            "ah_section_id": "ah_sections",
+        }
+        parent_ids = {
+            family: self.admin.execute(
+                sql.SQL("SELECT id FROM {} ORDER BY id LIMIT 1").format(sql.Identifier(family))
+            ).fetchone()[0]
+            for family in parents.values()
+        }
+
+        def insert(family, fks, identifier):
+            type_column, reference = families[family]
+            columns = ("id", "designation", type_column, "geometry", *fks)
+            statement = sql.SQL(
+                "INSERT INTO {} ({}) VALUES (%s,%s,(SELECT id FROM {} ORDER BY id LIMIT 1),"
+                "ST_SetSRID(ST_MakePoint(1700000, 9250000),3950){})"
+            ).format(
+                sql.Identifier(family), sql.SQL(",").join(map(sql.Identifier, columns)),
+                sql.Identifier(reference), sql.SQL(",%s" * len(fks)),
+            )
+            self.admin.execute(statement, (identifier, "Témoin du rattachement", *fks.values()))
+
+        def nodes(item):
+            if isinstance(item, dict):
+                yield item
+                for value in item.values():
+                    yield from nodes(value)
+            elif isinstance(item, list):
+                for value in item:
+                    yield from nodes(value)
+
+        examples = {}
+        for family in families:
+            examples[family] = {}
+            for fk, parent in parents.items():
+                identifier = uuid4()
+                insert(family, {fk: parent_ids[parent]}, identifier)
+                examples[family][parent] = str(identifier)
+                self.addCleanup(
+                    self.admin.execute,
+                    sql.SQL("DELETE FROM {} WHERE id=%s").format(sql.Identifier(family)),
+                    (identifier,),
+                )
+            two_parents = {fk: parent_ids[parent] for fk, parent in list(parents.items())[:2]}
+            for invalid in ({}, two_parents):
+                with self.assertRaises(psycopg.errors.CheckViolation) as error:
+                    insert(family, invalid, uuid4())
+                self.assertEqual(error.exception.diag.constraint_name, family + "_parent_unique")
+        with self.login("lecture") as client:
+            tree = list(nodes(client.get("/api/systemes-endiguement").json()))
+            for family, children in examples.items():
+                features = client.get("/api/" + family).json()["features"]
+                self.assertLessEqual(set(children.values()), {feature["id"] for feature in features})
+                for parent, child in children.items():
+                    with self.subTest(family=family, parent=parent):
+                        detail = client.get(f"/api/{family}/{child}").json()
+                        expected_parent = str(parent_ids[parent])
+                        self.assertEqual(detail["parent"]["famille"], parent)
+                        self.assertEqual(detail["parent"]["id"], expected_parent)
+                        self.assertTrue(detail["parent"]["libelle"])
+                        self.assertEqual(
+                            {node["id"] for node in tree if any(el["id"] == child for el in node.get(family, []))},
+                            {expected_parent},
+                        )
+
     def test_observation_photo_et_media_de_prestation(self):
         with self.login("lecture") as c:
             for item in c.get("/api/consultation/recherche?famille=observations").json()["items"]:
