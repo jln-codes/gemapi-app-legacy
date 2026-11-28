@@ -92,15 +92,19 @@ Cette filière peut avancer en parallèle des futurs chantiers métier web aprè
 
 Conserver dans `model/` les trois profils Consultation, Prestations et Patrimoine. Les deux interfaces exploitent les permissions SQL effectives et leurs opérations conservent leurs contrôles applicatifs. Aucun annuaire, mot de passe applicatif indépendant, service externe, SSO ou administration de comptes web. Préremplissage exclusivement par configuration explicite de l’instance de démonstration avec son compte public dédié.
 
-L’option A validée affecte une connexion SCRAM physique à chaque session, dans un processus HTTP unique. Les 144 opérations métier héritées restent fermées. Les paramètres initiaux sont 20 sessions, 3 par compte, 2 heures d’inactivité et 12 heures absolues. La recette INIT-06B couvre le socket Unix et le TCP/TLS entre hôtes Docker du même ordinateur. [Étude](../audits/GEMAPI-INIT-06B-AUDIT.md) · [Contrat](GEMAPI-AUTH.md) · [Recette](../audits/GEMAPI-INIT-06B-IMPLEMENTATION.md)
+L’option A validée affecte une connexion SCRAM physique à chaque session, dans un processus HTTP unique. À la clôture d’INIT-06B les 144 opérations métier héritées étaient fermées. Les paramètres initiaux sont 20 sessions, 3 par compte, 2 heures d’inactivité et 12 heures absolues. La recette INIT-06B couvre le socket Unix et le TCP/TLS entre hôtes Docker du même ordinateur. [Étude](../audits/GEMAPI-INIT-06B-AUDIT.md) · [Contrat](GEMAPI-AUTH.md) · [Recette](../audits/GEMAPI-INIT-06B-IMPLEMENTATION.md)
 
 Pour toute évolution du modèle métier ou des permissions communes, analyser l’impact sur le SQL unique, le Mermaid, la documentation, les données de démonstration, la webapp, le plugin QGIS et le générateur QGZ. Adapter et qualifier les composants concernés avant validation. Préserver les périmètres Apache 2.0 du socle web et GPL-2.0-or-later des apports originaux du plugin.
 
 ### MODEL-07 — Réintégrer les systèmes d’endiguement
 
-La v0.7.0 rétablit la hiérarchie système → digues → tronçons. Une digue a un système obligatoire. Le projet QGIS et le formulaire Digue utilisent ce lien. Le [bilan MODEL-07](../audits/GEMAPI-MODEL-07.md) documente les contrôles et les propositions de consultation rectifiées. INIT-07B et INIT-07C restent suspendus jusqu’à validation humaine et autorisation de reprise. Les arbitrages indépendants d’INIT-07A restent ouverts.
+La v0.7.0 rétablit la hiérarchie système → digues → tronçons. Une digue a un système obligatoire. Le projet QGIS et le formulaire Digue utilisent ce lien. Le [bilan MODEL-07](../audits/GEMAPI-MODEL-07.md) documente les contrôles et les propositions de consultation rectifiées. La validation de MODEL-07 à `972bd0e` a autorisé INIT-07B. Les arbitrages indépendants d’INIT-07A restent ouverts.
 
-### 07 — Relier les couches et vues de consultation
+### INIT-07B — Consultation de Carte
+
+La v0.7.0 alimente 16 couches, les fiches de 21 familles, quatre branches patrimoniales, la recherche et la sélection communale. Les contrats de lecture, les captures, les mesures locales et les limites de recette figurent dans le [bilan INIT-07B](../audits/GEMAPI-INIT-07B.md). Le point d’arrêt précède toute adaptation fonctionnelle de Base.
+
+### INIT-07C — Relier les tableaux et fiches de Base
 
 **Objectif et périmètre.** Pour chaque parcours de lecture validé, relier catalogue de couches, requête SQL, API/GeoJSON, filtres, légende, fiche Base, relations et sélection Carte/Base. Raccorder les services territoriaux, les masques LiDAR et les exports de lecture retenus.
 

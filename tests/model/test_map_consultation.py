@@ -202,6 +202,11 @@ class ConsultationTest(unittest.TestCase):
             self.assertEqual(c.get("/api/desordres").json()["features"], [])
             ds = c.get("/api/desordres/search?archives=true").json()["items"]
             self.assertEqual(len(ds), 2)
+            missing = str(uuid4())
+            requested = [ds[1]["id"], missing, ds[0]["id"], ds[1]["id"]]
+            selection = c.get("/api/desordres/selection", params={"ids": requested}).json()
+            self.assertEqual([row["id"] for row in selection["items"]], [requested[0], requested[2]])
+            self.assertEqual(selection["missing_ids"], [missing])
             for item in ds:
                 response = c.get("/api/desordres/" + item["id"]).json()
                 self.assertEqual(response["origine"], "aucune")

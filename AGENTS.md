@@ -2,7 +2,7 @@
 
 **Chantiers terminés sur `development`.** INIT-00 figure dans `b9fe3b1`. Le bilan `e0240ff` clôt INIT-01 à INIT-04. Le bilan `56c1f49` clôt INIT-05, INIT-06 et QGIS-01, issus de la livraison SIG `90bf36947be15f834905f20f73148adc9c45d197`. PUBLICATION-01 a achevé la préparation locale de la publication à `1d417bd`. L’étude INIT-06B est archivée à `9e2a29a`. La révision applicative `be358bc` met en œuvre le [contrat d’authentification](docs/GEMAPI-AUTH.md).
 
-**Point d’arrêt après GEMAPI-MODEL-07.** Soumettre la v0.7.0 à validation humaine. INIT-07B et INIT-07C restent suspendus. Conserver les menus, formulaires, fiches, routes et sélecteurs hérités pour la hiérarchie système d’endiguement → digues → tronçons. [Bilan de qualification](audits/GEMAPI-MODEL-07.md)
+**Point d’arrêt après INIT-07B.** MODEL-07 est validé à `972bd0e`. Carte consulte la v0.7.0 sous la session PostgreSQL individuelle avec 28 lectures historiques adaptées. Conserver la fermeture des 116 autres couples historiques et la séparation entre consultation, édition et hors ligne. INIT-07C et INIT-08 attendent une autorisation. [Bilan de Carte](audits/GEMAPI-INIT-07B.md)
 
 ## Périmètre et sources
 

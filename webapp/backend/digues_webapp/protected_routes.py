@@ -1,4 +1,4 @@
-"""Inventaire des entrées héritées maintenues fermées pendant l’arbitrage.
+"""Inventaire des 144 entrées héritées, fermées sauf lecture explicitement montée.
 
 Les permissions indiquées sont celles retrouvées dans le donneur. Une entrée
 à None reste à cartographier avec la décision d’accès.

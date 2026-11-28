@@ -1,10 +1,35 @@
-# INIT-07A — Contrats de lecture proposés à partir des routes héritées
+# Contrats de lecture de Carte et propositions pour Base
 
-**État livré.** Les 144 couples de `webapp/backend/digues_webapp/protected_routes.py` aboutissent au même refus 403 et à `Cache-Control: no-store`. Le dictionnaire décrit des permissions historiques. Le CSV donne chaque méthode, chemin, disposition, justification et témoin. Le présent document est un contrat candidat pour une ouverture ultérieure, opération par opération.
+## Contrat livré par INIT-07B
 
-**Systèmes d’endiguement (MODEL-07).** Conserver les six couples méthode/chemin hérités de collection, fiche, édition et catalogues JSON/PDF. Leur fermeture reste couverte par INIT-06B. Pour le futur GET de collection, lire les systèmes, digues et tronçons en lot sur la connexion individuelle. Pour la fiche, utiliser l’UUID du système et ses attributs de la v0.7.0. Pour les catalogues, suivre les liens existants des désordres vers les descendants et dédupliquer par UUID. Les observations et photographies conservent leurs rattachements propres. Exiger USAGE du schéma et SELECT des sources traversées, y compris les dépendances des vues security_invoker.
+Les 21 familles sont des identités métier publiques. Le serveur fixe leur projection, leurs relations et leur source dans le schéma de déploiement. Le client découvre les chemins au moyen du catalogue. Les identifiants d’un repère, de sa digue et du système de cette digue sont distincts. L’arbre conserve la relation obligatoire système → digue et les différents chemins vers un repère ou une section.
 
-## Contrats à valider
+Toute lecture ci-dessous exige le cookie de session et son en-tête `X-Gemapi-Context`. La transaction PostgreSQL individuelle passe en lecture seule. L’admission, les concessions et les vues `security_invoker` restent effectives jusqu’à la fin de la lecture. La réponse porte `Cache-Control: private, no-store`. Le navigateur garde les résultats en mémoire pour le contexte courant. Voir la liste exhaustive des chemins historiques et leurs états dans le [rapport INIT-07B](../audits/GEMAPI-INIT-07B.md).
+
+| GET | Entrée | Réponse et source |
+| --- | --- | --- |
+| `/api/consultation/catalogue-carte` | session | 21 descripteurs avec famille, titre, chemin de fiche, chemin éventuel de couche, visibilité initiale. |
+| `/api/consultation/emprise-initiale` | session | `bbox` WGS84 de l’union des emprises des cinq couches initiales, ou null. |
+| Collections historiques du catalogue et `/api/consultation/couches/{famille}` | bbox ouest,sud,est,nord en 4326, paramètres commune=INSEE répétés, archives, curseur UUID, limite 1–2 000 (500 par défaut) | FeatureCollection, `feature.id`, `properties.famille/libelle/fiche/origine`, positions longitude puis latitude. Source par couche dans le catalogue cartographique. `suite` est le dernier UUID rendu si une autre page existe. |
+| `/api/systemes-endiguement` | session | Quatre branches en un aller-retour SQL. Les objets portent leur UUID. Au-delà de 5 000 entrées dans une famille de l’arbre, réponse 413 et recours à la recherche. |
+| `/api/territoire-administratif` | q (nom ou INSEE), offset | 100 triplets id/insee/nom au plus, triés par nom puis INSEE. La boîte Territoire demande la page suivante à la demande. |
+| `/api/consultation/recherche`, `/api/desordres/search` | q littéral ≤128 caractères, famille optionnelle dans la recherche globale, commune répétable, archives, offset, limite (limit pour le chemin historique) | `items[{famille,id,libelle}],suite`. Jusqu’à 100 résultats par page. Tri libellé, famille, UUID. La recherche sans filtre communal inclut les objets non localisés. |
+| `/api/desordres/selection` | ids UUID répétés, maximum 100 | items dans l’ordre des ID distincts demandés, missing_ids, date de fin d’archivage. |
+| Fiches historiques et `/api/consultation/{famille}/{id}` | famille du catalogue et UUID | famille, id, libelle, champs projetés, geometry et origine. Origines `propre`, `rattachement`, `référence`, `aucune`. Les observations et leurs photos utilisent la géométrie de l’objet observé, y compris lorsque cet objet est un désordre dépourvu de géométrie. |
+| `/api/consultation/{famille}/{id}/relations` | offset, limite 1–200 | Objets distincts par famille et UUID, tri famille/UUID, avec suite. FK entrantes/sortantes, associations et vues prestations–AH/sites. Le même enfant reste accessible par chaque parent concerné. |
+| `/api/consultation/{famille}/{id}/descendants` | système, digue ou AH et UUID | Géométries réelles des descendants en FeatureCollection pour la surbrillance. Limite 2 000, puis 413 avec possibilité de cadrer ou affiner. |
+| `/api/consultation/{famille}/{id}/emprise` | famille et UUID | bbox WGS84 ou null. Pour les regroupements, agrégation en base sur les descendants. |
+| `/api/photos/{photo_id}/content`, `/api/consultation/prestations/{id}/photos/{numero}` | UUID, numéro 1 ou 2 pour une prestation | Fichier image privé après lecture de sa clé dans photos ou prestations, dans le magasin `MEDIA_ROOT/photos`. Une fiche peut exister même si le fichier est absent. |
+
+Pour filtrer par commune, la requête ajoute SELECT sur communes, USAGE sur les schémas et les fonctions PostGIS d’intersection et de transformation. Les recherches territoriales des regroupements parcourent leurs descendants. Les vues ajoutent les droits de lecture de leurs sources. La coloration des désordres ajoute observations et urgences. Les libellés classés en fiche ajoutent les référentiels du type concerné. Les médias réutilisent le compte de la session avant toute ouverture de fichier. Les liens issus de plusieurs tables sont lus en lot sous les mêmes droits.
+
+Les contrats produisent 401 pour une session absente, 403 pour un accès refusé, 409 pour un ancien contexte, 422 pour des paramètres invalides, 404 pour une ressource inconnue, absente ou indisponible, et 503 pour une capacité ou connexion SQL indisponible. Les fiches absentes renvoient 404. Les listes de relations et d’emprises sans correspondance renvoient une collection vide ou null. Les autres chemins historiques conservent le refus 403.
+
+## Propositions INIT-07A conservées pour les étapes ultérieures
+
+Le tableau suivant conserve les opérations envisagées pour Base, les exports et les contrats complémentaires. Pour Carte, les chemins, les paramètres et les réponses du contrat ci-dessus font référence.
+
+### Catalogue de conception initial
 
 | Opération | Transport proposé | Décision | Paramètres | Sources à lire | Réponse | Comportement |
 | --- | --- | --- | --- | --- | --- | --- |
