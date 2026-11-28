@@ -2,7 +2,7 @@
 
 **Proposition pour validation.** L’entrée Base garde Statistiques, Vues, Requêtes SQL, Outils et l’onglet Patrimoine. Le constructeur de Vues offre déjà choix de racine, colonnes, filtres et export. La fiche garde son contrôleur et ses sections. Le premier raccordement proposé consiste à remplacer leurs descripteurs Digues et les sources SQL de leurs lignes.
 
-**Systèmes d’endiguement.** La racine de Vues, le tableau, la fiche, les sélecteurs et les formulaires Carte hérités sont conservés avec leurs tests. La v0.6.1 a omis cette famille. Les propositions de raccordement la concernant attendent la validation de sa nouvelle définition. INIT-07B et INIT-07C sont suspendus.
+**Systèmes d’endiguement (MODEL-07).** Reprendre la racine Systèmes, son tableau, sa fiche, ses sélecteurs et ses formulaires. Les Vues filtrent les descendants par `digues.systeme_endiguement_id`. Les statistiques et rapports comptent les identités distinctes après parcours des relations, y compris lorsqu’un désordre concerne plusieurs descendants. Conserver le lien de retour à la fiche système depuis chaque digue.
 
 ## Navigation et outils
 
@@ -23,9 +23,9 @@ Ce tableau distingue la racine Systèmes d’endiguement à conserver et les 18 
 
 | Famille / tableau | Avant → décision | Source | Premières colonnes | Secondaires proposées | Filtres et tris | Liens et contenu de fiche |
 | --- | --- | --- | --- | --- | --- | --- |
-| Systèmes d’endiguement | Systèmes → CONSERVER | En attente du modèle validé | Champs hérités conservés | Fiche héritée conservée | Sélecteurs et filtres hérités | Parcours Patrimoine, digues et tronçons conservé |
+| Systèmes d’endiguement | Systèmes → CONSERVER | `systemes` | libelle, designation, classement | population_protegee, niveau_protection, commentaire, valid, version et audit | libellé, identifiant, rattachement par digue | Digues puis tronçons. Localiser les descendants depuis Carte |
 | Hydrographie / Cours d’eau | Tronçons de lit (concept distinct) → COMPLÉTER | `cours_eau` | nom,type_ecoulement,direction,valide | section, source | type, qualification, nom | Sections et repères de digues, prestations directes |
-| Digues et tronçons / Digues | Digues → ADAPTER | `digues` | nom,identifiant_externe,commentaire | liens et audit | nom, identifiant externe | Repères multiples, cours d’eau de chacun, tronçons, prestations et désordres directs |
+| Digues et tronçons / Digues | Digues → ADAPTER | `digues` | nom,identifiant_externe,commentaire | liens et audit | nom, identifiant externe | Système obligatoire, repères multiples, cours d’eau de chacun, tronçons, prestations et désordres directs |
 | Digues et tronçons / Tronçons | Tronçons → ADAPTER | `troncons` | designation,type_troncon_id,typologie_troncon_id,valid | date_debut, date_fin, commentaire, num_couche | type, digue, validité, désignation | Digue obligatoire, objets rattachés, désordres directs, observations et prestations |
 | Aménagements hydrauliques / Aménagements hydrauliques | AH réglementaires → ADAPTER | `ah` | nom | liens et audit | nom | Ouvrages AH, stockages, sections et prestations par prestations__ah |
 | Aménagements hydrauliques / Ouvrages d’aménagement | Branche AH → COMPLÉTER | `ah_ouvrage` | nom,ah_id | liens et audit | aménagement, nom | Ouvrage linéaire enfant d’un AH, objets techniques ou terrestres, prestations et suivis directs |
@@ -59,7 +59,7 @@ Le conteneur `EntityFormView`, les sessions de formulaire, le sélecteur de rela
 
 | Formulaire / avant | À conserver | À adapter ou compléter | Retrait proposé et motif |
 | --- | --- | --- | --- |
-| Système / digue / tronçon, hôte patrimoine commun | Hôte, formulaire Système avec population protégée, classement et niveau de protection, sections, identité, historique, sélection, commandes géométriques | Digue par nom, identifiant externe et repères. Tronçon avec digue obligatoire, type physique, classification, matériaux haut/bas si admis, geometry et axe distinct | Le retrait proposé porte sur les supports et PR historiques. Les champs du formulaire Système seront confrontés à la définition validée. La digue n’a pas de dessin direct. |
+| Système / digue / tronçon, hôte patrimoine commun | Hôte, formulaire Système avec population protégée, classement et niveau de protection, sections, identité, historique, sélection, commandes géométriques | Digue par nom, système obligatoire, identifiant externe et repères. Tronçon avec digue obligatoire, type physique, classification, matériaux haut/bas si admis, geometry et axe distinct | Le retrait proposé porte sur les supports et PR historiques. Conserver les six champs métier du système et la validité. Le dessin de zone protégée et les deux sélecteurs de gestionnaire restent hors raccordement. La digue n’a pas de dessin direct. |
 | AH et stockage | Fiche à sections, choix du rattachement et dessin de polygone de stockage | AH par nom et enfants ; stockage par nom, catégorie, surface_ha et ah_id. Ajouter des descripteurs d’ouvrage AH linéaire et de section, avec sélection du cours d’eau et fractions | Retirer capacités, gestionnaires, réseaux et dessin de l’AH agrégé sans champ source |
 | Mobilier / cheminement / végétation | Identité, type, dates, commentaire, sélecteur, GPS et sommets | Un parent parmi tronçon, site, ouvrage AH, stockage AH, section AH. Autoriser points, lignes, surfaces et leurs variantes multiples. Conserver les familles de végétation | Retirer associations de parents multiples, attributs de revêtement et inventaire botanique absents |
 | Équipement / ouvrage particulier / ouvrage hydraulique | Formulaire générique, type, commentaire, sélection d’objet et géométrie facultative | Équipement avec dimensions ; ouvrage particulier avec tronçon facultatif ; ouvrage hydraulique avec cible obligatoire, mesures et objets liés. Réutiliser la liste de désordres associés | Retirer sélecteur de réseau technique. Les liens N:N valides restent multiples |
