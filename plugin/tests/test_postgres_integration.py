@@ -196,7 +196,7 @@ def main():
         else:
             raise RuntimeError("PostgreSQL de test n'est pas prêt")
         sql(container, "CREATE EXTENSION IF NOT EXISTS postgis;")
-        sql(container, (ROOT / "model" / "schema_v0.6.1.sql").read_text(encoding="utf-8"))
+        sql(container, (ROOT / "model" / "schema_v0.7.0.sql").read_text(encoding="utf-8"))
         check_ah_relations(container)
         check_site_relations(container)
         columns = sql(container, "SELECT count(*) FROM information_schema.columns "
@@ -221,7 +221,7 @@ def main():
                        "INSERT INTO gemapi.sites_terrestres(id,nom,geom) VALUES ('66666666-6666-6666-6666-666666666666','Site test',ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))',3950)); "
                        f"INSERT INTO gemapi.vegetation(famille_vegetation,id,site_terrestre_id,designation,geometry) VALUES ('ARBRES','{SITE}', '66666666-6666-6666-6666-666666666666', 'Test', "
                        "ST_GeomFromText('MULTIPOINT((0 0))',3950)); "
-                       f"INSERT INTO gemapi.digues(id,nom) VALUES ('{DIGUE}','Digue de contrôle'); "
+                       f"WITH sys AS (INSERT INTO gemapi.systemes(libelle) VALUES ('Système fictif') RETURNING id) INSERT INTO gemapi.digues(id,nom,systeme_endiguement_id) SELECT '{DIGUE}','Digue de contrôle',id FROM sys; "
                        f"UPDATE gemapi.cours_eau SET direction=TRUE WHERE id='{RIVIERE}'; "
                        "INSERT INTO gemapi.digues_reperes(digue_id,riviere_id,rive,debut_fraction,fin_fraction) "
                        f"VALUES ('{DIGUE}','{RIVIERE}','G',0.1,0.8); COMMIT;")

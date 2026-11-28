@@ -17,7 +17,7 @@ from .watercourse_labels import labels_query_sql
 
 _dialogs = set()
 SAVE_FUNCTION = ('gemapi.digue_enregistrer(uuid,uuid,integer,timestamptz,'
-                 'text,text,text,uuid,text,double precision,double precision,text)')
+                 'text,text,text,uuid,text,double precision,double precision,text,uuid)')
 DELETE_FUNCTION = 'gemapi.digue_supprimer(uuid,integer,timestamptz)'
 
 
@@ -69,6 +69,9 @@ class DigueStore:
             "has_table_privilege('gemapi.digues_reperes','DELETE') AND "
             "has_table_privilege('gemapi.digues_reperes','UPDATE')")[0]
 
+    def systems(self):
+        return self.rows('SELECT id::text,libelle FROM gemapi.systemes ORDER BY libelle,id')
+
     def courses(self):
         return self.rows(labels_query_sql(qualifications=True))
 
@@ -76,7 +79,7 @@ class DigueStore:
         rows = self.rows(
             'SELECT d.id::text,d.nom,d.identifiant_externe,d.commentaire,'
             'd.date_modification::text,s.riviere_id::text,s.rive,'
-            's.debut_fraction,s.fin_fraction,s.revision_validation,v.etat_referentiel '
+            's.debut_fraction,s.fin_fraction,s.revision_validation,v.etat_referentiel,d.systeme_endiguement_id::text '
             'FROM gemapi.digues_reperes s JOIN gemapi.digues d ON d.id=s.digue_id '
             'JOIN gemapi.digues_carte v ON v.id=s.id '
             f"WHERE s.id='{uid(reference)}'")
@@ -96,7 +99,7 @@ class DigueStore:
             raise ValueError('Cours d’eau non qualifié ou inexploitable. Choisissez un support qualifié.')
         return rows[0]
 
-    def save(self, reference, original, name, external, comment, course, bank, start, end, signature):
+    def save(self, reference, original, name, external, comment, course, bank, start, end, signature, system):
         if not name.strip():
             raise ValueError('Renseignez le nom de la digue.')
         start, end = fractions(start, end)
@@ -109,7 +112,7 @@ class DigueStore:
         return self.rows(
             f'SELECT gemapi.digue_enregistrer({parent},{repere},{revision},{stamp},'
             f'{text_literal(name)},{text_literal(external)},{text_literal(comment)},'
-            f"'{uid(course)}','{bank}',{start},{end},{literal(signature)})::text")[0][0]
+            f"'{uid(course)}','{bank}',{start},{end},{literal(signature)},'{uid(system)}'::uuid)::text")[0][0]
 
     def dependencies(self, parent):
         return int(self.rows(f"SELECT count(*) FROM gemapi.prestations WHERE digue_id='{uid(parent)}'")[0][0])
@@ -179,6 +182,14 @@ class DigueDialog(QDialog):
                 widget.setText(value if isinstance(value, str) else '')
             widget.setReadOnly(revalidate)
             layout.addRow(label, widget)
+        self.system = QComboBox(self)
+        self.system.addItem('Choisir le système d’endiguement…', None)
+        for identifier, label in self.store.systems():
+            self.system.addItem(str(label), str(identifier))
+        if self.original:
+            self.system.setCurrentIndex(self.system.findData(str(self.original[11])))
+        self.system.setEnabled(not revalidate)
+        layout.addRow('Système d’endiguement', self.system)
         self.course = QComboBox(self)
         self.course.addItem('Choisir le cours d’eau support…', None)
         for identifier, label, qualified in self.store.courses():
@@ -204,6 +215,7 @@ class DigueDialog(QDialog):
             layout.addRow(label, widget)
         self.course.setEnabled(not revalidate)
         self.bank.setEnabled(not revalidate)
+        self.system.currentIndexChanged.connect(self.invalidate)
         self.course.currentIndexChanged.connect(self.invalidate)
         self.bank.currentIndexChanged.connect(self.invalidate)
         if self.original:
@@ -251,6 +263,8 @@ class DigueDialog(QDialog):
         self.invalidate()
         try:
             ensure_saved(self.anchor, self.source)
+            if not self.system.currentData():
+                raise ValueError("Choisissez un système d’endiguement.")
             if not self.course.currentData():
                 raise ValueError('Choisissez un cours d’eau support.')
             wkt, signature = self.store.preview(self.course.currentData(), *self.values())
@@ -286,7 +300,7 @@ class DigueDialog(QDialog):
                         attributes[index] = previous
             self.store.save(self.reference, self.original, *attributes,
                             self.course.currentData(), self.bank.currentData(),
-                            *self.values(), self.signature)
+                            *self.values(), self.signature, self.system.currentData())
             refresh(self.anchor)
             self.iface.messageBar().pushMessage('Digues', 'Digue et repère enregistrés.', level=Qgis.Success, duration=8)
             self.accept()

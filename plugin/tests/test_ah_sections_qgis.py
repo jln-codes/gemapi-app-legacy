@@ -40,7 +40,7 @@ def database():
             time.sleep(.5)
         else:raise RuntimeError('PostGIS local indisponible')
         sql(name,'CREATE SCHEMA extensions;CREATE EXTENSION postgis WITH SCHEMA extensions;')
-        sql(name,(ROOT/'model/schema_v0.6.1.sql').read_text())
+        sql(name,(ROOT/'model/schema_v0.7.0.sql').read_text())
         load_demo_rows(name)
         sql(name,'ALTER DATABASE postgres SET search_path=pg_catalog,public,extensions,gemapi;')
         port=command('docker','port',name,'5432').stdout.strip().rsplit(':',1)[-1]

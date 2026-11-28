@@ -44,7 +44,7 @@ def local_document(path, port, database="postgres", user="postgres"):
         source = layer.find("datasource")
         source.text = local_uri(source.text)
         count += 1
-    assert count == (32 if path.name == "prestations_demo.qgz" else 25)
+    assert count == (33 if path.name == "prestations_demo.qgz" else 25)
     for element in document.iter():
         for key, value in element.attrib.items():
             if value.startswith(("dbname=", "service=")):
@@ -91,7 +91,7 @@ def main():
         else:
             raise RuntimeError("PostGIS local indisponible")
         sql(container, "CREATE EXTENSION IF NOT EXISTS postgis;")
-        sql(container, (ROOT / "model/schema_v0.6.1.sql").read_text())
+        sql(container, (ROOT / "model/schema_v0.7.0.sql").read_text())
         load_demo_rows(container)
 
         sql(container, "CREATE ROLE qgis_release_reader LOGIN; "
@@ -107,10 +107,24 @@ def main():
             project = QgsProject.instance()
             assert project.read(str(local)), "Chargement du projet QGIS échoué"
             layers = list(project.mapLayers().values())
-            assert len(layers) == 33
-            assert len(project.relationManager().relations()) == 70
+            assert len(layers) == 34
+            assert len(project.relationManager().relations()) == 71
             assert all(relation.isValid() for relation in
                        project.relationManager().relations().values())
+            relation = project.relationManager().relation("digues_systeme_endiguement")
+            parent, child = relation.referencedLayer(), relation.referencingLayer()
+            assert relation.isValid() and not parent.isSpatial()
+            assert relation.fieldPairs() == {"systeme_endiguement_id": "id"}
+            sizes = []
+            for system in parent.getFeatures():
+                members = list(relation.getRelatedFeatures(system))
+                sizes.append(len(members))
+                for member in members:
+                    assert relation.getReferencedFeature(member)["id"] == system["id"]
+            assert sorted(sizes) == [1, 2]
+            selector = child.editorWidgetSetup(child.fields().indexOf("systeme_endiguement_id"))
+            assert selector.type() == "RelationReference"
+            assert selector.config()["Relation"] == relation.id()
             group = project.layerTreeRoot().findGroup("Tables et référentiels")
             assert group is not None and not group.isExpanded()
             assert len(group.children()) == 10

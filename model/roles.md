@@ -8,10 +8,10 @@ peut choisir une cible existante. Les triggers prennent les verrous nécessaires
 à la validation de la section AH et au calcul des mesures empruntées. Les
 interventions sur une section AH conservent leur géométrie propre obligatoire.
 
-| Tables du [schéma courant](schema_v0.6.1.sql) | Consultation | Gestion des prestations | Gestion du patrimoine |
+| Tables du [schéma courant](schema_v0.7.0.sql) | Consultation | Gestion des prestations | Gestion du patrimoine |
 | --- | --- | --- | --- |
 | `prestations` | S | SIUD | SIUD |
-| `ah`, `ah_stockage`, `ah_ouvrage`, `ah_sections`, `sites_terrestres`, `cours_eau`, `digues`, `digues_reperes` | S | S | SIUD |
+| `ah`, `ah_stockage`, `ah_ouvrage`, `ah_sections`, `sites_terrestres`, `cours_eau`, `systemes`, `digues`, `digues_reperes` | S | S | SIUD |
 | `techniciens`, `prestataires`, `communes`, `prestations_categorie`, `types_prestations`, `statuts_prestations` | S | S | S |
 | 10 tables métier et 4 associations patrimoniales | S | S | SIUD |
 | 19 catalogues patrimoniaux | S | S | S |
@@ -22,6 +22,6 @@ S = `SELECT`, I = `INSERT`, U = `UPDATE`, D = `DELETE` ; — = aucun droit. Le s
 
 Traçabilité : `modifie_par` enregistre le compte PostgreSQL authentifié (`session_user`). Le technicien responsable (`prestations.technicien_id`) est un attribut métier, qu'il dispose ou non d'un compte PostgreSQL ; il ne confère aucun droit.
 
-L’opérateur utilise la commande `permissions` documentée dans [l’installation](README.md). La matrice ci-dessus provient du donneur. Les noms de groupes se choisissent avec le DBA, au niveau du cluster. Un même groupe utilisé dans deux schémas cumule leurs droits. Le propriétaire des objets applique uniquement les droits du schéma choisi. Les appartenances et l’USAGE sur le schéma de PostGIS sont préparés séparément par le DBA.
+L’opérateur utilise la commande `permissions` documentée dans [l’installation](README.md). MODEL-07 étend la matrice du donneur à `systemes`. PostgreSQL refuse de supprimer un système tant qu’une digue y est rattachée. Les noms de groupes se choisissent avec le DBA, au niveau du cluster. Un même groupe utilisé dans deux schémas cumule leurs droits. Le propriétaire des objets applique uniquement les droits du schéma choisi. Les appartenances et l’USAGE sur le schéma de PostGIS sont préparés séparément par le DBA.
 
 Les utilisateurs se connectent à PostgreSQL avec le même compte individuel depuis QGIS et depuis la webapp. Les droits effectifs de ce compte font autorité. Les comptes techniques de diagnostic et de maintenance sont distincts. Le mécanisme de session web et la conservation de l’attribution SQL sont décrits dans le [contrat INIT-06B](../docs/GEMAPI-AUTH.md).

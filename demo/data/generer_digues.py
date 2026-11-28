@@ -18,6 +18,15 @@ PACKAGE = ROOT / "gpkg" / "digues.gpkg"
 SQL = ROOT / "data" / "digues.sql"
 
 
+# Identités stables indépendantes de l’ordre des entités du GeoPackage.
+SYSTEMES = {
+    "162c4869-a992-4ae2-8d95-32388a74076d": ("Système fictif des Prés", (
+        "0b603afc-4782-5b91-a191-1e679fcce037", "bf9fb1cd-2beb-5361-bd1f-c8d098ddc9a9")),
+    "cc364ffe-5975-4c6c-b726-669aa8f24307": ("Système fictif des Saules", (
+        "ba6083cb-d831-5c29-9bdb-3db5c97b4433",)),
+}
+
+
 def quote(value):
     return "'" + str(value).replace("'", "''") + "'"
 
@@ -59,20 +68,25 @@ def main():
     if len(rows) != 3 or len(parent_names) != 3:
         raise RuntimeError("Les trois digues et trois repères fictifs sont requis")
 
+    parents = {digue: systeme for systeme, (_, digues) in SYSTEMES.items() for digue in digues}
+    if parents.keys() != parent_names.keys():
+        raise ValueError("Les identités des digues diffèrent des rattachements de démonstration")
     sql = [
         "-- Restauration administrative des trois instantanés fictifs ; aucune qualification inventée.",
         "BEGIN;",
         "SELECT pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog,%I,%I', n.nspname, 'gemapi'), true) FROM pg_catalog.pg_extension AS e JOIN pg_catalog.pg_namespace AS n ON n.oid=e.extnamespace WHERE e.extname='postgis';",
-        "LOCK TABLE gemapi.digues, gemapi.digues_reperes IN ACCESS EXCLUSIVE MODE;",
-        "DO $$ BEGIN IF EXISTS(SELECT 1 FROM gemapi.digues) OR EXISTS(SELECT 1 FROM gemapi.digues_reperes) THEN RAISE EXCEPTION 'Import des digues réservé aux tables vides'; END IF; END $$;",
+        "LOCK TABLE gemapi.systemes, gemapi.digues, gemapi.digues_reperes IN ACCESS EXCLUSIVE MODE;",
+        "DO $$ BEGIN IF EXISTS(SELECT 1 FROM gemapi.systemes) OR EXISTS(SELECT 1 FROM gemapi.digues) OR EXISTS(SELECT 1 FROM gemapi.digues_reperes) THEN RAISE EXCEPTION 'Import des digues réservé aux tables vides'; END IF; END $$;",
         "ALTER TABLE gemapi.digues_reperes DISABLE TRIGGER digues_reperes_prepare_trg;",
     ]
+    for systeme, (libelle, _) in SYSTEMES.items():
+        sql.append(f"INSERT INTO gemapi.systemes(id,libelle) VALUES ({quote(systeme)},{quote(libelle)});")
     written_parents = set()
     for repere_id, digue_id, river_id, side, start, end, wkb, signature in rows:
         if digue_id not in written_parents:
             sql.append(
-                "INSERT INTO gemapi.digues(id,nom) VALUES "
-                f"({quote(digue_id)},{quote(parent_names[digue_id])});"
+                "INSERT INTO gemapi.digues(id,nom,systeme_endiguement_id) VALUES "
+                f"({quote(digue_id)},{quote(parent_names[digue_id])},{quote(parents[digue_id])});"
             )
             written_parents.add(digue_id)
         sql.append(

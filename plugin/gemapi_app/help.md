@@ -234,7 +234,7 @@ plugin ne valide ni n’annule vos autres changements.
 
 ## Créer et gérer une digue
 
-Utiliser le menu **GEMAPI-App → Créer une digue…**. Renseigner le nom,
+Utiliser le menu **GEMAPI-App → Créer une digue…**. Sélectionner le système d’endiguement auquel appartient la digue. Renseigner le nom,
 l'identifiant externe et le commentaire éventuels, puis le cours d'eau qualifié,
 la rive et les fractions. **Prévisualiser sur la carte**, examiner le tracé, puis
 **Confirmer et enregistrer** crée atomiquement la digue et son repère.
@@ -245,5 +245,4 @@ crayon. Revalider exige une nouvelle prévisualisation et conserve les fractions
 Le compte Patrimoine est requis pour écrire. Une prestation rattachée bloque la
 suppression. Fermer ou annuler le dialogue ne produit aucune écriture.
 
-La base doit avoir reçu la mise à jour des digues QGIS-EDIT-02 ; contacter
-l'administrateur si le plugin signale qu'elle est absente.
+La version 0.8.7 du plugin utilise le modèle GEMAPI v0.7.0. Dans le groupe Digues du projet, la table Systèmes d’endiguement ouvre la liste des digues rattachées.

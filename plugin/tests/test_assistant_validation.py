@@ -48,7 +48,7 @@ def demo_catalog(family):
             return connection.execute(query).fetchall()
         finally:
             connection.close()
-    statuses = (ROOT / 'model/schema_v0.6.1.sql').read_text().partition(
+    statuses = (ROOT / 'model/schema_v0.7.0.sql').read_text().partition(
         'INSERT INTO gemapi.statuts_prestations')[2].partition(';')[0]
     catalog = {
         'technicien': rows('techniciens', "SELECT id,prenom||' '||nom,'' FROM techniciens WHERE actif"),

@@ -46,9 +46,9 @@ def qualify(directory, project_path):
     project = QgsProject.instance()
     assert project.read(str(project_path))
     assert all(layer.isValid() for layer in project.mapLayers().values())
-    assert len(project.mapLayers()) == 33
+    assert len(project.mapLayers()) == 34
     relations = project.relationManager().relations()
-    assert len(relations) == 70 and all(rel.isValid() for rel in relations.values())
+    assert len(relations) == 71 and all(rel.isValid() for rel in relations.values())
     for layer in project.mapLayers().values():
         if layer.providerType() != "postgres":
             continue

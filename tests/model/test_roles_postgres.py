@@ -8,7 +8,7 @@ import psycopg2
 PROFILES = {'roles_reader': 'milieux_consultation',
             'roles_editor': 'milieux_prestations',
             'roles_manager': 'milieux_patrimoine'}
-PATRIMONY = {'ah', 'ah_stockage', 'ah_ouvrage', 'ah_sections', 'cours_eau',
+PATRIMONY = {'systemes', 'ah', 'ah_stockage', 'ah_ouvrage', 'ah_sections', 'cours_eau',
              'digues', 'digues_reperes', 'sites_terrestres', 'troncons', 'mobilier', 'cheminements', 'vegetation',
              'ouvrages_particuliers', 'equipements_mesure', 'ouvrages_hydrauliques', 'desordres', 'observations', 'photos',
              'equipements_mesure__desordres', 'ouvrages_hydrauliques__desordres', 'ouvrages_particuliers__desordres',
@@ -17,7 +17,8 @@ PATRIMONY = {'ah', 'ah_stockage', 'ah_ouvrage', 'ah_sections', 'cours_eau',
 
 def check_hydrography(connect, login, ids):
     with connect(login) as db, db.cursor() as c:
-        c.execute("INSERT INTO gemapi.digues(nom) VALUES ('Digue fictive') RETURNING id");digue=c.fetchone()[0]
+        c.execute("WITH s AS (INSERT INTO gemapi.systemes(libelle) VALUES ('Système fictif') RETURNING id) "
+                  "INSERT INTO gemapi.digues(nom,systeme_endiguement_id) SELECT 'Digue fictive',id FROM s RETURNING id");digue=c.fetchone()[0]
         c.execute("INSERT INTO gemapi.digues_reperes(digue_id,riviere_id,rive,debut_fraction,fin_fraction) VALUES (%s,%s,'G',0.1,0.9) RETURNING id,modifie_par",(digue,ids['river']))
         repere, author=c.fetchone();assert author==login
         c.execute('INSERT INTO gemapi.ah_sections(ah_id,cours_eau_id,debut_fraction,fin_fraction) VALUES (%s,%s,0.2,0.8) RETURNING id,valide_par,modifie_par',(ids['ah'],ids['river']))
@@ -56,7 +57,7 @@ def main():
                 return psycopg2.connect(host='127.0.0.1', port=port, dbname=database, user=user)
             with connect() as db, db.cursor() as c:
                 c.execute(f'CREATE SCHEMA IF NOT EXISTS {extension}; CREATE EXTENSION postgis WITH SCHEMA {extension}')
-                c.execute((ROOT/'model/schema_v0.6.1.sql').read_text())
+                c.execute((ROOT/'model/schema_v0.7.0.sql').read_text())
                 c.execute((ROOT/'model/roles.sql').read_text())
                 c.execute((ROOT/'model/roles.sql').read_text())
                 for login, group in PROFILES.items():

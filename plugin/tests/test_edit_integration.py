@@ -40,7 +40,7 @@ def main():
         else:
             raise RuntimeError("PostGIS de test indisponible")
         sql(container, "CREATE EXTENSION IF NOT EXISTS postgis;")
-        sql(container, (ROOT / "model/schema_v0.6.1.sql").read_text())
+        sql(container, (ROOT / "model/schema_v0.7.0.sql").read_text())
         ids = {name: str(uuid4()) for name in (
             "provider_1", "provider_2", "type_1", "type_2", "zec_1", "zec_2",
             "fosse", "riviere", "site", "ah_1", "ah_2", "site_parent", "technician")}

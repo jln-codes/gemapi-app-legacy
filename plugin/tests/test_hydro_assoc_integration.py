@@ -52,7 +52,7 @@ class HydroAssociationTests(unittest.TestCase):
         cls.db.autocommit = True
         cls.addClassCleanup(cls.db.close)
         cls.q("CREATE SCHEMA extensions; CREATE EXTENSION postgis WITH SCHEMA extensions;")
-        cls.q((ROOT / "model/schema_v0.6.1.sql").read_text())
+        cls.q((ROOT / "model/schema_v0.7.0.sql").read_text())
         cls.q((ROOT / "model/roles.sql").read_text())
         # Match deployed QGIS logins: the provider resolves PostGIS functions
         # through its login search_path, independently of our SQL test cursor.
@@ -69,7 +69,7 @@ class HydroAssociationTests(unittest.TestCase):
                   "VALUES (%s,%s,'rivière','FICTION HYDRO-ASSOC-01',true,"
                   "ST_Translate(ST_GeomFromText('MULTILINESTRING((1700000 9300000,1701000 9300000))',3950),0,%s))",
                   (uid(name), name, y))
-        cls.q("BEGIN; INSERT INTO gemapi.digues(id,nom) VALUES (%s,'CL5')", (uid("CL5"),))
+        cls.q("BEGIN; WITH sys AS (INSERT INTO gemapi.systemes(libelle) VALUES ('Système fictif') RETURNING id) INSERT INTO gemapi.digues(id,nom,systeme_endiguement_id) SELECT %s,'CL5',id FROM sys", (uid("CL5"),))
         cls.q("INSERT INTO gemapi.digues_reperes(digue_id,riviere_id,rive,debut_fraction,fin_fraction) "
               "VALUES (%s,%s,'G',.2,.4); COMMIT;", (uid("CL5"), uid("Clarence")))
         for name in ("La Lawe", "la Blanche"):
@@ -174,7 +174,7 @@ class HydroAssociationTests(unittest.TestCase):
             _, resolutions = self.resolution(geometry, "La Lawe")
             visible, priorities, ambiguous = resolutions[uid("La Lawe")]
             self.assertTrue(visible and priorities and ambiguous)
-        self.q("BEGIN; INSERT INTO gemapi.digues(id,nom) VALUES (%s,'Concurrent fictif')", (uid("overlap"),))
+        self.q("BEGIN; WITH sys AS (INSERT INTO gemapi.systemes(libelle) VALUES ('Système fictif') RETURNING id) INSERT INTO gemapi.digues(id,nom,systeme_endiguement_id) SELECT %s,'Concurrent fictif',id FROM sys", (uid("overlap"),))
         try:
             self.q("INSERT INTO gemapi.digues_reperes(digue_id,riviere_id,rive,debut_fraction,fin_fraction) "
                    "VALUES (%s,%s,'G',.2,.4); COMMIT;", (uid("overlap"), uid("La Lawe")))

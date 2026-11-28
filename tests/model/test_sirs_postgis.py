@@ -45,7 +45,7 @@ MULTI = "SRID=3950;MULTIPOINT((1 1),(2 2))"
 
 
 def projection():
-    text = (MODEL / "schema_v0.6.1.mmd").read_text()
+    text = (MODEL / "schema_v0.7.0.mmd").read_text()
     aliases = dict(re.findall(r'(\w+)\["([\w.]+)"\]', text))
     columns = {}
     for alias, body in re.findall(r'(\w+)\["[\w.]+"\] \{(.*?)\n    }', text, re.S):
@@ -91,7 +91,8 @@ def fixtures(c):
         ids[col] = c.fetchone()[0]
     ids["cours_eau_id"] = insert(c, "gemapi.cours_eau", nom="Axe", source="Essai", direction=True,
                                  geom="SRID=3950;MULTILINESTRING((0 0,10 0))")
-    ids["digue_id"] = insert(c, "gemapi.digues", nom="Digue")
+    ids["digue_id"] = insert(c, "gemapi.digues", nom="Digue",
+                             systeme_endiguement_id=insert(c, "gemapi.systemes", libelle="Groupe fictif"))
     insert(c, "gemapi.digues_reperes", digue_id=ids["digue_id"], riviere_id=ids["cours_eau_id"],
            rive="G", debut_fraction=0.1, fin_fraction=0.9)
     ah = insert(c, "gemapi.ah", nom="AH")
@@ -200,14 +201,34 @@ class Qualification:
         return insert(c, "gemapi.prestations", **fields, date_debut="2026-01-01", date_fin="2026-01-01",
                       quantite=7, unite="unités déclarées", **values)
 
+    def test_systemes_et_digues(self):
+        system = insert(self.c, "gemapi.systemes", libelle="Groupe de qualification")
+        for name in ("Amont", "Aval"):
+            member = insert(self.c, "gemapi.digues", nom=name, systeme_endiguement_id=system)
+            insert(self.c, "gemapi.digues_reperes", digue_id=member, riviere_id=self.ids["cours_eau_id"],
+                   rive="G", debut_fraction=.1, fin_fraction=.9)
+        self.assertEqual(self.one("SELECT count(*) FROM gemapi.digues WHERE systeme_endiguement_id=%s",
+                                  (system,)), 2)
+        with self.rejected("23502"):
+            insert(self.c, "gemapi.digues", nom="Sans système")
+        with self.rejected("23503"):
+            insert(self.c, "gemapi.digues", nom="Inconnu", systeme_endiguement_id=str(uuid4()))
+        with self.rejected("23503"):
+            self.c.execute("DELETE FROM gemapi.systemes WHERE id=%s", (system,))
+        self.c.execute("UPDATE gemapi.systemes SET valid=true WHERE id=%s "
+                       "RETURNING version, modifie_par=session_user, date_modification >= cree_le", (system,))
+        self.assertEqual(self.c.fetchone(), (2, True, True))
+        self.assertTrue(self.one("SELECT EXISTS (SELECT FROM pg_indexes WHERE schemaname='gemapi' "
+                                 "AND tablename='digues' AND indexdef LIKE '%(systeme_endiguement_id)')"))
+
     def test_catalogue(self):
-        self.assertEqual(hashlib.sha256((MODEL / "schema_v0.6.1.mmd").read_bytes()).hexdigest(),
-                         "acb6ddf92ea02fe613eec553ea8614ba7a1ae49435fed81a14cbaf493a09b06d")
+        self.assertEqual(hashlib.sha256((MODEL / "schema_v0.7.0.mmd").read_bytes()).hexdigest(),
+                         "0505002166c7f889f2d66ad9e5b7c7d42fc5aeddcea089b6b5e22c1289b3c3ab")
         tables, cols, fks, seeds = projection()
         self.assertEqual((len(tables), len(cols), len(fks), len(seeds), sum(map(len, seeds.values()))),
-                         (48, 431, 109, 22, 298))
+                         (49, 444, 110, 22, 298))
         associations = {t for t in tables if "__" in t}
-        self.assertEqual((len(associations), len(tables - seeds.keys() - associations)), (4, 22))
+        self.assertEqual((len(associations), len(tables - seeds.keys() - associations)), (4, 23))
         self.assertEqual(self.one("""SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
               WHERE n.nspname IN ('public','milieux','referentiel') AND c.relname=ANY(%s)""",
               ([t.split(".")[1] for t in tables],)), 0)
@@ -256,7 +277,7 @@ class Qualification:
             WHERE n.nspname||'.'||t.relname=ANY(%s) AND co.contype IN ('p','u','f')""", (list(tables),))
         got = {(t,tuple(cs),p,tuple(ps)) for t,k,cs,p,ps,*_ in constraints if k=="f"}
         self.assertEqual(got, fks)
-        self.assertEqual(sum(row[1]=="f" for row in constraints),109)
+        self.assertEqual(sum(row[1]=="f" for row in constraints),110)
         self.assertEqual({(t,tuple(cs)) for t,k,cs,*_ in constraints if k=="p"},
                          {(t,tuple(cs)) for t,cs in pk.items()})
         uk.update({("gemapi.troncons", ("id","type_troncon_id")),
@@ -311,7 +332,7 @@ class Qualification:
         self.c.execute("SET ROLE test_consultation")
         self.c.execute(MODEL_STRUCTURE, (other,))
         fingerprint, readable = self.c.fetchone()
-        print("Structure v0.6.1", fingerprint, flush=True)
+        print("Structure v0.7.0", fingerprint, flush=True)
         self.assertTrue(readable)
         prepare_model(self.c, other)
         self.assertEqual(self.one("SELECT count(*) FROM sites_terrestres"), 1)
@@ -511,7 +532,7 @@ class Qualification:
 
     def test_profils_et_tracabilite(self):
         tables,_,_,_ = projection()
-        baseline={"gemapi."+t for t in ("cours_eau","digues","digues_reperes","ah","ah_stockage","ah_ouvrage",
+        baseline={"gemapi."+t for t in ("cours_eau","systemes","digues","digues_reperes","ah","ah_stockage","ah_ouvrage",
                                          "ah_sections","sites_terrestres")}
         writable = baseline | {"gemapi." + t for t in (
             "troncons", "mobilier", "cheminements", "vegetation", "desordres", "observations", "photos",
@@ -548,7 +569,8 @@ class Qualification:
             ah = insert(c, "gemapi.ah", nom="Qualification des révisions")
             admin.commit()
         check_hydrography(self.connect, "test_patrimoine", {"ah":ah, "river":self.ids["cours_eau_id"]})
-        digue = insert(self.c, "gemapi.digues", nom="Qualification de suppression")
+        digue = insert(self.c, "gemapi.digues", nom="Qualification de suppression",
+                       systeme_endiguement_id=insert(self.c, "gemapi.systemes", libelle="Essai suppression"))
         repere = insert(self.c, "gemapi.digues_reperes", digue_id=digue, riviere_id=self.ids["cours_eau_id"],
                         rive="D", debut_fraction=0.12, fin_fraction=0.67)
         stamp = self.one("SELECT date_modification FROM gemapi.digues WHERE id=%s", (digue,))

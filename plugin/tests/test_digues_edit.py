@@ -105,12 +105,13 @@ def main():
                 layer = QgsVectorLayer(uri.uri(False), user, 'postgres')
                 assert layer.isValid(), layer.error().summary()
                 return layer
+            system = execute("INSERT INTO gemapi.systemes(libelle) VALUES ('Système de test') RETURNING id")[0][0]
             writer = digues.store_for(role_layer('edit02_patrimoine'))
             signature = writer.preview(uid('R1'), .1, .6)[1]
             def save(store=writer, reference=None, original=None, name="Digue fictive d'essai \\ é ST_AsText(", course=None,
                      bank='G', start=.1, end=.6, sig=None):
                 return store.save(reference, original, name, 'EXT-02', 'Commentaire é', course or uid('R1'),
-                                  bank, start, end, sig if sig is not None else signature)
+                                  bank, start, end, sig if sig is not None else signature, system)
             reference = save()
             original = writer.reference(reference)
             parent = original[0]
@@ -119,9 +120,9 @@ def main():
             ok('création atomique, attributs Unicode, identité PostgreSQL réelle')
             before = snapshot()
             expect_error(lambda: save(bank='X'))
-            expect_error(lambda: execute("SELECT gemapi.digue_enregistrer(NULL,NULL,0,NULL,'Rollback',NULL,NULL,%s,'X',.1,.6,%s)",
-                                        (uid('R1'),signature)), 'rive')
-            expect_error(lambda: execute("INSERT INTO gemapi.digues(nom) VALUES ('sans repère')"), 'sans rep')
+            expect_error(lambda: execute("SELECT gemapi.digue_enregistrer(NULL,NULL,0,NULL,'Rollback',NULL,NULL,%s,'X',.1,.6,%s,%s)",
+                                        (uid('R1'),signature,system)), 'rive')
+            expect_error(lambda: execute("INSERT INTO gemapi.digues(nom,systeme_endiguement_id) VALUES ('sans repère',%s)",(system,)), 'sans rep')
             assert snapshot()==before
             ok('contraintes, parent sans repère refusé, rollback sans orphelin')
             for user in ('edit02_reader','edit02_prestations'):
@@ -169,8 +170,8 @@ def main():
             a=psycopg2.connect(host='127.0.0.1',port=port,dbname='postgres',user='edit02_patrimoine')
             b=psycopg2.connect(host='127.0.0.1',port=port,dbname='postgres',user='edit02_patrimoine')
             a.set_client_encoding('UTF8');b.set_client_encoding('UTF8')
-            params=(parent,reference,original[9],original[4],original[1],original[2],original[3],uid('R2'),'G',.2,.6,r2sig)
-            query='SELECT gemapi.digue_enregistrer('+','.join(['%s']*12)+')'
+            params=(parent,reference,original[9],original[4],original[1],original[2],original[3],uid('R2'),'G',.2,.6,r2sig,system)
+            query='SELECT gemapi.digue_enregistrer('+','.join(['%s']*13)+')'
             try:
                 with a.cursor() as c:c.execute(query,params)
                 with ThreadPoolExecutor(max_workers=1) as pool:
@@ -202,7 +203,7 @@ def main():
             execute("UPDATE gemapi.digues SET nom='  Nom existant  ',identifiant_externe='',commentaire=NULL WHERE id=%s",(unchanged_parent,))
             unchanged_original=writer.reference(unchanged)
             parent_before=execute('SELECT to_jsonb(d) FROM gemapi.digues d WHERE id=%s',(unchanged_parent,))
-            writer.save(unchanged,unchanged_original,unchanged_original[1],'',None,uid('R1'),'G',.1,.6,signature)
+            writer.save(unchanged,unchanged_original,unchanged_original[1],'',None,uid('R1'),'G',.1,.6,signature,system)
             assert execute('SELECT to_jsonb(d) FROM gemapi.digues d WHERE id=%s',(unchanged_parent,))==parent_before
             assert writer.reference(unchanged)[9]==2
             writer.delete(unchanged,writer.reference(unchanged))
@@ -255,8 +256,8 @@ def main():
             env = 'demo'
             source=(Path(sys.argv[1])/f'prestations_{env}.qgz') if len(sys.argv)>1 else ROOT/env/f'prestations_{env}.qgz'
             assert project.read(str(project_copy(source,Path(tmp)/(env+'.qgs'),port,'edit02_patrimoine')))
-            assert len([l for l in project.mapLayers().values() if l.providerType()=='postgres'])==32
-            assert len(project.relationManager().relations())==70
+            assert len([l for l in project.mapLayers().values() if l.providerType()=='postgres'])==33
+            assert len(project.relationManager().relations())==71
             layers={QgsDataSourceUri(l.source()).table():l for l in project.mapLayers().values() if l.providerType()=='postgres'}
             anchor=layers['digues_carte']
             assert anchor.readOnly()
@@ -296,12 +297,14 @@ def main():
             assert not layers['ah_stockage'].actions().actions() and not layers['ah_ouvrage'].actions().actions()
             dialog=digues.dispatch(iface,'create',anchor.id(),None)
             assert dialog and not dialog.buttons.button(QDialogButtonBox.Save).isEnabled()
+            dialog.system.setCurrentIndex(dialog.system.findData(str(system)))
             dialog.name.setText('Création UI '+env)
             dialog.external.setText('UI-02');dialog.comment.setText('Fictif')
             dialog.course.setCurrentIndex(dialog.course.findData(uid('R1')))
             dialog.preview();assert dialog.signature and dialog.band
             before=snapshot();dialog.reject();QApplication.processEvents();assert snapshot()==before
             dialog=digues.dispatch(iface,'create',anchor.id(),None)
+            dialog.system.setCurrentIndex(dialog.system.findData(str(system)))
             dialog.name.setText('Création UI '+env)
             dialog.course.setCurrentIndex(dialog.course.findData(uid('R1')))
             dialog.preview();dialog.save();QApplication.processEvents()
@@ -341,7 +344,7 @@ def main():
             ok(env+' : tables Actions, boutons de fiche AH/digue, création/modification/revalidation/suppression UI et droits')
             ah_sections.close_dialogs();digues.close_dialogs();QApplication.processEvents();project.clear()
             iface.window.close()
-            ok('QGZ : 32 couches PostgreSQL, 70 relations, aucune action ajoutée aux enfants AH')
+            ok('QGZ : 33 couches PostgreSQL, 71 relations, aucune action ajoutée aux enfants AH')
         (OUTPUT/'results.txt').write_text('\n'.join(passed)+'\n',encoding='utf-8')
         print(f'QGIS-EDIT-02 : {len(passed)} groupes de validations réussis',flush=True)
     finally:

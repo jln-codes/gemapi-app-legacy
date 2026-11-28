@@ -1,5 +1,5 @@
 -- roles.sql — PostgreSQL 16+ / schéma applicatif gemapi
--- À exécuter par l'administrateur de la base, APRÈS model/schema_v0.6.1.sql.
+-- À exécuter par l'administrateur de la base, APRÈS model/schema_v0.7.0.sql.
 -- Ne crée aucun utilisateur individuel et ne modifie aucune fiche technicien.
 BEGIN;
 SELECT pg_catalog.set_config('search_path',pg_catalog.format('pg_catalog,%I,gemapi,pg_temp',n.nspname),true)
@@ -50,7 +50,7 @@ GRANT SELECT ON TABLE
   gemapi.prestations,
   gemapi.ah, gemapi.ah_stockage, gemapi.ah_ouvrage,
   gemapi.sites_terrestres, gemapi.cours_eau,
-  gemapi.digues, gemapi.digues_reperes, gemapi.ah_sections,
+  gemapi.systemes, gemapi.digues, gemapi.digues_reperes, gemapi.ah_sections,
   gemapi.techniciens, gemapi.prestataires, gemapi.communes,
   gemapi.prestations_categorie, gemapi.types_prestations, gemapi.statuts_prestations,
   gemapi.prestations_fiches, gemapi.prestations_carte, gemapi.digues_carte,
@@ -111,11 +111,11 @@ TO milieux_patrimoine;
 GRANT INSERT, UPDATE, DELETE ON TABLE
   gemapi.ah, gemapi.ah_stockage, gemapi.ah_ouvrage,
   gemapi.sites_terrestres, gemapi.cours_eau,
-  gemapi.digues, gemapi.digues_reperes, gemapi.ah_sections
+  gemapi.systemes, gemapi.digues, gemapi.digues_reperes, gemapi.ah_sections
 TO milieux_patrimoine;
 
 GRANT EXECUTE ON FUNCTION
-  gemapi.digue_enregistrer(uuid,uuid,integer,timestamptz,text,text,text,uuid,text,double precision,double precision,text),
+  gemapi.digue_enregistrer(uuid,uuid,integer,timestamptz,text,text,text,uuid,text,double precision,double precision,text,uuid),
   gemapi.digue_supprimer(uuid,integer,timestamptz)
 TO milieux_patrimoine;
 

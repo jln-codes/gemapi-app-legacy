@@ -1,6 +1,6 @@
-# Démonstration patrimoniale GEMAPI-App-SIRS v0.6.1
+# Démonstration patrimoniale GEMAPI v0.7.0
 
-Le jeu fictif se reconstruit sur une base PostgreSQL/PostGIS locale neuve avec le schéma de la branche SIRS. Le projet QGIS résout ses couches PostgreSQL avec le service libpq `gemapi_demo`. Dans le fichier de services de l’utilisateur (ou celui désigné par `PGSERVICEFILE`), ajouter la section suivante et adapter la connexion à la base reconstruite :
+Le jeu fictif se reconstruit sur une base PostgreSQL/PostGIS locale neuve avec le modèle commun du clone. Deux systèmes fictifs regroupent les trois digues existantes. Le système des Prés en regroupe deux et celui des Saules une. Le projet QGIS résout ses couches PostgreSQL avec le service libpq `gemapi_demo`. Dans le fichier de services de l’utilisateur (ou celui désigné par `PGSERVICEFILE`), ajouter la section suivante et adapter la connexion à la base reconstruite :
 
 ```ini
 [gemapi_demo]

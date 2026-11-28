@@ -47,6 +47,16 @@ def snapshot(cursor, schema):
                  "prestations__ah","digues_carte","ah_sections_carte"):
         cursor.execute(sql.SQL("SELECT count(*) FROM {}.{}").format(sql.Identifier(schema), sql.Identifier(view)))
         hashes[view] = cursor.fetchone()[0]
+    cursor.execute(sql.SQL("""
+        SELECT s.id::text, array_agg(d.id::text ORDER BY d.id)
+        FROM {}.systemes s LEFT JOIN {}.digues d ON d.systeme_endiguement_id=s.id
+        GROUP BY s.id ORDER BY s.id
+    """).format(sql.Identifier(schema), sql.Identifier(schema)))
+    assert cursor.fetchall() == [
+        ("162c4869-a992-4ae2-8d95-32388a74076d", [
+            "0b603afc-4782-5b91-a191-1e679fcce037", "bf9fb1cd-2beb-5361-bd1f-c8d098ddc9a9"]),
+        ("cc364ffe-5975-4c6c-b726-669aa8f24307", ["ba6083cb-d831-5c29-9bdb-3db5c97b4433"]),
+    ]
     return hashes, structure, constraints
 
 
@@ -85,7 +95,7 @@ def qualify(folder):
                 snapshots.append(snapshot(cursor,schema))
             conn.close()
         assert snapshots[0] == snapshots[1] == snapshots[2]
-        print("48 empreintes SHA-256, six vues, colonnes et contraintes identiques au donneur.", flush=True)
+        print("49 empreintes SHA-256, six vues, colonnes et contraintes identiques au SQL de référence.", flush=True)
         print("Prestations", snapshots[0][0]["prestations"])
     finally:
         subprocess.run([*pg_ctl,"-m","fast","-w","stop"],check=True)

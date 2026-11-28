@@ -303,7 +303,7 @@ def main():
             assert query("SELECT tgenabled FROM pg_trigger WHERE tgrelid='gemapi.digues_reperes'::regclass AND tgname='digues_reperes_prepare_trg'") == "O"
             refused = command('docker','exec','-i',container,'psql','-XAt','-v','ON_ERROR_STOP=1',
                               '-U','postgres','-d',database,input_text=(
-                                  "BEGIN; INSERT INTO gemapi.digues(nom) VALUES ('Nouveau refusé'); "
+                                  "BEGIN; INSERT INTO gemapi.digues(nom,systeme_endiguement_id) SELECT 'Nouveau refusé',id FROM gemapi.systemes ORDER BY id LIMIT 1; "
                                   "INSERT INTO gemapi.digues_reperes(digue_id,riviere_id,rive,debut_fraction,fin_fraction) "
                                   "SELECT d.id,r.id,'G',.1,.2 FROM gemapi.digues d CROSS JOIN gemapi.cours_eau r "
                                   "WHERE d.nom='Nouveau refusé' LIMIT 1; COMMIT;"),check=False)
@@ -388,7 +388,7 @@ def main():
             snapshots.append(check_patrimony(query))
             rerun = import_fixture(container, database, check=False)
             assert rerun.returncode and "Base locale vide requise" in rerun.stderr
-            print(f"Import complet du modèle v0.6.1 : PostGIS dans {extension_schema}, OK")
+            print(f"Import complet du modèle v0.7.0 : PostGIS dans {extension_schema}, OK")
         assert snapshots[0] == snapshots[1], "Reconstructions divergentes"
     finally:
         command("docker", "stop", container, check=False)

@@ -1,4 +1,4 @@
-%% SIG-FUSION-11 - Modèle v0.6.1, schéma applicatif unique gemapi
+%% GEMAPI-MODEL-07 - Modèle v0.7.0, schéma applicatif unique gemapi
 %% Base v0.6 : feabcb8926bdc91e4d71fb90ebd3710b07b09d3e
 %% Source digues-app/development : eecec0a44f25a908484b76f838a7e2be0c8cfee5
 erDiagram
@@ -170,8 +170,24 @@ erDiagram
         uuid vegetation_id FK "NULL; cible directe exclusive"
     }
 
+    SYSTEMES["gemapi.systemes"] {
+        uuid id PK "NOT NULL"
+        text libelle "NOT NULL"
+        text commentaire "NULL"
+        text designation "NULL"
+        integer population_protegee "NULL"
+        text classement "NULL"
+        text niveau_protection "NULL"
+        boolean valid "NOT NULL DEFAULT false"
+        bigint version "NOT NULL DEFAULT 1; version bornée"
+        timestamptz cree_le "NOT NULL DEFAULT clock_timestamp(); immuable"
+        text modifie_par "NULL; compte PostgreSQL"
+        timestamptz date_modification "NULL"
+    }
+
     DIGUES["gemapi.digues"] {
         uuid id PK "NOT NULL"
+        uuid systeme_endiguement_id FK "NOT NULL; ON DELETE RESTRICT"
         text nom "NOT NULL"
         text identifiant_externe "NULL; nullable"
         text commentaire "NULL; nullable"
@@ -588,6 +604,7 @@ erDiagram
     AH ||--o{ AH_OUVRAGE : ouvrages
     AH ||--o{ AH_SECTIONS : sections_acceptees
     COURS_EAU ||--o{ AH_SECTIONS : support
+    SYSTEMES ||--o{ DIGUES : systeme_endiguement_id
     DIGUES ||--|| DIGUES_REPERES : contient
     COURS_EAU ||--o{ DIGUES_REPERES : repere
     COURS_EAU |o--o{ PRESTATIONS : "cours_eau_id"
@@ -688,7 +705,7 @@ erDiagram
     AH_SECTIONS |o..o{ public__observations : "ah_section_id"
     SITES_TERRESTRES |o..o{ public__observations : "site_terrestre_id"
     DIGUES |o..o{ public__ouvrages_hydrauliques__objets_lies : "digue_id"
-    %% RULE {"title": "Périmètre", "body": "Les 48 tables forment une projection structurellement autonome. Le schéma SQL installe ces 48 tables dans une base neuve PostgreSQL/PostGIS. Le présent contrat couvre les données et les règles de la base."}
+    %% RULE {"title": "Périmètre", "body": "Les 49 tables forment une projection structurellement autonome. Le schéma SQL installe ces 49 tables dans une base neuve PostgreSQL/PostGIS. Le présent contrat couvre les données et les règles de la base."}
     %% RULE {"title": "Traçabilité commune", "body": "Toutes les tables métier : cree_le TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), immuable après insertion ; modifie_par TEXT et date_modification TIMESTAMPTZ. Référence : gemapi.stamp_modification(), session_user et clock_timestamp(). Fournir la création côté serveur, refuser en BEFORE UPDATE toute différence de cree_le, pas de réécriture silencieuse. Ne pas modifier les dates métier. Attribution historique informatique non reprise comme auteur courant ; auteur d’import réel seulement. Les associations et référentiels gardent leurs colonnes techniques existantes."}
     %% RULE {"title": "Observation datée et cible unique", "body": "date_observation NOT NULL. ck_cible_unique CHECK(num_nonnulls(desordre_id,troncon_id,ah_ouvrage_id,ah_stockage_id,ah_section_id,site_terrestre_id,mobilier_id,cheminement_id,vegetation_id,ouvrage_hydraulique_id,ouvrage_particulier_id,equipement_mesure_id)=1). Chaque FK reste individuellement facultative, chaque cible reçoit 0..N constats. Aucun parent digue, système ou AH global. Un site avec ou sans enfants est admissible. Un constat ordinaire ne crée pas de désordre. Conserver urgence, evolution, suite, suite_apporter_id et nombre_desordres ; aucune nouvelle restriction de ces champs aux seuls désordres."}
     %% RULE {"title": "Convergence des cibles tronçons", "body": "Une seule FK simple vers gemapi.troncons(id), tous types physiques admis. La reprise des trois anciens pointeurs collecte leurs UUID distincts après résolution explicite des identités : un seul UUID permet la conversion ; plusieurs UUID distincts bloquent la conversion. Aucun objet tronçon fusionné."}

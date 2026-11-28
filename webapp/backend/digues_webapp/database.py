@@ -305,9 +305,9 @@ def _connection(config, *, read_only, prepare):
         connection.close()
 
 
-# Empreinte des relations et colonnes v0.6.1 issue de l'installation témoin.
+# Empreinte des relations et colonnes v0.7.0 issue de l'installation témoin.
 # Les OID de types dépendent de chaque installation de PostGIS.
-MODEL_SIGNATURE = "0b6e72503516fe62a10bdd80ee76f4cb"
+MODEL_SIGNATURE = "eddb066936c92588204a4a9c70ed47e4"
 MODEL_STRUCTURE = """
     SELECT md5(string_agg(concat_ws('|', c.relkind, c.relname, a.attnum, a.attname,
            t.typname, a.atttypmod, a.attnotnull, a.attgenerated), E'\\n'
@@ -342,7 +342,7 @@ def prepare_model(cursor, schema):
     cursor.execute(MODEL_STRUCTURE, (schema,))
     fingerprint, readable = cursor.fetchone()
     if fingerprint != MODEL_SIGNATURE:
-        raise WebDatabaseSchemaError("Structure du modèle incompatible avec la v0.6.1.")
+        raise WebDatabaseSchemaError("Structure du modèle incompatible avec la v0.7.0.")
     if not readable:
         raise WebDatabaseSchemaError("Droit de consultation du modèle incomplet.")
     cursor.execute("SELECT pg_catalog.set_config('search_path', %s, false)",
@@ -426,6 +426,6 @@ def get_sql_connection() -> Iterator[Any]:
 if __name__ == "__main__":
     try:
         with open_read_connection():
-            print("Modèle v0.6.1 et droits de lecture disponibles.")
+            print("Modèle v0.7.0 et droits de lecture disponibles.")
     except (WebDatabaseConfigurationError, WebDatabaseError, WebDatabaseSchemaError) as error:
         raise SystemExit(str(error)) from None

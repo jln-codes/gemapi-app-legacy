@@ -606,8 +606,24 @@ CREATE TABLE gemapi.cours_eau (
     CHECK(ST_IsValid(geom) AND NOT ST_IsEmpty(geom) AND ST_NDims(geom)=2)
 );
 -- Digues et repères du modèle courant.
+CREATE TABLE gemapi.systemes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    libelle text NOT NULL,
+    commentaire text,
+    designation text,
+    population_protegee integer,
+    classement text,
+    niveau_protection text,
+    valid boolean NOT NULL DEFAULT false,
+    version bigint NOT NULL DEFAULT 1 CONSTRAINT ck_version_bornee CHECK (version BETWEEN 1 AND 9007199254740991),
+    cree_le timestamptz NOT NULL DEFAULT clock_timestamp(),
+    modifie_par text,
+    date_modification timestamptz
+);
+
 CREATE TABLE gemapi.digues (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    systeme_endiguement_id uuid NOT NULL REFERENCES gemapi.systemes(id) ON DELETE RESTRICT,
     nom text NOT NULL CHECK (btrim(nom) <> ''),
     identifiant_externe text,
     commentaire text,
@@ -615,6 +631,8 @@ CREATE TABLE gemapi.digues (
     modifie_par text,
     date_modification timestamptz
 );
+
+CREATE INDEX digues_systeme_endiguement_idx ON gemapi.digues(systeme_endiguement_id);
 
 -- Les fractions portent sur l'orientation actuelle de la rivière. La
 -- géométrie copiée demeure inchangée si le référentiel est redessiné.
@@ -1060,7 +1078,7 @@ BEGIN
  RETURN NEW;
 END $$;
 DO $$ DECLARE t text; BEGIN
- FOREACH t IN ARRAY ARRAY['techniciens','communes','prestataires','ah','ah_stockage','ah_ouvrage','sites_terrestres','cours_eau','prestations'] LOOP
+ FOREACH t IN ARRAY ARRAY['systemes','techniciens','communes','prestataires','ah','ah_stockage','ah_ouvrage','sites_terrestres','cours_eau','prestations'] LOOP
    EXECUTE format('CREATE TRIGGER tr_stamp_%I BEFORE INSERT OR UPDATE ON gemapi.%I FOR EACH ROW EXECUTE FUNCTION gemapi.stamp_modification(''metier'')',t,t);
  END LOOP;
 END $$;
@@ -1083,6 +1101,8 @@ END $$;
 
 CREATE TRIGGER tr_stamp BEFORE INSERT OR UPDATE ON gemapi.troncons
 FOR EACH ROW EXECUTE FUNCTION gemapi.stamp_modification('metier');
+CREATE TRIGGER tr_version BEFORE UPDATE ON gemapi.systemes
+FOR EACH ROW EXECUTE FUNCTION gemapi.avancer_version_ressource();
 CREATE TRIGGER tr_version BEFORE UPDATE ON gemapi.troncons
 FOR EACH ROW EXECUTE FUNCTION gemapi.avancer_version_ressource();
 CREATE TRIGGER tr_stamp BEFORE INSERT OR UPDATE ON gemapi.mobilier
@@ -1422,7 +1442,7 @@ CREATE FUNCTION gemapi.digue_enregistrer(
     p_digue uuid, p_repere uuid, p_revision integer, p_parent_modification timestamptz,
     p_nom text, p_identifiant text, p_commentaire text,
     p_riviere uuid, p_rive text, p_debut double precision, p_fin double precision,
-    p_signature text
+    p_signature text, p_systeme uuid
 ) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path FROM CURRENT AS $save$
 DECLARE
     d gemapi.digues%ROWTYPE;
@@ -1440,8 +1460,8 @@ BEGIN
         IF p_repere IS NOT NULL OR p_revision IS DISTINCT FROM 0 THEN
             RAISE EXCEPTION 'Nouvelle digue : identité ou révision incorrecte' USING ERRCODE='23514';
         END IF;
-        INSERT INTO gemapi.digues(nom,identifiant_externe,commentaire)
-        VALUES (p_nom,p_identifiant,p_commentaire) RETURNING * INTO d;
+        INSERT INTO gemapi.digues(nom,identifiant_externe,commentaire,systeme_endiguement_id)
+        VALUES (p_nom,p_identifiant,p_commentaire,p_systeme) RETURNING * INTO d;
         INSERT INTO gemapi.digues_reperes(digue_id,riviere_id,rive,debut_fraction,fin_fraction)
         VALUES (d.id,p_riviere,p_rive,p_debut,p_fin) RETURNING id INTO p_repere;
     ELSE
@@ -1453,9 +1473,9 @@ BEGIN
         IF NOT FOUND OR s.id IS DISTINCT FROM p_repere OR s.revision_validation IS DISTINCT FROM p_revision THEN
             RAISE EXCEPTION 'Le repère a changé : rechargez la fiche' USING ERRCODE='40001';
         END IF;
-        UPDATE gemapi.digues SET nom=p_nom,identifiant_externe=p_identifiant,commentaire=p_commentaire
-        WHERE id=p_digue AND (nom,identifiant_externe,commentaire)
-            IS DISTINCT FROM (p_nom,p_identifiant,p_commentaire);
+        UPDATE gemapi.digues SET nom=p_nom,identifiant_externe=p_identifiant,commentaire=p_commentaire,systeme_endiguement_id=p_systeme
+        WHERE id=p_digue AND (nom,identifiant_externe,commentaire,systeme_endiguement_id)
+            IS DISTINCT FROM (p_nom,p_identifiant,p_commentaire,p_systeme);
         UPDATE gemapi.digues_reperes SET riviere_id=p_riviere,rive=p_rive,
             debut_fraction=p_debut,fin_fraction=p_fin,revision_validation=revision_validation+1 WHERE id=p_repere;
     END IF;
@@ -1492,7 +1512,7 @@ BEGIN
     DELETE FROM gemapi.digues_reperes WHERE id=p_repere;
     DELETE FROM gemapi.digues WHERE id=d.id;
 END $delete$;
-REVOKE ALL ON FUNCTION gemapi.digue_enregistrer(uuid,uuid,integer,timestamptz,text,text,text,uuid,text,double precision,double precision,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION gemapi.digue_enregistrer(uuid,uuid,integer,timestamptz,text,text,text,uuid,text,double precision,double precision,text,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION gemapi.digue_supprimer(uuid,integer,timestamptz) FROM PUBLIC;
 COMMENT ON COLUMN gemapi.digues_reperes.revision_validation IS
 'Validation explicite : 1 à la création, puis +1, y compris à fractions identiques. UUID et parent immuables.';

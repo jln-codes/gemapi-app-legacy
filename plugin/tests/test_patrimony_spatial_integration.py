@@ -65,14 +65,14 @@ def main():
         else:
             raise RuntimeError("PostGIS jetable indisponible")
         sql(container, "CREATE EXTENSION IF NOT EXISTS postgis;")
-        sql(container, (ROOT / "model/schema_v0.6.1.sql").read_text())
+        sql(container, (ROOT / "model/schema_v0.7.0.sql").read_text())
         load_demo_rows(container)
 
         river_id, digue_id = str(uuid4()), str(uuid4())
         sql(container, f"BEGIN; INSERT INTO gemapi.cours_eau(id,nom,type_ecoulement,source,direction,geom) "
                        f"VALUES ('{river_id}','Rivière des Bancs','rivière','TEST',TRUE,"
                        "ST_GeomFromText('MULTILINESTRING((1700000 9300000,1701000 9300000))',3950)); "
-                       f"INSERT INTO gemapi.digues(id,nom) VALUES ('{digue_id}','Digue des Bancs'); "
+                       f"WITH sys AS (INSERT INTO gemapi.systemes(libelle) VALUES ('Système fictif') RETURNING id) INSERT INTO gemapi.digues(id,nom,systeme_endiguement_id) SELECT '{digue_id}','Digue des Bancs',id FROM sys; "
                        "INSERT INTO gemapi.digues_reperes(digue_id,riviere_id,rive,debut_fraction,fin_fraction) "
                        f"VALUES ('{digue_id}','{river_id}','G',0.2,0.4); COMMIT;")
         port = command("docker", "port", container, "5432").stdout.strip().rsplit(":", 1)[-1]
