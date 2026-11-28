@@ -3,6 +3,7 @@
 from datetime import date
 from contextlib import nullcontext
 import os
+import re
 from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
 from textwrap import wrap
@@ -810,7 +811,11 @@ def export_detailed_report(records, destination, include_photos=False,
                 else:
                     _label(layout, "", x, slot_y, 93, slot_height,
                            background=QColor("#f3f7fa"))
-                    filename = PureWindowsPath(reference).name
+                    photo_file = PureWindowsPath(reference)
+                    filename = photo_file.name
+                    if re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}",
+                                    photo_file.stem, re.IGNORECASE):
+                        filename = f"Fichier {photo_file.suffix[1:].upper()}".strip()
                     name_lines = wrap(filename, width=43, break_long_words=True,
                                       break_on_hyphens=False) or ["—"]
                     if len(name_lines) > 2:

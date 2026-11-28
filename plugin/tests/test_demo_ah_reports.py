@@ -88,10 +88,13 @@ class DemoAhReports(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('DEMO_AH_PDFS')=='1','PDF generation opt-in')
     def test_reports_pdf(self):
-        from qgis.core import QgsApplication,QgsVectorLayer,QgsFeature,QgsGeometry,QgsFillSymbol
+        from qgis.core import QgsApplication,QgsProject,QgsVectorLayer,QgsFeature,QgsGeometry,QgsFillSymbol
         from gemapi_app.report_pdf import export_detailed_report
         from gemapi_app.report_synthetic_portrait import export_synthetic_portrait_report
         app=QgsApplication.instance() or QgsApplication([],True);app.initQgis()
+        project = QgsProject.instance()
+        self.addCleanup(project.setFileName, project.fileName())
+        project.setFileName(str(ROOT / "demo/prestations_demo.qgz"))
         OUT.mkdir(parents=True,exist_ok=True)
         # Local storage context, no network basemap or real data.
         base=QgsVectorLayer('Polygon?crs=EPSG:3950','Stockage fictif','memory')
@@ -111,7 +114,10 @@ class DemoAhReports(unittest.TestCase):
             text=unicodedata.normalize('NFKC',command('pdftotext','-layout',str(pdf),'-').stdout)
             self.assertNotRegex(text,r'(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
             if name!='global':self.assertEqual(len([p for p in text.split('\f') if p.strip()]),count)
-            if name=='parent':self.assertIn('reconnaissance indirecte',text)
+            if name=='parent':
+                self.assertIn('reconnaissance indirecte',text)
+                self.assertIn('Fichier JPG', text)
+                self.assertIn('09-2024-T10-t5.jpg', text)
             if name in ('stockage','ouvrage'):self.assertNotIn('reconnaissance indirecte',text)
             results[name]={'count':len(rows),'uuids':[r['id'] for r in rows],
                            'own_measures':own_totals(rows),'quantities':[(r['id'],r['quantite'],r['unite']) for r in rows]}
