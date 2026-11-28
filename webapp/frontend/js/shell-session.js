@@ -8,26 +8,59 @@
   const channel = new BroadcastChannel("gemapi-session");
   let identity = null;
   let generation = 0;
+  let retry;
   let lastActivity = 0;
   let activityInterval = 30000;
   const options = {credentials: "same-origin", cache: "no-store"};
 
   function clear() {
     generation++;
+    clearTimeout(retry);
+    window.InterPageBus?.close();
+    window.InterPageBus = null;
+    document.querySelector("#map-selection-return")?.remove();
     identity = null;
     lastActivity = 0;
     button.hidden = true;
     loginLink.hidden = !navigator.onLine;
     window.BusinessRuntime?.stop();
+    window.dispatchEvent(new CustomEvent("gemapi:session", {detail:null}));
   }
   async function refresh() {
     const captured = ++generation;
     try {
       const res = await fetch("/api/auth/me", options);
       const next = res.ok ? await res.json() : null;
+      if (res.status === 503 && generation === captured) {
+        clear();
+        if (navigator.onLine && !document.hidden) retry = setTimeout(refresh,1500);
+        return;
+      }
       if (generation !== captured) return;
       if (!next || next.context !== identity?.context) clear();
+      const changed = next && next.context !== identity?.context;
       identity = next;
+      if (changed) {
+        const source = document.body.dataset.interface === "map" ? "map" : "data";
+        const bus = window.InterPageBusFactory?.createBus(source, {BroadcastChannelClass: BroadcastChannel,
+          channelName: "gemapi:carte-base:" + next.context});
+        window.InterPageBus = bus;
+        if (source === "data" && bus) {
+          bus.subscribe("map-selection", item => {
+            if (!item || typeof item.libelle !== "string") return;
+            let control = document.querySelector("#map-selection-return");
+            if (!control) {
+              control = document.createElement("button");
+              control.id = "map-selection-return";
+              document.querySelector(".app-header").append(control);
+            }
+            control.textContent = "Localiser sur Carte · " + item.libelle;
+            control.onclick = () => bus.publish("locate-selection", {famille:item.famille, id:item.id});
+          });
+          bus.publish("request-selection", null);
+        }
+        window.dispatchEvent(new CustomEvent("gemapi:session", {detail:next}));
+      }
       activityInterval = Number(res.headers.get("X-Gemapi-Activity-Interval")) || 30000;
       button.hidden = !identity;
       loginLink.hidden = Boolean(identity) || !navigator.onLine;
@@ -66,8 +99,11 @@
   });
   channel.onmessage = () => { clear(); void refresh(); };
   addEventListener("pagehide", clear);
+  addEventListener("gemapi:access-lost", () => { clear(); void refresh(); });
+  setInterval(() => { if (identity && !document.hidden) void refresh(); }, 30000);
   addEventListener("offline", clear);
   addEventListener("online", refresh);
+  addEventListener("DOMContentLoaded", refresh);
   addEventListener("pageshow", refresh);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void refresh(); });
   document.addEventListener("pointerdown", activity);

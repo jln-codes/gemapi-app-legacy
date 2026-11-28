@@ -10,6 +10,11 @@
     characteristics: "Caractéristiques", attachments: "Rattachements", geometry: "Géométrie",
     historical: "Informations historiques complémentaires", actions: "Actions" });
   const FAMILIES = Object.freeze({
+    communes: ["Commune", "Nouvelle"], cours_eau: ["Cours d’eau", "Nouveau"],
+    ah: ["Aménagement hydraulique", "Nouvel"], ah_stockage: ["Zone de stockage", "Nouvelle"],
+    ah_ouvrage: ["Ouvrage d’aménagement", "Nouvel"], ah_sections: ["Section référencée", "Nouvelle"],
+    sites_terrestres: ["Site terrestre", "Nouveau"], digues_reperes: ["Repère de digue", "Nouveau"],
+    ouvrages_hydrauliques: ["Ouvrage hydraulique", "Nouvel"],
     systemes: ["Système d’endiguement", "Nouveau"], digues: ["Digue", "Nouvelle"],
     troncons: ["Tronçon", "Nouveau"], desordres: ["Désordre", "Nouveau"],
     mobilier: ["Mobilier", "Nouveau"], equipements_mesure: ["Équipement de mesure", "Nouvel"],

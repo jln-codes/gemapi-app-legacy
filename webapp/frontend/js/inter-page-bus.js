@@ -5,6 +5,11 @@
     return;
   }
 
+  if (root.document?.currentScript?.hasAttribute("data-session-scoped")) {
+    root.InterPageBusFactory = api;
+    return;
+  }
+
   const source = root.document?.currentScript?.dataset.source;
   root.InterPageBus = api.createBus(source, {
     BroadcastChannelClass: root.BroadcastChannel,

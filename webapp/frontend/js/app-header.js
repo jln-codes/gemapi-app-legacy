@@ -232,7 +232,7 @@
     if (!config) throw new TypeError("Interface inconnue");
     const technical = header.parentElement?.hasAttribute("data-technical-shell");
     const commands = technical ? (interfaceType === "map"
-      ? '<button id="open-technical-basemaps" type="button" class="menu-button" aria-expanded="false" aria-controls="pwa-settings-panel">Fonds de carte</button>'
+      ? '<button id="open-technical-basemaps" type="button" class="menu-button" aria-expanded="false" aria-controls="pwa-settings-panel">Fonds de carte</button><button id="toggle-map-legend" class="menu-button" type="button" aria-controls="map-legend" aria-expanded="false" hidden>Légende</button>'
       : "") : (interfaceType === "map" ? mapCommands() : dataCommands());
     header.innerHTML = `
       <div class="app-brand">
@@ -429,6 +429,7 @@
     networkStateIcon,
     normalizeNetworkState,
     positionMenu,
+    mapCommands,
     render,
   };
 });

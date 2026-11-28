@@ -28,6 +28,7 @@ const SHELL_URLS = [
   "/static/js/ai-panel.js",
   "/static/js/app-header.js",
   "/static/js/technical-shell.js",
+  "/static/js/map-consultation.js",
   "/static/js/shell-session.js",
   "/static/js/data-view-default.js",
   "/static/js/troncon-form.js",

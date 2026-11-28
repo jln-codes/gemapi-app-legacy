@@ -73,4 +73,5 @@
   standalone.addEventListener("change", updateLocate);
   addEventListener("pagehide", tracking.stop);
   updateLocate();
+  window.MapConsultation?.attach(map);
 })();

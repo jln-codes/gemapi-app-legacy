@@ -18,12 +18,17 @@
   });
   const NO_URGENCY = entry(null, "Sans urgence", "#f8fafc", "#475569", "#475569");
 
+  const UNRECORDED = entry(null, "Urgence non renseignée", "#dce2e8", "#475569", "#64748b");
+
   function resolve(urgencyId) {
+    if (urgencyId === "observation-sans-urgence") return UNRECORDED;
     return PALETTE[urgencyId] || NO_URGENCY;
   }
 
   function resolveFeature(feature) {
-    return resolve(feature?.properties?.dernier_niveau_urgence_id ?? null);
+    const props = feature?.properties;
+    if (props?.derniere_observation_id && props.dernier_niveau_urgence_id == null) return UNRECORDED;
+    return resolve(props?.dernier_niveau_urgence_id ?? null);
   }
 
   function pathStyle(feature, interaction = "default") {

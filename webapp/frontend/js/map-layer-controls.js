@@ -6,15 +6,22 @@
   "use strict";
 
   const DISORDER_URGENCY_LEVELS = Object.freeze([
-    Object.freeze({ id: "RefUrgence:4", label: "Urgence 4" }),
-    Object.freeze({ id: "RefUrgence:3", label: "Urgence 3" }),
-    Object.freeze({ id: "RefUrgence:2", label: "Urgence 2" }),
-    Object.freeze({ id: "RefUrgence:1", label: "Urgence 1" }),
+    Object.freeze({ id: "RefUrgence:4", label: "Élevée" }),
+    Object.freeze({ id: "RefUrgence:3", label: "Intermédiaire" }),
+    Object.freeze({ id: "RefUrgence:1", label: "Faible" }),
     Object.freeze({ id: "RefUrgence:99", label: "Indéfini" }),
-    Object.freeze({ id: null, label: "Sans urgence" }),
+    Object.freeze({ id: "observation-sans-urgence", label: "Urgence non renseignée" }),
+    Object.freeze({ id: null, label: "Sans observation" }),
   ]);
 
   const CATEGORY_STYLES = Object.freeze({
+    communes: {color:"#232323",fillColor:"#ffffff"},
+    cours_eau: {color:"#1f78b4",fillColor:"#1f78b4"},
+    digues_reperes: {color:"#1f78b4",fillColor:"#1f78b4"},
+    ah_ouvrage: {color:"#0610b4",fillColor:"#0610b4"},
+    ah_sections: {color:"#11824b",fillColor:"#11824b"},
+    sites_terrestres: {color:"#598445",fillColor:"#b2df8a"},
+    ouvrages_hydrauliques: {color:"#1769aa",fillColor:"#4b91c8"},
     troncons: Object.freeze({ color: "#5b6470", fillColor: "#89919a" }),
     "troncons-lit": Object.freeze({ color: "#087f8c", fillColor: "#53b7bc" }),
     "elements-morphologiques-lit": Object.freeze({ color: "#986c33", fillColor: "#c5a56a" }),
@@ -27,7 +34,7 @@
     vegetation: Object.freeze({ color: "#3f7d44", fillColor: "#67a66c" }),
     "amenagements-hydrauliques": Object.freeze({ color: "#1769aa", fillColor: "#4b91c8" }),
     "zones-stockage": Object.freeze({ color: "#1769aa", fillColor: "#4b91c8" }),
-    prestations: Object.freeze({ color: "#b04a7f", fillColor: "#ce74a5" }),
+    prestations: Object.freeze({ color: "#ff0000", fillColor: "#ff0000" }),
   });
 
   function categoryStyle(category) {
@@ -151,13 +158,15 @@
     label,
     geometryTypes,
     symbolClass,
+    checked = true,
+    container,
     category,
   }) {
     if (!map || !layer || !label || !category
         || !Array.isArray(geometryTypes) || !geometryTypes.length) {
       throw new Error("Configuration de légende métier incomplète.");
     }
-    const legend = rootElement.querySelector("#legend-business-layers");
+    const legend = container || rootElement.querySelector("#legend-business-layers");
     if (!legend) throw new Error("Légende cartographique introuvable.");
 
     const toggleLabel = rootElement.createElement("label");
@@ -177,6 +186,7 @@
     if (toggleLabel.dataset) toggleLabel.dataset.legendCategory = category;
     applyCategoryLegendColor(toggleLabel, category);
     const toggle = toggleLabel.querySelector("input");
+    toggle.checked = checked;
     toggle.addEventListener("change", () => {
       if (toggle.checked) layer.addTo(map);
       else map.removeLayer(layer);

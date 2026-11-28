@@ -141,7 +141,7 @@
         input.checked = tronconIds.length > 0 && active === tronconIds.length;
         input.indeterminate = active > 0 && active < tronconIds.length;
         input.setAttribute("aria-checked", input.indeterminate ? "mixed" : String(input.checked));
-        zoomButton.disabled = !canZoom(tronconIds);
+        zoomButton.disabled = !canZoom(tronconIds, zoomButton.dataset.resource, zoomButton.dataset.id);
       });
       updateSelectionSummary();
     }
@@ -256,13 +256,14 @@
       });
       const zoom = document.createElement("button");
       zoom.type = "button";
+      zoom.dataset.resource = resource; zoom.dataset.id = item.id;
       zoom.className = "tree-zoom";
       zoom.title = `Cadrer sur ${label(item)}`;
       zoom.setAttribute("aria-label", zoom.title);
       zoom.append(zoomIcon());
       zoom.addEventListener("click", (event) => {
         event.stopPropagation();
-        onZoom(kind, item, tronconIds);
+        onZoom(kind, item, tronconIds, resource);
       });
       actions.append(visibility, zoom);
       if (!navigationOnly) controls.push({ input: visibility, zoomButton: zoom, tronconIds });
@@ -310,6 +311,7 @@
         const digues = systeme.digues.map((digue) => {
           const troncons = digue.troncons.map((troncon) => createNode("Tronçon", troncon, digue, [], 3,
             { typeLabel: troncon.type_physique_libelle || troncon.type_physique_id }));
+          for (const row of digue.reperes || []) troncons.push(createNode("Repère", row, digue, [], 3, {navigationOnly:true,resource:"digues_reperes"}));
           return createNode("Digue", digue, systeme, troncons, 2);
         });
         systemsBranch.append(createNode("Système d'endiguement", systeme, null, digues, 1));
@@ -319,13 +321,27 @@
         const children = [
           ...(ah.zones_stockage || []).map(zone => createNode("Zone de stockage", zone, ah, [], 2,
             { navigationOnly: true, resource: "zones_stockage", typeLabel: "Zone" })),
+          ...(ah.ouvrages || []).map(o => createNode("Ouvrage d’aménagement",o,ah,[],2,{navigationOnly:true,resource:"ah_ouvrage"})),
+          ...(ah.sections || []).map(o => createNode("Section",o,ah,[],2,{navigationOnly:true,resource:"ah_sections"})),
           ...(ah.troncons || []).map(troncon => createNode("Tronçon", troncon, ah, [], 2,
             { resource: "troncons", typeLabel: troncon.type_physique_libelle || troncon.type_physique_id })),
         ];
         ahBranch.append(createNode("Aménagement hydraulique", ah, null, children, 1,
           { navigationOnly: true, resource: "amenagements_hydrauliques" }));
       }
-      const unbound=branch("Tronçons sans parent");
+      for (const [key,title,kind,children] of [
+        ["cours_eau","Réseau hydrographique","Cours d’eau",[["sections","Section","ah_sections"],["reperes","Repère","digues_reperes"]]],
+        ["sites_terrestres","Milieux terrestres","Site terrestre",[["vegetation","Végétation","vegetation"],["mobilier","Mobilier","mobilier"],["cheminements","Cheminement","cheminements"]]]
+      ]) {
+        if (!data[key]) continue;
+        const group=branch(title);
+        for (const row of data[key]) {
+          const nodes=children.flatMap(([slot,label,resource]) => (row[slot] || []).map(child =>
+            createNode(label,child,row,[],2,{navigationOnly:true,resource})));
+          group.append(createNode(kind,row,null,nodes,1,{navigationOnly:true,resource:key}));
+        }
+      }
+      const unbound=data.troncons_sans_parent?.length && branch("Tronçons sans parent");
       for(const row of data.troncons_sans_parent || []) unbound.append(createNode("Tronçon",row,null,[],1,{typeLabel:row.type_physique_libelle}));
       if (data.troncons_hors_se?.length) {
         const prepared = branch("Autres tronçons préparés");
@@ -479,6 +495,23 @@
       event.preventDefault(); target?.focus();
     });
     return {
+      reset() {
+        ++loadSequence; ++selectSequence; loadingPromise=null; loaded=false; selected=null;
+        selectedButton=null; controls=[]; data={systemes:[]}; hiddenTronconIds.clear();
+        tree.replaceChildren(); selectionSummary?.replaceChildren(); loading.textContent="";
+      },
+      focusObject(button) {
+        const next = selectionViews.get(button);
+        if (!next) return;
+        selectedButton?.classList.remove("selected");
+        selectedButton?.removeAttribute("aria-current");
+        selected = next; selectedButton = button;
+        button.classList.add("selected"); button.setAttribute("aria-current","true");
+        for (let parent=button.closest(".tree-node-children"); parent; parent=parent.parentElement.closest(".tree-node-children")) {
+          if (parent.hidden) parent.parentElement.querySelector(":scope > .tree-row > .tree-toggle")?.click();
+        }
+        updateSelectionSummary();
+      },
       closeButton,
       applySelection,
       get data() { return data; },

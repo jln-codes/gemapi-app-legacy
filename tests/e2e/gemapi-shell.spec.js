@@ -100,8 +100,9 @@ test("Le proxy garde les services internes et le métier fermés", async ({ requ
   }
   for (const path of ["/api/base-summary", "/api/photos/123/content", "/api/resource-events/stream"]) {
     const response = await request.get(path);
-    expect(response.status(), path).toBe(403);
-    expect(response.headers()["cache-control"]).toBe("no-store");
+    const photo = path === "/api/photos/123/content";
+    expect(response.status(), path).toBe(photo ? 401 : 403);
+    expect(response.headers()["cache-control"]).toBe(photo ? "private, no-store" : "no-store");
   }
 });
 
