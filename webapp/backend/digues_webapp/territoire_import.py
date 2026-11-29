@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 from tempfile import TemporaryDirectory
 import zipfile
+import zlib
 
 from digues_app.crs import BusinessCRS, qualified_business_crs
 
@@ -129,7 +130,10 @@ def import_polygon_layer(
                 ensemble=ensemble,
             )
 
-        source_path = _extract_single_shapefile_zip(payload, root)
+        try:
+            source_path = _extract_single_shapefile_zip(payload, root)
+        except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError) as exc:
+            raise TerritoireImportError("Archive ZIP endommagée ou compression illisible.") from exc
         return _read_ogr_dataset(
             source_path,
             business_crs=business_crs,

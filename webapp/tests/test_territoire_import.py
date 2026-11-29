@@ -1,4 +1,5 @@
 import asyncio
+from io import BytesIO
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -289,6 +290,16 @@ class TerritoireImportGdalTest(unittest.TestCase):
 
 
 class TerritoireUploadSecurityTest(unittest.TestCase):
+    def test_fichier_zip_endommage_apres_ouverture(self):
+        stream = BytesIO()
+        with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_STORED) as archive:
+            for extension in ("shp", "shx", "dbf", "prj"):
+                archive.writestr("territoire."+extension, "donnees-"+extension)
+        corrupted = stream.getvalue().replace(b"donnees-shp", b"dommage-shp")
+        with self.assertRaisesRegex(TerritoireImportError, "endommagée"):
+            import_polygon_layer(corrupted, filename="test.zip", content_type="application/zip",
+                                 business_crs=EPSG_2154, ensemble="administratif")
+
     def test_rejects_unknown_extension_and_content_type(self):
         with self.assertRaisesRegex(TerritoireImportError, "Extension"):
             validate_upload_metadata("territoire.geojson", "application/octet-stream")
