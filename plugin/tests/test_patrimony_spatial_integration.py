@@ -129,7 +129,7 @@ def main():
                 QgsCoordinateReferenceSystem("EPSG:2154"), project))
             captured = geometry_from_vertices(
                 "point", [source.asPoint()], QgsCoordinateReferenceSystem("EPSG:2154"),
-                project)
+                QgsCoordinateReferenceSystem("EPSG:3950"), project)
             assert captured.distance(QgsGeometry.fromWkt("POINT(1700300 9300080)")) < 0.01
             form._capture = type("Capture", (), {"kind": "point"})()
             form._capture_finished(captured, "Géométrie définie en EPSG:3950.")

@@ -39,6 +39,8 @@ class PatrimonyPointTool(QgsMapTool):
         else:
             super().keyPressEvent(event)
 
+from .session_data import installed_srid
+from qgis.core import QgsCoordinateReferenceSystem
 from .digitize import (GeometryCapture, KINDS, append_geometry_part, geometry_from_vertices,
                        geometry_part_count, remove_last_geometry_part)
 from .hydro_groups import build_options, search_key
@@ -116,8 +118,9 @@ class CreationDialog(QDialog):
         self._object_layers = {}
         self._spatial_cache = None
         self._location_details = {}
-        self.geometry = None  # Always in EPSG:3950 after capture.
-        self._map_reference = None  # Temporary EPSG:3950 point; never saved as geom.
+        self._geometry_srid = None
+        self.geometry = None  # Always in the installed CRS after capture.
+        self._map_reference = None  # Temporary point in the installed CRS, never saved as geom.
         self.geometry_kind = None
         self._capture = None
         self._map_tool = None
@@ -413,7 +416,7 @@ class CreationDialog(QDialog):
                       if self._geometry_building else " — valide")
             self.geometryStatusLabel.setText(
                 f"{KINDS[self.geometry_kind]} : {count} partie{'s' if count > 1 else ''} "
-                f"(EPSG:3950){suffix}")
+                f"(EPSG:{self._geometry_srid or self._business_srid()}){suffix}")
         self.removeGeometryButton.setEnabled(self.geometry is not None and not drawing)
         self._update_save_state()
 
@@ -429,7 +432,11 @@ class CreationDialog(QDialog):
             self.statusLabel.setText("Dessinez d'abord une première partie valide.")
             return
         try:
-            capture = GeometryCapture(self.iface.mapCanvas(), kind, self._capture_finished)
+            srid = self._business_srid()
+            if append and self._geometry_srid != srid:
+                raise ValueError("Le SCR du schéma a changé depuis la saisie de la première partie.")
+            capture = GeometryCapture(self.iface.mapCanvas(), kind, self._capture_finished,
+                                      QgsCoordinateReferenceSystem.fromEpsgId(srid))
         except ValueError as error:
             self.statusLabel.setText(str(error))
             return
@@ -446,6 +453,7 @@ class CreationDialog(QDialog):
     @profiled("form.qgis.capture_finished")
     def _capture_finished(self, geometry, message):
         kind = self._capture.kind if self._capture is not None else None
+        srid = self._capture.target_crs.postgisSrid() if self._capture else None
         append = self._capture_append
         self._capture = None
         self._capture_append = False
@@ -458,6 +466,7 @@ class CreationDialog(QDialog):
                 message = str(error)
                 self._geometry_building = self._capture_building_before
             else:
+                self._geometry_srid = srid
                 self.geometry = candidate
                 self.geometry_kind = kind
                 self._map_reference = None
@@ -510,6 +519,7 @@ class CreationDialog(QDialog):
         self.statusLabel.setText("Géométrie complète et valide ; vous pouvez enregistrer la prestation.")
 
     def _remove_geometry(self):
+        self._geometry_srid = None
         self.geometry = None
         self.geometry_kind = None
         self._geometry_building = False
@@ -574,7 +584,8 @@ class CreationDialog(QDialog):
             return
         try:
             reference = geometry_from_vertices(
-                "point", [point], self.iface.mapCanvas().mapSettings().destinationCrs())
+                "point", [point], self.iface.mapCanvas().mapSettings().destinationCrs(),
+                QgsCoordinateReferenceSystem.fromEpsgId(self._business_srid()))
             self._map_reference = reference
             self._activate_distance()
             self._update_spatial_controls()
@@ -658,7 +669,7 @@ class CreationDialog(QDialog):
                 continue
             uri = QgsDataSourceUri(anchor.source())
             uri.setDataSource("gemapi", table, target.geometry, subset, "id")
-            uri.setSrid("3950")
+            uri.setSrid(str(self._business_srid()))
             uri.setWkbType(kind)
             layer = QgsVectorLayer(uri.uri(False), target.label, "postgres")
             if not layer.isValid():
@@ -682,7 +693,7 @@ class CreationDialog(QDialog):
         uri.setDataSource("gemapi", source_table, "geom",
                           "etat_reference='CONFORME' AND cours_eau_qualifie IS TRUE AND signature_conforme IS TRUE"
                           if table == "ah_sections" else "", "id")
-        uri.setSrid("3950")
+        uri.setSrid(str(self._business_srid()))
         # A prestation project layer may be restricted to Point, LineString or
         # Polygon; do not carry that restriction into typed patrimonial tables.
         kind = {"ah_stockage": QgsWkbTypes.Polygon,
@@ -1123,6 +1134,7 @@ class CreationDialog(QDialog):
         self.uniteEdit.setText(values["unite"])
         self.debutDate.setDate(dates[0])
         self.finDate.setDate(dates[1])
+        self._geometry_srid = None
         self.geometry = None
         self._add_selection(family, (uid,), obj[2])
         self._active_patrimony_family = family
@@ -1169,6 +1181,7 @@ class CreationDialog(QDialog):
             self._update_photo(1)
         with measure("form.qgis.wkt_parse"):
             if row[14]:
+                self._geometry_srid = installed_srid(connection)
                 self.geometry = QgsGeometry.fromWkt(str(row[14]))
                 kind = self.geometry.wkbType()
                 geom_type = QgsWkbTypes.geometryType(kind)
@@ -1312,6 +1325,11 @@ class CreationDialog(QDialog):
             return self.session.connection()
         return connection_from_project()
 
+    def _business_srid(self):
+        def detect():
+            return installed_srid(self._connection())
+        return self.session.get("schema.srid", detect) if self.session is not None else detect()
+
     def _check_spatial_attachment(self, associations, geometry_wkt):
         if len(associations) != 1:
             raise ValueError("Exactement un rattachement patrimonial est obligatoire.")
@@ -1366,7 +1384,7 @@ class CreationDialog(QDialog):
                 if geometry_wkt is not None or any(table not in ALLOWED_FAMILIES for table, _ in associations):
                     raise ValueError("Assistant IA exige un ouvrage AH, stockage AH ou enfant de site avec une géométrie propre NULL.")
             self._check_spatial_attachment(associations, geometry_wkt)
-            query = build_insert(values, associations, geometry_wkt)
+            query = build_insert(values, associations, geometry_wkt, srid=self._geometry_srid)
             connection = self._connection()
         except ValueError as error:
             self.statusLabel.setText(str(error))
@@ -1421,7 +1439,7 @@ class CreationDialog(QDialog):
             query = build_update(
                 self.current_prestation_id, self._loaded_version,
                 previous_values, self._values(), previous_links, self._associations(),
-                previous_geometry, geometry_wkt)
+                previous_geometry, geometry_wkt, srid=self._geometry_srid)
         except ValueError as error:
             self.statusLabel.setText(str(error))
             return
@@ -1511,6 +1529,7 @@ class CreationDialog(QDialog):
         self.saved_prestation_id = None
         self._saved_scope_generation = None
         self._stop_map_selection(show_form=False)
+        self._geometry_srid = None
         self.geometry = None
         self.geometry_kind = None
         self._map_reference = None
@@ -1545,6 +1564,7 @@ class CreationDialog(QDialog):
         self.nearbyOnly.setChecked(False)
         self.distanceSpin.setValue(500)
         self.distanceUnitCombo.setCurrentIndex(0)
+        self._geometry_srid = None
         self.geometry = None
         self.geometry_kind = None
         self._geometry_building = False

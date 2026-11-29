@@ -9,9 +9,9 @@ from .record import TARGETS
 
 from qgis.PyQt.QtGui import QColor
 from qgis.core import (
-    QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsDataSourceUri,
+    QgsCoordinateReferenceSystem, QgsDataSourceUri,
     QgsFeature, QgsFillSymbol, QgsGeometry, QgsLineSymbol, QgsMapBoxGlStyleConverter,
-    QgsMarkerSymbol, QgsProject, QgsRasterLayer, QgsRectangle, QgsSingleSymbolRenderer,
+    QgsMarkerSymbol, QgsRasterLayer, QgsRectangle, QgsSingleSymbolRenderer,
     QgsVectorLayer, QgsVectorTileLayer, QgsWkbTypes, QgsNetworkAccessManager,
 )
 
@@ -21,7 +21,7 @@ MAP_WIDTH_MM = 277
 MAP_HEIGHT_MM = 60
 MIN_REPORT_MAP_SCALE_DENOMINATOR = 7500
 MAP_CRS = QgsCoordinateReferenceSystem("EPSG:2154")
-DATA_CRS = QgsCoordinateReferenceSystem("EPSG:3950")
+
 IGN_STYLE = "https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/epure.json"
 IGN_TILES = "https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf"
 IGN_WMS = "https://data.geopf.fr/wms-r"
@@ -146,7 +146,6 @@ def location_layers(record, map_ratio=MAP_WIDTH_MM / MAP_HEIGHT_MM):
     sources = location(record)
     if not sources:
         return [], None, "Aucune géométrie localisable."
-    transform = QgsCoordinateTransform(DATA_CRS, MAP_CRS, QgsProject.instance())
     layers = []
     extent_data = None
     for wkt, kind, label in sources:
@@ -158,7 +157,6 @@ def location_layers(record, map_ratio=MAP_WIDTH_MM / MAP_HEIGHT_MM):
             extent_data = QgsRectangle(bounds)
         else:
             extent_data.combineExtentWith(bounds)
-        geometry.transform(transform)
         wkb = geometry.wkbType()
         layer = QgsVectorLayer(QgsWkbTypes.displayString(wkb) + "?crs=EPSG:2154",
                                label, "memory")
@@ -188,5 +186,4 @@ def location_layers(record, map_ratio=MAP_WIDTH_MM / MAP_HEIGHT_MM):
     if not layers or extent_data is None:
         return [], None, "Aucune géométrie localisable."
     extent_data.grow(MARGIN_METERS)
-    target = transform.transformBoundingBox(extent_data)
-    return layers, fit_extent(target, map_ratio), "; ".join(label for _, _, label in sources)
+    return layers, fit_extent(extent_data, map_ratio), "; ".join(label for _, _, label in sources)

@@ -36,6 +36,24 @@ def _connection_info(project):
     return infos.pop()
 
 
+def installed_srid(connection):
+    """Un seul SRID sur les types géométriques du schéma, même sans données."""
+    rows = connection.executeSql("""
+        SELECT DISTINCT substring(pg_catalog.format_type(a.atttypid,a.atttypmod)
+                                  from ',([0-9]+)[)]$')::integer
+        FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
+        JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+        JOIN pg_catalog.pg_type t ON t.oid=a.atttypid
+        JOIN pg_catalog.pg_extension e ON e.extnamespace=t.typnamespace
+        WHERE n.nspname='gemapi' AND t.typname='geometry' AND e.extname='postgis'
+          AND a.attnum>0 AND NOT a.attisdropped
+          AND (c.relkind IN ('r','p') OR (c.relkind IN ('v','m') AND a.atttypmod>=0))
+    """)
+    if len(rows) != 1 or rows[0][0] not in (2154, *range(3942, 3951)):
+        raise ValueError("Le schéma GEMAPI requiert un seul SCR métier qualifié.")
+    return int(rows[0][0])
+
+
 def connection_login(project):
     """Return the configured PostgreSQL login from the active prestations connection."""
     return QgsDataSourceUri(_connection_info(project)).username().strip()

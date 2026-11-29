@@ -20,7 +20,6 @@ from qgis.gui import QgsMapCanvasTracer, QgsMapTool, QgsRubberBand, QgsVertexMar
 
 
 KINDS = {"point": "Point", "line": "Ligne", "polygon": "Polygone"}
-TARGET_CRS = "EPSG:3950"
 POINT_SIZE_MM = 4.0
 VERTEX_SIZE_MM = 3.0
 STROKE_WIDTH_MM = 0.66
@@ -33,15 +32,14 @@ def _canvas_pixels(canvas, millimetres):
     return millimetres * canvas.logicalDpiX() / 25.4
 
 
-def geometry_from_vertices(kind, vertices, source_crs, project=None):
-    """Return a valid geometry transformed from canvas CRS to EPSG:3950."""
+def geometry_from_vertices(kind, vertices, source_crs, target, project=None):
+    """Return a valid geometry transformed from canvas CRS to the installed CRS."""
     if kind not in KINDS:
         raise ValueError("Type de géométrie inconnu.")
     if not source_crs or not source_crs.isValid():
         raise ValueError("Le SCR du canevas QGIS est absent ou invalide.")
-    target = QgsCoordinateReferenceSystem(TARGET_CRS)
     if not target.isValid():
-        raise ValueError("Le SCR EPSG:3950 n'est pas disponible dans QGIS.")
+        raise ValueError("Le SCR métier n'est pas disponible dans QGIS.")
     points = [QgsPointXY(point) for point in vertices]
     if not points or any(not (isfinite(point.x()) and isfinite(point.y())) for point in points):
         raise ValueError("La géométrie est vide ou comporte des coordonnées invalides.")
@@ -69,9 +67,9 @@ def geometry_from_vertices(kind, vertices, source_crs, project=None):
             result = geometry.transform(QgsCoordinateTransform(
                 source_crs, target, project or QgsProject.instance()))
         except Exception as error:
-            raise ValueError("Transformation vers EPSG:3950 impossible.") from error
+            raise ValueError("Transformation vers le SCR métier impossible.") from error
         if result != Qgis.GeometryOperationResult.Success:
-            raise ValueError("La transformation vers EPSG:3950 a échoué.")
+            raise ValueError("La transformation vers le SCR métier a échoué.")
         _check_geometry(geometry, expected_type)
     return geometry
 
@@ -141,12 +139,13 @@ class CaptureTool(QgsMapTool):
     cancelled = pyqtSignal(str)
     trace_failed = pyqtSignal(str)
 
-    def __init__(self, canvas, kind, source_crs):
+    def __init__(self, canvas, kind, source_crs, target_crs):
         super().__init__(canvas)
         self._finished = False
         self.previous_tool = None
         self.kind = kind
         self.source_crs = source_crs
+        self.target_crs = target_crs
         self.vertices = []
         self._last_was_snapped = False
         red = QColor(255, 0, 0)
@@ -299,7 +298,7 @@ class CaptureTool(QgsMapTool):
         if self._finished:
             return
         try:
-            geometry = geometry_from_vertices(self.kind, self.vertices, self.source_crs)
+            geometry = geometry_from_vertices(self.kind, self.vertices, self.source_crs, self.target_crs)
         except ValueError as error:
             self.cancelled.emit(str(error))
         else:
@@ -326,7 +325,7 @@ class CaptureTool(QgsMapTool):
 class GeometryCapture:
     """Own one capture tool and restore the map canvas on every exit path."""
 
-    def __init__(self, canvas, kind, callback):
+    def __init__(self, canvas, kind, callback, target_crs):
         if kind not in KINDS:
             raise ValueError("Type de géométrie inconnu.")
         self.canvas = canvas
@@ -340,7 +339,8 @@ class GeometryCapture:
         # navigation tool, never a capture that has just been retired.
         if isinstance(self.previous_tool, CaptureTool):
             self.previous_tool = self.previous_tool.previous_tool
-        self.tool = CaptureTool(canvas, kind, self.source_crs)
+        self.target_crs = target_crs
+        self.tool = CaptureTool(canvas, kind, self.source_crs, target_crs)
         self.tool.previous_tool = self.previous_tool
         self.active = False
         self.finished = False
@@ -370,7 +370,7 @@ class GeometryCapture:
         if self.canvas.mapSettings().destinationCrs() != self.source_crs:
             self._end(None, "Le SCR du canevas a changé pendant le dessin.", restore=True)
         else:
-            self._end(geometry, "Géométrie définie en EPSG:3950.", restore=True)
+            self._end(geometry, "Géométrie définie dans le SCR métier.", restore=True)
 
     def _cancelled(self, message):
         self._end(None, message, restore=True)

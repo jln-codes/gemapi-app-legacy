@@ -1,7 +1,7 @@
 """Conservative longitudinal candidates for watercourses, levees and AH sections.
 
 The service has no widget dependency. It never changes a stored association.
-Distances and sampling are in metres in EPSG:3950. A watercourse is hidden
+Distances and sampling are in metres in the installed projected CRS. A watercourse is hidden
 only when every covered piece is provably nearer a levee section than any
 unprotected section. Inconclusive cases keep the watercourse visible.
 """
@@ -38,7 +38,7 @@ def candidate_query(wkt, radius_m, watercourse_id=None):
     radius_m = float(radius_m)
     if not isfinite(radius_m) or radius_m < 0:
         raise ValueError("Rayon de recherche invalide.")
-    target = f"ST_GeomFromText({literal(str(wkt))},3950)"
+    target = f"ST_GeomFromText({literal(str(wkt))},Find_SRID('gemapi','cours_eau','geom'))"
     branches = [
         ("cours_eau", "gemapi.cours_eau o", "o.geom",
          "",

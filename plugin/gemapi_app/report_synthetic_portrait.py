@@ -8,7 +8,7 @@ from time import perf_counter
 
 from qgis.PyQt.QtGui import QColor, QImageWriter
 from qgis.core import (
-    Qgis, QgsCoordinateTransform, QgsFeature, QgsFillSymbol, QgsGeometry,
+    Qgis, QgsFeature, QgsFillSymbol, QgsGeometry,
     QgsLayoutExporter, QgsLayoutItemMap, QgsLayoutItemPage, QgsLayoutItemPicture,
     QgsLayoutPoint, QgsLayoutSize, QgsLineSymbol, QgsMarkerSymbol, QgsPrintLayout,
     QgsProject, QgsRectangle, QgsSingleSymbolRenderer, QgsVectorLayer, QgsWkbTypes,
@@ -19,7 +19,7 @@ from .report_data import (GROUPS, ah_recognition_lines, direct_attachment_label,
                           group_label,
                           grouped_entries, normalized_filters,
                           own_totals, report_context, report_warnings)
-from .report_maps import (DATA_CRS, MAP_CRS, apply_minimum_report_scale,
+from .report_maps import (MAP_CRS, apply_minimum_report_scale,
                           background, fit_extent, IgnNetworkProbe, location)
 from .perf import ENABLED, _log, measure
 from .report_pdf import (BLUE, DARK_BLUE, GRAY, GROUP_BAND_GAP_MM,
@@ -57,7 +57,6 @@ def terminal_groups(records, filters):
 
 def group_layers_and_extent(records):
     """Map each prestation by its own shape or its direct heritage references."""
-    transform = QgsCoordinateTransform(DATA_CRS, MAP_CRS, QgsProject.instance())
     geometries = {}
     references = set()
     extent = None
@@ -74,7 +73,6 @@ def group_layers_and_extent(records):
             geometry = QgsGeometry.fromWkt(wkt)
             if geometry.isNull() or geometry.isEmpty():
                 continue
-            geometry.transform(transform)
             bounds = geometry.boundingBox()
             if extent is None:
                 extent = QgsRectangle(bounds)
