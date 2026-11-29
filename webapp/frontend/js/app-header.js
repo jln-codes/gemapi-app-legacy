@@ -115,9 +115,7 @@ ${technical ? "" : `
           <button type="button" role="menuitem"
             data-tool-action="disorder-catalogue">Catalogue des désordres…</button>
         </div>
-      </div>
-      <button id="toggle-pwa-settings" type="button" class="menu-button"
-        aria-controls="pwa-settings-panel" aria-expanded="false" hidden>Paramètres</button>`;
+      </div>`;
   }
 
   function dataCommands(technical = false) {
@@ -140,11 +138,13 @@ ${technical ? "" : `
       </div>`;
   }
 
-  function settings() {
+  function settings(interfaceType) {
     return `
-      <details class="settings-menu">
-        <summary class="menu-button settings-menu-toggle">Paramètres</summary>
-        <div class="settings-menu-list">
+      <dialog id="interface-settings" class="app-modal-dialog interface-settings" aria-labelledby="settings-title">
+        <div class="app-modal-header"><h2 id="settings-title">Paramètres de ${interfaceType === "map" ? "Carte" : "Base"}</h2>
+          <button type="button" class="app-modal-close" aria-label="Fermer les paramètres" autofocus>×</button>
+        </div>
+        <div class="interface-preferences">
           <label data-capability="inter-interface-preferences">
             <input id="sync-heritage-selection" type="checkbox">
             Synchroniser les sélections patrimoine
@@ -154,38 +154,57 @@ ${technical ? "" : `
             Ouvrir Carte/Base dans un nouvel onglet
           </label>
           <label for="url-content-mode">Contenu de l'adresse
-            <select id="url-content-mode">
+            <select id="url-content-mode" disabled>
               <option value="minimal">Minimal</option>
-              <option value="position">Position cartographique</option>
+              <option value="position" selected>Position cartographique</option>
               <option value="object">Objet sélectionné</option>
             </select>
           </label>
           <span id="url-content-status" role="status"></span>
         </div>
-      </details>`;
+        ${interfaceType === "map" ? '<div id="map-settings-host"></div>' : ''}
+      </dialog>`;
   }
 
-  function interfaceIcon(name) {
-    const paths = name === "map"
-      ? '<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>'
-      : '<rect x="3" y="4" width="3" height="3" rx=".5"/><rect x="3" y="10.5" width="3" height="3" rx=".5"/><rect x="3" y="17" width="3" height="3" rx=".5"/><path d="M10 5.5h11M10 12h11M10 18.5h11"/>';
-    return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"
-      fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-      stroke-linejoin="round">${paths}</svg>`;
-  }
-
-  function interfaceToggle(interfaceType, config) {
-    const map = interfaceType === "map"
-      ? `<button type="button" class="view-toggle-segment" aria-label="Carte"
-          aria-current="page" title="Carte — page active">${interfaceIcon("map")}</button>`
-      : `<a class="view-toggle-segment view-switcher" href="${config.switchHref}"
-          data-interface-target="map" aria-label="Carte" title="Ouvrir ${config.switchLabel}">${interfaceIcon("map")}</a>`;
-    const data = interfaceType === "data"
-      ? `<button type="button" class="view-toggle-segment" aria-label="Base"
-          aria-current="page" title="Base — page active">${interfaceIcon("data")}</button>`
-      : `<a class="view-toggle-segment view-switcher" href="${config.switchHref}"
-          data-interface-target="data" aria-label="Base" title="Ouvrir ${config.switchLabel}">${interfaceIcon("data")}</a>`;
-    return `<div class="view-toggle" role="group" aria-label="Vue Carte ou Base">${map}${data}</div>`;
+  function bindPreferences({getAccount, onSelectionChange, onUrlChange}) {
+    const sync = document.querySelector("#sync-heritage-selection");
+    const newTab = document.querySelector("#open-interface-in-new-tab");
+    const urlMode = document.querySelector("#url-content-mode");
+    const status = document.querySelector("#url-content-status");
+    const tabKey = "digues-app:interface-open-new-tab-enabled";
+    const urlKey = () => getAccount() && "gemapi:base:vues:" + encodeURIComponent(getAccount().login) + ":url";
+    function read(key) {
+      try { return key && localStorage.getItem(key); } catch { return null; }
+    }
+    function save(key, value) {
+      if (!key) return;
+      try { localStorage.setItem(key,value); status.textContent = ""; }
+      catch { status.textContent = "Stockage local indisponible."; }
+    }
+    function refresh() {
+      sync.checked = HeritageSelectionSync.readPreference();
+      newTab.checked = read(tabKey) !== "false";
+      urlMode.disabled = !getAccount();
+      urlMode.value = read(urlKey()) || "position";
+      status.textContent = "";
+    }
+    sync.addEventListener("change", () => {
+      HeritageSelectionSync.writePreference(sync.checked);
+      onSelectionChange(sync.checked);
+    });
+    newTab.addEventListener("change", () => save(tabKey, String(newTab.checked)));
+    urlMode.addEventListener("change", () => { save(urlKey(),urlMode.value); onUrlChange(); });
+    addEventListener("storage", event => {
+      if (event.key === tabKey) newTab.checked = read(tabKey) !== "false";
+      if (event.key === HeritageSelectionSync.PREFERENCE_KEY) {
+        sync.checked = HeritageSelectionSync.readPreference();
+        if (!sync.checked) onSelectionChange(false);
+      }
+      if (event.key && event.key === urlKey()) { urlMode.value = read(urlKey()) || "position"; onUrlChange(); }
+    });
+    refresh();
+    document.querySelector("#open-interface-settings").disabled = false;
+    return {newTab, sync, urlMode, refresh};
   }
 
   function mountNotifications(header) {
@@ -242,14 +261,14 @@ ${technical ? "" : `
       ? mapCommands(true)
       : `<span class="base-commands">${dataCommands(true)}</span>`) : (interfaceType === "map" ? mapCommands() : dataCommands());
     header.innerHTML = `
-      <div class="app-brand">
+      <a class="app-brand view-switcher" href="${config.switchHref}" data-interface-target="${config.switchTarget}"
+        aria-label="${interfaceType === "map" ? "Base" : "Carte"}" title="Ouvrir ${config.switchLabel}">
         <img src="/branding/cartouche.png" alt="gemapi.dev" width="1200" height="400">
-      </div>
+      </a>
       <div class="header-navigation">
         <div class="app-navigation-viewport">
           <nav class="main-navigation" aria-label="Navigation ${interfaceType === "map" ? "principale" : "Données"}">
             ${commands}
-            ${technical && interfaceType === "data" ? `<span class="base-settings">${settings()}</span>` : technical ? "" : settings()}
             <button ${technical ? "hidden" : ""} id="toggle-ai" type="button" class="menu-button"
               aria-controls="ai-panel" aria-expanded="false">Assistant IA</button>
             <button ${technical && interfaceType === "map" ? "hidden" : ""} id="toggle-help" ${technical && interfaceType === "data" ? "disabled" : ""} type="button" class="menu-button"
@@ -264,13 +283,13 @@ ${technical ? "" : `
           aria-controls="heritage-panel" aria-expanded="false" aria-label="Ouvrir le patrimoine"
           title="Ouvrir le patrimoine">${tabFace("PATRIMOINE")}</button>
       </div>
-      <div class="header-actions" role="group" aria-label="Choix de vue, compte et état du serveur">
+      <div class="header-actions" role="group" aria-label="Paramètres, compte et état du serveur">
         ${technical && interfaceType === "map" ? `
           <button id="toggle-map-search" class="header-action" type="button" disabled aria-label="Rechercher sur la carte"
             title="Rechercher sur la carte" aria-controls="map-search" aria-expanded="false">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-search"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
           </button>` : ""}
-        ${interfaceToggle(interfaceType, config)}
+        <button id="open-interface-settings" class="header-action" type="button" disabled aria-label="Paramètres" title="Paramètres" aria-controls="interface-settings" aria-haspopup="dialog"><span aria-hidden="true" class="header-glyph"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-settings"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065" /><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /></svg></span></button>
         ${technical ? `
         <button id="session-account" class="header-action" type="button" disabled
           aria-label="Vérification de la session" title="Vérification de la session">
@@ -283,6 +302,7 @@ ${technical ? "" : `
           <svg data-network-icon="wifi-off" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M12 18l.01 0"/><path d="M9.172 15.172a4 4 0 0 1 5.656 0"/><path d="M6.343 12.343a7.963 7.963 0 0 1 3.864 -2.14m4.163 .155a7.965 7.965 0 0 1 3.287 2"/><path d="M3.515 9.515a12 12 0 0 1 3.544 -2.455m3.101 -.92a12 12 0 0 1 10.325 3.374"/><path d="M3 3l18 18"/></svg>
         </span>
       </div>
+      ${settings(interfaceType)}
       <p id="status" role="status">${technical ? "" : config.status}</p>`;
     mountNotifications(header);
     return header;
@@ -315,7 +335,12 @@ ${technical ? "" : `
 
   function createController({ header, interfaceType, windowTarget, documentTarget }) {
     if (!header || !INTERFACES.has(interfaceType)) throw new TypeError("Header invalide");
-    const switchToggle = header.querySelector(".view-toggle");
+    const brand = header.querySelector(".view-switcher");
+    brand.addEventListener("click", event => {
+      if (brand.hasAttribute("href")) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
     const interInterfacePreferences = [
       ...header.querySelectorAll('[data-capability="inter-interface-preferences"]'),
     ];
@@ -324,12 +349,13 @@ ${technical ? "" : `
       ...documentTarget.querySelectorAll('[data-capability="external-map-layers"]'),
     ];
     const fieldTools = [...header.querySelectorAll('[data-capability="field-map-tools"]')];
-    const settingsMenu = header.querySelector(".settings-menu");
-    const settingsToggle = header.querySelector(".settings-menu-toggle");
-    const settingsList = header.querySelector(".settings-menu-list");
-    const urlModeSelect = header.querySelector("#url-content-mode");
-    const urlModeStatus = header.querySelector("#url-content-status");
-    const runtime = windowTarget.BusinessRuntime;
+    const dialog = header.querySelector("#interface-settings");
+    const openSettings = header.querySelector("#open-interface-settings");
+    openSettings.addEventListener("click", () => {
+      if (!dialog.open) dialog.showModal();
+    });
+    dialog.querySelector(".app-modal-close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => openSettings.focus());
     // <details> dispatches toggle asynchronously. Publish the real header edge
     // independently of opening a menu. The same measured edge anchors the
     // notification overlay without putting messages in the navigation flow.
@@ -338,23 +364,6 @@ ${technical ? "" : `
       header.style.setProperty("--compact-menu-top", edge);
       header.parentElement?.style.setProperty("--app-header-bottom", edge);
       positionMenus();
-    }
-    if (urlModeSelect) {
-      urlModeSelect.closest("label").hidden = !runtime;
-      urlModeStatus.hidden = !runtime;
-      urlModeSelect.value = runtime?.urlMode?.() || "position";
-      if (runtime) urlModeSelect.addEventListener("change", () => {
-        try {
-          runtime.setUrlMode(urlModeSelect.value);
-          urlModeStatus.textContent = "";
-        } catch (_) {
-          urlModeSelect.value = runtime?.urlMode?.() || "position";
-          urlModeStatus.textContent = "Préférence non enregistrée : stockage local indisponible.";
-        }
-      });
-      windowTarget.addEventListener("storage", event => {
-        if (event.key === runtime?.urlModeKey) urlModeSelect.value = runtime.urlMode();
-      });
     }
     const viewport = header.querySelector(".app-navigation-viewport");
     const networkButton = header.querySelector("#network-status");
@@ -393,7 +402,18 @@ ${technical ? "" : `
       header.dataset.runtime = standalone ? "standalone" : "web";
       showNetworkIcon();
       header.dataset.canAccessData = String(current.canAccessData);
-      switchToggle.hidden = !current.canShowInterfaceSwitch;
+      if (current.canShowInterfaceSwitch) {
+        const destination = CONFIG[interfaceType].switchHref;
+        brand.setAttribute("href", windowTarget.BusinessRuntime?.pageUrl(destination) || destination);
+        brand.setAttribute("aria-label", interfaceType === "map" ? "Base" : "Carte");
+        brand.removeAttribute("aria-disabled");
+        brand.title = "Ouvrir " + CONFIG[interfaceType].switchLabel;
+      } else {
+        brand.removeAttribute("href");
+        brand.setAttribute("aria-disabled","true");
+        brand.setAttribute("aria-label","gemapi.dev");
+        brand.title = "gemapi.dev";
+      }
       interInterfacePreferences.forEach((item) => {
         item.hidden = !current.canUseInterInterfacePreferences;
       });
@@ -410,22 +430,6 @@ ${technical ? "" : `
       return current;
     }
 
-    function positionSettings() {
-      if (!settingsMenu) return;
-      if (!settingsMenu.open) {
-        settingsList.style.removeProperty("--compact-menu-left");
-        settingsList.style.removeProperty("--compact-menu-top");
-        return;
-      }
-      positionMenu({
-        button: settingsToggle,
-        menu: settingsList,
-        header,
-        windowTarget,
-        documentTarget,
-      });
-    }
-
     const dropdowns = [...header.querySelectorAll(".create-menu, .tools-menu")].map(group => ({
       button: group.querySelector("button[aria-controls]"),
       menu: group.querySelector('[role="menu"]'),
@@ -433,9 +437,7 @@ ${technical ? "" : `
     function positionMenus() {
       for (const pair of dropdowns)
         positionMenu({...pair, header, windowTarget, documentTarget});
-      positionSettings();
     }
-    settingsMenu?.addEventListener("toggle", positionSettings);
     viewport.addEventListener("scroll", positionMenus, { passive: true });
     windowTarget.addEventListener("resize", applyCapabilities);
     windowTarget.addEventListener("resize", positionMenus);
@@ -444,10 +446,11 @@ ${technical ? "" : `
     if (windowTarget.ResizeObserver) new windowTarget.ResizeObserver(publishHeaderEdge).observe(header);
     publishHeaderEdge();
     applyCapabilities();
-    return { applyCapabilities, capabilities: () => current, positionSettings, positionMenus };
+    return { applyCapabilities, capabilities: () => current, positionMenus };
   }
 
   return {
+    bindPreferences,
     DATA_MIN_WIDTH,
     capabilities,
     createController,

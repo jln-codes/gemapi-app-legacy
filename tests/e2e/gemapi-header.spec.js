@@ -28,7 +28,7 @@ async function layout(page) {
     const viewport = header.querySelector(".app-navigation-viewport");
     return Array.from(
       header.querySelectorAll(
-        ".main-navigation > *, .header-actions > *, .app-brand, #toggle-heritage, #show-statistics, #toggle-views, #toggle-queries, #toggle-tools-menu, .settings-menu",
+        ".main-navigation > *, .header-actions > *, .app-brand, #toggle-heritage, #show-statistics, #toggle-views, #toggle-queries, #toggle-tools-menu",
       ),
       (el) => {
         const r = el.getBoundingClientRect();
@@ -98,9 +98,13 @@ for (const [view, width, height] of [
     expect(await layout(page)).toEqual(original);
     await capture(page, name + "-connecte");
     await menu(page, "#toggle-tools-menu", "#tools-menu-list", name + "-outils");
-    if (view === "base")
-      await menu(page, ".settings-menu-toggle", ".settings-menu-list", name + "-preferences");
-    else {
+    await page.locator("#open-interface-settings").click();
+    const preferences = page.getByRole("dialog",{name:"Paramètres de " + (view === "base" ? "Base" : "Carte")});
+    await expect(preferences).toBeVisible();
+    await capture(page,name + "-preferences");
+    await preferences.getByRole("button",{name:"Fermer les paramètres"}).click();
+    await expect(page.locator("#open-interface-settings")).toBeFocused();
+    if (view === "carte") {
       await menu(page, "#toggle-create-menu", "#create-menu-list", name + "-creer");
       await page.locator("#toggle-map-search").click();
       await expect(page.locator("#map-search")).toBeVisible();

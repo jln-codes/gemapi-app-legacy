@@ -776,8 +776,13 @@ main.heritage-open, main.legend-open {
 }
 
 .app-brand {
+  display: inline-flex;
+  align-items: center;
   flex: 0 0 auto;
+  height: 2.75rem;
+  border-radius: .3rem;
 }
+.app-brand:focus-visible { outline: 2px solid var(--app-white); outline-offset: 2px; }
 
 .app-brand strong,
 .app-brand span {
@@ -814,6 +819,8 @@ main.heritage-open, main.legend-open {
   min-width: 2.75rem;
   padding: 0;
 }
+
+.header-glyph { display: inline-flex; }
 
 button.header-action {
   cursor: pointer;
@@ -3153,76 +3160,6 @@ main[data-layout="single-tool"].editor-open .map-user-position-status {
 
 
 /* Choix de vue : seul le segment inactif garde le lien de navigation. */
-.view-toggle {
-  align-items: center;
-  align-self: center;
-  background: #f3f8f5;
-  border: 1px solid #8daea2;
-  border-radius: 0.4rem;
-  display: grid;
-  flex: 0 0 auto;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  height: 36px;
-  overflow: visible;
-  position: relative;
-  width: 70px;
-}
-
-.view-toggle::after {
-  background: #b8ccc2;
-  content: "";
-  height: 100%;
-  left: calc(50% - 0.5px);
-  pointer-events: none;
-  position: absolute;
-  top: 0;
-  width: 1px;
-}
-
-.view-toggle-segment {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  color: #165a4a;
-  cursor: pointer;
-  display: flex;
-  height: 100%;
-  justify-content: center;
-  min-width: 0;
-  padding: 0;
-  text-decoration: none;
-}
-
-.view-toggle-segment:first-child {
-  border-radius: 0.3rem 0 0 0.3rem;
-}
-
-.view-toggle-segment:last-child {
-  border-radius: 0 0.3rem 0.3rem 0;
-}
-
-.view-toggle-segment svg {
-  height: 19px;
-  width: 19px;
-}
-
-.view-toggle-segment[aria-current="page"] {
-  background: #165a4a;
-  color: #fff;
-  cursor: default;
-}
-
-.view-toggle-segment:not([aria-current]):hover {
-  background: #e0eee7;
-}
-
-.view-toggle-segment:focus-visible {
-  outline: 3px solid #f5b942;
-  outline-offset: 2px;
-  position: relative;
-  z-index: 1;
-}
-
 .settings-menu {
   align-self: stretch;
   display: flex;
@@ -4714,11 +4651,6 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 /* Le mode installé active les contrôles cartographiques de terrain. Les
    capacités du header sont appliquées par app-header.js. */
 @media (pointer: coarse) {
-  .view-toggle {
-    height: 46px;
-    width: 92px;
-  }
-
   .heritage-tab {
     width: 44px;
   }
@@ -4737,7 +4669,7 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 }
 
 /* Protected views are dormant while instance identity is being decided. */
-[data-technical-shell] #locate-map:not([hidden]) {
+[data-technical-shell] .map-directions-button:not([hidden]) {
   display: flex;
 }
 
@@ -4746,9 +4678,9 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 }
 .app-brand img {
   display: block;
-  width: clamp(5.5rem, 12vw, 8rem);
-  max-width: 100%;
-  height: auto;
+  height: 100%;
+  width: auto;
+  object-fit: contain;
 }
 
 .technical-access-status {

@@ -9,12 +9,6 @@
   const status = $("#status"), selectionSync = $("#sync-heritage-selection");
   const privateControls = [$("#show-statistics"),$("#toggle-views"),$("#toggle-tools-menu"),$("#toggle-heritage"),$("#toggle-help"),$("#url-content-mode")];
   const definitions = Object.create(null);
-  function loadSetting(key) {
-    try { return localStorage.getItem(key); } catch { return null; }
-  }
-  function saveSetting(key,value) {
-    try { localStorage.setItem(key,value); } catch { /* Session courante en mémoire. */ }
-  }
   let account, preferenceKey, central = "statistics", scope, selected, remoteSelection, focusedRow;
   const {request,json} = BaseAccess;
   const followup = BaseFollowup.create({request,json});
@@ -159,31 +153,16 @@
   viewsButton.onclick = () => openMode(central === "views" ? "statistics" : "views");
   $("#toggle-queries").disabled = true; $("#toggle-queries").title = "Qualification SQL à venir";
   $('[data-tool-action=offline-consultation]').hidden = true;
-  const newTab = $("#open-interface-in-new-tab"), urlMode = $("#url-content-mode");
-  newTab.checked = loadSetting("digues-app:interface-open-new-tab-enabled") !== "false";
-  newTab.onchange = () => saveSetting("digues-app:interface-open-new-tab-enabled",String(newTab.checked));
-  selectionSync.checked = HeritageSelectionSync.readPreference();
-  selectionSync.onchange = () => {
-    HeritageSelectionSync.writePreference(selectionSync.checked);
-    if (!selectionSync.checked) $("#map-selection-return")?.remove();
-    if (selectionSync.checked && account) {
-      window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE,heritage.getSelection());
-      if (selected) window.InterPageBus?.publish("base-selection",{famille:selected.key,id:selected.id});
-    }
-  };
-  addEventListener("storage", event => {
-    if (event.key === HeritageSelectionSync.PREFERENCE_KEY) {
-      selectionSync.checked = HeritageSelectionSync.readPreference();
-      if (!selectionSync.checked) $("#map-selection-return")?.remove();
-    }
-    if (event.key === "digues-app:interface-open-new-tab-enabled") newTab.checked = event.newValue !== "false";
-    if (account && event.key === preferenceKey+":url") {
-      urlMode.value = event.newValue || "position";
-      syncUrl();
-    }
+  const preferences = AppHeader.bindPreferences({getAccount:() => account, onUrlChange:syncUrl,
+    onSelectionChange(enabled) {
+      if (!enabled) $("#map-selection-return")?.remove();
+      else if (account) {
+        window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE,heritage.getSelection());
+        if (selected) window.InterPageBus?.publish("base-selection",{famille:selected.key,id:selected.id});
+      }
+    },
   });
-  urlMode.closest("label").hidden = false;
-  urlMode.onchange = () => { saveSetting(preferenceKey+":url",urlMode.value); syncUrl(); };
+  const {newTab} = preferences;
   $(".view-switcher").onclick = e => {
     if (!account || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     if (selected && selectionSync.checked) { e.preventDefault(); locate(selected.key,selected.id); }
@@ -222,8 +201,7 @@
     clearTimeout(communeTimer); communeList.replaceChildren();
     account=null; preferenceKey=null; BaseAccess.reset(null); selected=scope=remoteSelection=null;
     focusedRow=null; followup.clear(); privateControls.forEach(c => c.disabled=true);
-    $(".settings-menu").open=false;
-    urlMode.value="position";
+    preferences.refresh();
     workspace.hidden=true;
     navigation.close("heritage"); navigation.close("tools");
     if (detail.getState().open) detail.close({force:true});
@@ -242,7 +220,7 @@
     if (history.state?.baseReturn && history.state.baseReturn.context !== identity.context)
       history.replaceState({...history.state,baseReturn:null},"");
     preferenceKey="gemapi:base:vues:"+encodeURIComponent(identity.login);
-    urlMode.value=loadSetting(preferenceKey+":url") || "position";
+    preferences.refresh();
     const mapCatalog=await json("/api/consultation/catalogue-carte");
     const catalog=await json("/api/data/view-catalog");
     await GemapiEditing.permissions();

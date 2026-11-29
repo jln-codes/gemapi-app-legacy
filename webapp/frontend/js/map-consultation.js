@@ -547,24 +547,27 @@
     map.on("movestart", () => { viewportVersion++; for (const key of layers.keys()) cancel(key); });
     function syncUrl() {
       if (!ready || !identity || !initialFrameDone) return;
-      let mode = "position";
-      try { mode = localStorage.getItem("gemapi:base:vues:"+encodeURIComponent(identity.login)+":url") || mode; } catch {}
+      const mode = preferences.urlMode.value;
       const center = map.getCenter();
       const url = EntityNavigation.automaticUrl(location.href,{view:"map",mode,
         position:{lat:center.lat,lon:center.lng,zoom:map.getZoom()},
         selected:active && {entityClass:active.famille,id:active.id}});
       history.replaceState(history.state,"",url);
     }
-    addEventListener("storage", event => {
-      if (identity && event.key === "gemapi:base:vues:"+encodeURIComponent(identity.login)+":url") syncUrl();
+    const preferences = AppHeader.bindPreferences({getAccount:() => identity, onUrlChange:syncUrl,
+      onSelectionChange(enabled) {
+        if (!enabled || !identity) return;
+        window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE,heritage.getSelection());
+        if (selectedObject) window.InterPageBus?.publish("map-selection",{famille:selectedObject.resource,
+          id:selectedObject.item.id,libelle:selectedObject.item.libelle});
+      },
     });
     map.on("moveend",() => { refresh(); syncUrl(); });
     $(".view-switcher").addEventListener("click",event => {
       if (!identity || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      let newTab = true;
-      try { newTab = localStorage.getItem("digues-app:interface-open-new-tab-enabled") !== "false"; } catch {}
+      const newTab = preferences.newTab.checked;
       const target = new URL("/base",location.origin);
-      if (selectedObject && HeritageSelectionSync.readPreference()) {
+      if (selectedObject && preferences.sync.checked) {
         target.searchParams.set("entity",selectedObject.resource);
         target.searchParams.set("id",selectedObject.item.id);
       }
@@ -707,7 +710,7 @@
       main.classList.remove("editor-open"); map.invalidateSize(); syncUrl(); return true;
     }
     function publishSelection() {
-      if (selectedObject && HeritageSelectionSync.readPreference())
+      if (selectedObject && preferences.sync.checked)
         window.InterPageBus?.publish("map-selection", {famille:selectedObject.resource,
           id:selectedObject.item.id,libelle:selectedObject.item.libelle});
     }
@@ -810,6 +813,7 @@
     function reset() {
       selectedObject = null; BaseAccess.reset(null);
       ready = false; viewportVersion++; clearTimeout(timer); identity = null; preferenceKey = null; queue = Promise.resolve();
+      preferences.refresh();
       map.getContainer().setAttribute("aria-busy","false");
       for (const slot of requests.keys()) cancel(slot);
       closeDetail(true); createList.replaceChildren(); createToggle.disabled=true; openCreate(false); setNavigationPanel(legend.hidden ? null : "legend"); heritage.reset();
@@ -826,7 +830,7 @@
     }
     async function start(account) {
       reset(); if (!account) return;
-      identity = account; BaseAccess.reset(account); map.getContainer().setAttribute("aria-busy","true");
+      identity = account; preferences.refresh(); BaseAccess.reset(account); map.getContainer().setAttribute("aria-busy","true");
       const signal = begin("démarrage");
       if (crypto.subtle) {
         const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(location.origin + "/" + account.login));

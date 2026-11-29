@@ -71,9 +71,9 @@ test("statistiques, racines, filtres, sélection, exports, fiche et retour à la
   await page.locator("#view-filters [name=search]").fill(searchText);
   await page.getByRole("button",{name:"Filtrer",exact:true}).click();
   await link.click();
-  await page.locator(".settings-menu-toggle").click();
+  await page.locator("#open-interface-settings").click();
   await page.locator("#open-interface-in-new-tab").uncheck();
-  await page.locator(".settings-menu-toggle").click();
+  await page.keyboard.press("Escape");
   await page.locator("#data-entity-detail-map").click();
   await expect(page).toHaveURL(/\/carte\?/);
   await page.goBack();

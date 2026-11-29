@@ -82,8 +82,9 @@ assert.match(header.innerHTML, /class="heritage-tab"[^>]*aria-controls="heritage
 assert.match(header.innerHTML, /id="show-statistics"[^>]*aria-controls="data-statistics-view"[^>]*>Statistiques</);
 assert.match(header.innerHTML, /class="header-actions"/);
 const actions = header.innerHTML.split('<div class="header-actions"')[1].split('<p id="status"')[0];
-assert.match(actions, /class="view-toggle"/);
-assert.ok(actions.indexOf('id="network-status"') > actions.indexOf('class="view-toggle"'));
+assert.doesNotMatch(header.innerHTML, /class="view-toggle"/);
+assert.match(actions, /id="open-interface-settings"[^>]*aria-haspopup="dialog"/);
+assert.ok(actions.indexOf('id="network-status"') > actions.indexOf('id="open-interface-settings"'));
 assert.doesNotMatch(header.innerHTML, /open-business-session/);
 const statusTag = header.innerHTML.match(/<span id="network-status"[^>]*>/)?.[0];
 assert.ok(statusTag);
@@ -125,16 +126,17 @@ for (const name of ["network", "network-off"]) {
   assert.doesNotMatch(svg, /<circle\b/);
 }
 const actionIcons = [...actions.matchAll(/<svg\b[^>]*>/g)];
-assert.equal(actionIcons.length, 6); // Deux interfaces et quatre états réseau.
+assert.equal(actionIcons.length, 5); // Paramètres et quatre états réseau.
 for (const [icon] of actionIcons) {
   assert.match(icon, /stroke="currentColor"/);
-  assert.match(icon, /aria-hidden="true"/);
+  if (icon.includes("icon-tabler-settings")) assert.match(actions, /<span aria-hidden="true" class="header-glyph"><svg/);
+  else assert.match(icon, /aria-hidden="true"/);
 }
 assert.doesNotMatch(actions, /aria-disabled="true"/);
-assert.match(header.innerHTML, /aria-label="Base"[^>]*aria-current="page"/);
+assert.match(header.innerHTML, /class="app-brand view-switcher" href="\/carte"/);
 assert.match(header.innerHTML, /href="\/carte"[^>]*aria-label="Carte"[^>]*title="Ouvrir Cartographie"/);
 Header.render(header, "map");
-assert.match(header.innerHTML, /aria-label="Carte"[^>]*aria-current="page"/);
+assert.match(header.innerHTML, /class="app-brand view-switcher" href="\/base"/);
 assert.match(header.innerHTML, /href="\/base"[^>]*aria-label="Base"[^>]*title="Ouvrir Base de données"/);
 assert.doesNotMatch(header.innerHTML, /show-statistics/);
 assert.match(header.innerHTML, /data-tool-action="disorder-catalogue"/);
@@ -151,7 +153,7 @@ for (const page of ["map", "data"]) {
   assert.match(account, /class="header-action"/);
   assert.match(account, /title="Vérification de la session"/);
   assert.match(account, /<ellipse cx="12" cy="6" rx="8" ry="3"\/>/);
-  assert.ok(header.innerHTML.indexOf("Choix de vue, compte et état du serveur") < header.innerHTML.indexOf(account));
+  assert.ok(header.innerHTML.indexOf("Paramètres, compte et état du serveur") < header.innerHTML.indexOf(account));
   assert.ok(header.innerHTML.indexOf(account) < header.innerHTML.indexOf('id="network-status"'));
   assert.doesNotMatch(header.innerHTML, /open-business-session|href="\/diagnostics"/);
   assert.match(header.innerHTML, /data-tool-action="disorder-catalogue"/);

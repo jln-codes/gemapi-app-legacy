@@ -58,8 +58,9 @@ test("vérification retardée, retour interne et alignement de l’icône",async
   await page.evaluate(() => window.finishVerification());
   await expect(page.locator("#show-statistics")).toBeEnabled({timeout:30000});
   await alignment(page);
-  await page.locator(".settings-menu-toggle").click();
+  await page.locator("#open-interface-settings").click();
   await capture(page,browserName,"base-parametres");
+  await page.keyboard.press("Escape");
   await account.click();
   await expect(account).toHaveAttribute("aria-label","Connexion");
   await expect(page.locator(".technical-access-status")).toBeVisible();
@@ -131,7 +132,7 @@ test("familles de création, outils de présentation et dossier hors ligne",asyn
 test("sélection, catalogue et préférences entre Base et Carte", async({page,context,browserName})=>{
   test.setTimeout(480000);
   await page.goto("/?retour=base");await credentials(page,"gestion");
-  const tools=page.locator("#toggle-tools-menu"), prefs=page.locator(".settings-menu-toggle");
+  const tools=page.locator("#toggle-tools-menu"), prefs=page.locator("#open-interface-settings");
   await expect(tools).toBeEnabled({timeout:30000});
   const invoke=async()=>{
     await tools.click();
@@ -141,9 +142,9 @@ test("sélection, catalogue et préférences entre Base et Carte", async({page,c
   await prefs.click();
   const sync=page.locator("#sync-heritage-selection"), newTab=page.locator("#open-interface-in-new-tab");
   await sync.uncheck();await newTab.uncheck();await page.locator("#url-content-mode").selectOption("object");
-  await prefs.click();await page.reload();await expect(tools).toBeEnabled({timeout:30000});
+  await page.keyboard.press("Escape");await page.reload();await expect(tools).toBeEnabled({timeout:30000});
   await prefs.click();await expect(sync).not.toBeChecked();await expect(newTab).not.toBeChecked();
-  await expect(page.locator("#url-content-mode")).toHaveValue("object");await sync.check();await prefs.click();
+  await expect(page.locator("#url-content-mode")).toHaveValue("object");await sync.check();await page.keyboard.press("Escape");
   for(const [resource,route] of [["systemes","systemes-endiguement"],["digues","digues"],["troncons","troncons"],["amenagements_hydrauliques","amenagements-hydrauliques"]]){
     await page.locator("#toggle-heritage").click();
     const tree=page.locator("#heritage-tree");
@@ -169,7 +170,7 @@ test("sélection, catalogue et préférences entre Base et Carte", async({page,c
   await expect(page.locator("#map-read-detail")).toBeVisible({timeout:45000});
   await expect.poll(()=>new URL(page.url()).searchParams.get("entity")).toBe("ah");
   await page.getByRole("link",{name:"Base",exact:true}).click();await expect(tools).toBeEnabled({timeout:30000});
-  await prefs.click();await newTab.check();await prefs.click();
+  await prefs.click();await newTab.check();await page.keyboard.press("Escape");
   const popup=context.waitForEvent("page");
   await page.getByRole("link",{name:"Carte",exact:true}).click();
   const map=await popup;await expect(map.locator("#toggle-map-search")).toBeEnabled({timeout:30000});

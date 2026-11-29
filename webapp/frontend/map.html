@@ -299,12 +299,8 @@
             </form>
           </div>
         </aside>
-        <aside id="pwa-settings-panel" class="pwa-settings-panel" aria-labelledby="pwa-settings-title" hidden>
-          <div class="editor-title">
-            <strong id="pwa-settings-title">Paramètres de la carte</strong>
-            <button id="close-pwa-settings" class="icon-button" type="button" aria-label="Fermer les paramètres">×</button>
-          </div>
-          <form id="pwa-settings-form" hidden class="pwa-settings-form">
+        <template id="map-settings-template">
+          <form id="pwa-settings-form" class="pwa-settings-form">
             <section aria-labelledby="pwa-tracking-settings-title">
               <h2 id="pwa-tracking-settings-title">Géolocalisation et suivi GPS</h2>
               <label for="pwa-distance-meters">Distance minimale entre points (m)</label>
@@ -326,22 +322,13 @@
                 Afficher le bouton Waze
               </label>
             </section>
-            <section aria-labelledby="pwa-proximity-settings-title">
-              <h2 id="pwa-proximity-settings-title">Préfiltrage par proximité</h2>
-              <label class="pwa-settings-checkbox" for="pwa-proximity-enabled">
-                <input id="pwa-proximity-enabled" type="checkbox">
-                Activer le préfiltrage autour de ma position
-              </label>
-              <label for="pwa-radius-km">Rayon (km)</label>
-              <input id="pwa-radius-km" type="number" min="0.5" max="50" step="0.1" required>
-            </section>
             <p id="pwa-settings-message" class="field-help" role="status"></p>
             <div class="editor-actions">
               <button id="reset-pwa-settings" class="secondary" type="button">Réinitialiser</button>
               <button type="submit">Enregistrer</button>
             </div>
           </form>
-        </aside>
+        </template>
         <section id="gps-position-candidate" class="gps-position-candidate" role="group" aria-label="Position GPS candidate" tabindex="-1" hidden>
           <p id="gps-candidate-status" role="status" aria-live="polite"></p>
           <div id="gps-candidate-details" hidden>
