@@ -4839,13 +4839,6 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 
 .base-commands .menu-button:disabled { opacity: .65; cursor: default; }
 
-#session-account {
-  box-sizing: border-box;
-  flex: none;
-  inline-size: calc(11ch + 1.6rem);
-  text-align: center;
-  text-decoration: none;
-}
 .app-header .menu-button:disabled, .app-header .header-action:disabled,
 .app-header .tools-menu-list button:disabled, .app-header .heritage-tab:disabled {
   opacity: .65;

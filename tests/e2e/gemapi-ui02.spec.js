@@ -11,15 +11,17 @@ async function credentials(page, login) {
   await page.getByLabel("Identifiant PostgreSQL").fill(login);
   await page.getByLabel("Mot de passe").fill(process.env.GEMAPI_TEST_PASSWORD);
   await page.getByRole("button", {name:"Se connecter"}).click();
-  await expect(page.locator("#session-account")).toHaveText("Déconnexion", {timeout:30000});
+  await expect(page.locator("#session-account")).toHaveAttribute("aria-label","Déconnexion", {timeout:30000});
 }
 async function alignment(page) {
-  const measured = await page.evaluate(() => ["#session-account","#toggle-tools-menu"].map(id => {
-    const el = document.querySelector(id), range = document.createRange();
-    range.selectNodeContents(el);
-    const s = getComputedStyle(el);
-    return {text:range.getBoundingClientRect().top, y:el.getBoundingClientRect().top,
-      height:el.getBoundingClientRect().height, padding:s.padding, margin:s.margin, lineHeight:s.lineHeight};
+  const account = page.locator("#session-account");
+  await expect(account.locator("svg")).toBeVisible();
+  await expect(account).toHaveAttribute("title",await account.getAttribute("aria-label"));
+  const measured = await page.evaluate(() => ["#session-account","#network-status"].map(id => {
+    const element = document.querySelector(id);
+    const {y,width,height} = element.getBoundingClientRect();
+    const {width:iconWidth,height:iconHeight} = element.querySelector("svg:not([hidden])").getBoundingClientRect();
+    return {y,width,height,iconWidth,iconHeight};
   }));
   expect(measured[0]).toEqual(measured[1]);
 }
@@ -28,11 +30,11 @@ async function capture(page, browser, name) {
     await page.screenshot({path:path.join(process.env.UI02_CAPTURES,browser+"-"+name+".jpg"),animations:"disabled"});
 }
 
-test("vérification retardée, retour interne et alignement du texte",async ({page,browserName})=>{
+test("vérification retardée, retour interne et alignement de l’icône",async ({page,browserName})=>{
   test.setTimeout(300000);
   const account = page.locator("#session-account");
   await page.goto("/carte");
-  await expect(account).toHaveText("Connexion");
+  await expect(account).toHaveAttribute("aria-label","Connexion");
   await alignment(page);
   await account.click();
   await credentials(page,"lecteur");
@@ -59,7 +61,7 @@ test("vérification retardée, retour interne et alignement du texte",async ({pa
   await page.locator(".settings-menu-toggle").click();
   await capture(page,browserName,"base-parametres");
   await account.click();
-  await expect(account).toHaveText("Connexion");
+  await expect(account).toHaveAttribute("aria-label","Connexion");
   await expect(page.locator(".technical-access-status")).toBeVisible();
   await alignment(page);
   await account.click();
@@ -68,9 +70,9 @@ test("vérification retardée, retour interne et alignement du texte",async ({pa
   await page.getByRole("button",{name:"Se connecter"}).click();
   await page.waitForURL(url => url.pathname === "/base");
   await page.evaluate(() => window.finishVerification());
-  await expect(account).toHaveText("Déconnexion");
+  await expect(account).toHaveAttribute("aria-label","Déconnexion");
   await account.click();
-  await expect(account).toHaveText("Connexion");
+  await expect(account).toHaveAttribute("aria-label","Connexion");
   await page.goto("/?retour=%2F%2Fexample.invalid");await credentials(page,"lecteur");
   expect(new URL(page.url()).pathname).toBe("/carte");
   await page.locator("#session-account").click();
@@ -120,7 +122,7 @@ test("familles de création, outils de présentation et dossier hors ligne",asyn
         await page.locator("#toggle-map-legend").click();await capture(page,browserName,"carte-"+width);
       }
     }
-    await page.locator("#session-account").click();await expect(page.locator("#session-account")).toHaveText("Connexion");
+    await page.locator("#session-account").click();await expect(page.locator("#session-account")).toHaveAttribute("aria-label","Connexion");
   }
   await context.setOffline(true);await page.locator("#toggle-tools-menu").click();
   await page.getByRole("menuitem",{name:"Dossier terrain…"}).click();

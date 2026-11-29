@@ -17,8 +17,9 @@
   function showAccountAction(state) {
     button.dataset.state = state;
     const pending = state === "checking";
-    button.textContent = pending ? "…" : state === "authenticated" ? "Déconnexion" : "Connexion";
-    button.setAttribute("aria-label", pending ? "Vérification de la session" : button.textContent);
+    const label = pending ? "Vérification de la session" : state === "authenticated" ? "Déconnexion" : "Connexion";
+    button.title = label;
+    button.setAttribute("aria-label", label);
     button.disabled = pending || !navigator.onLine;
     if (notice) notice.hidden = state !== "anonymous";
   }

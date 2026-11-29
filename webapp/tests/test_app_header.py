@@ -147,6 +147,12 @@ for (const page of ["map", "data"]) {
   Header.render(header, page);
   assert.match(header.innerHTML, /<button[^>]*id="session-account"[^>]*disabled/);
   assert.equal((header.innerHTML.match(/id="session-account"/g) || []).length, 1);
+  const account = header.innerHTML.match(/<button id="session-account"[\s\S]*?<\/button>/)[0];
+  assert.match(account, /class="header-action"/);
+  assert.match(account, /title="Vérification de la session"/);
+  assert.match(account, /<ellipse cx="12" cy="6" rx="8" ry="3"\/>/);
+  assert.ok(header.innerHTML.indexOf("Choix de vue, compte et état du serveur") < header.innerHTML.indexOf(account));
+  assert.ok(header.innerHTML.indexOf(account) < header.innerHTML.indexOf('id="network-status"'));
   assert.doesNotMatch(header.innerHTML, /open-business-session|href="\/diagnostics"/);
   assert.match(header.innerHTML, /data-tool-action="disorder-catalogue"/);
   if (page === "map") assert.doesNotMatch(header.innerHTML, /data-create-type="reseau-technique"/);
