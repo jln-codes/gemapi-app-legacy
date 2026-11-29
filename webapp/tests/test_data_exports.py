@@ -157,5 +157,25 @@ class DataCsvExportTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
 
 
+class DisorderPdfPaginationTest(unittest.TestCase):
+    def test_long_observation_history_keeps_last_entry_on_page(self):
+        from digues_app.reports.disorder_sheet import build_disorder_sheet
+        from digues_app.reports.pdf import render_disorder_sheet_pdf
+        from pypdf import PdfReader
+
+        notes = [{"date": "2026-01-10", "author": "Agent fictif",
+                  "commentaire": f"Observation {i:03d} avec <balises> & plusieurs mots. " * 5}
+                 for i in range(90)]
+        sheet = build_disorder_sheet({"designation":"Désordre de recette"}, {},
+                                    observer_name=str, disorder_types={}, sides={}, positions={},
+                                    observations=notes)
+        pdf = PdfReader(io.BytesIO(render_disorder_sheet_pdf(sheet)))
+        pages = [page.extract_text() for page in pdf.pages]
+        self.assertGreater(len(pages), 3)
+        self.assertTrue(any("Observation 000" in text for text in pages))
+        self.assertTrue(any("Observation 089" in text for text in pages[1:]))
+        self.assertTrue(any("<balises> &" in text for text in pages))
+
+
 if __name__ == "__main__":
     unittest.main()

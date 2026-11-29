@@ -49,7 +49,10 @@ test("visibilités, légende, arbre patrimonial et sélection des descendants",a
   expect((await heritageLoaded).status()).toBe(200);
   await expect(page.locator("#heritage-tree .heritage-branch")).toHaveCount(4);
   const system = page.locator(".tree-name[data-object-resource=systemes]").first();
+  const systemId = await system.getAttribute("data-object-id");
+  const systemRead = page.waitForResponse(r => new URL(r.url()).pathname === "/api/systemes-endiguement/"+systemId);
   await system.click();
+  expect((await systemRead).status()).toBe(200);
   await expect(page.locator("#map-read-detail")).toContainText("Localiser les descendants");
   await expect(page.locator(".map-read-relation").first()).toBeVisible();
   await page.getByRole("button",{name:"Localiser les descendants"}).click();
