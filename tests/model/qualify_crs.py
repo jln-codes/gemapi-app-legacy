@@ -262,15 +262,17 @@ def qualify(srid, options, folder):
             "controls"
         ]
         selected = [c for c in controls if c["srid"] == srid]
+        assert read_business_crs(db, SCHEMA).srid == srid  # Tables métier encore vides.
         verify_http(db, srid, selected, folder)
-        with db.transaction(force_rollback=True):
-            db.execute(
-                sql.SQL("CREATE TABLE {}.temoin_incompatible(geom geometry(Point,4326))").format(
-                    sql.Identifier(SCHEMA)
+        for other in (4326, 3950 if srid == 2154 else 2154):
+            with db.transaction(force_rollback=True):
+                db.execute(
+                    sql.SQL("CREATE TABLE {}.temoin_incompatible(geom geometry(Point,{}))").format(
+                        sql.Identifier(SCHEMA), sql.Literal(other)
+                    )
                 )
-            )
-            with Fixture().assertRaises(BusinessCRSMetadataError):
-                read_business_crs(db, SCHEMA)
+                with Fixture().assertRaises(BusinessCRSMetadataError):
+                    read_business_crs(db, SCHEMA)
         verify_sql(db, srid)
         if options.qgis:
             seed_shared_schema(db, selected[0])
