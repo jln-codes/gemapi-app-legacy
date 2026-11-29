@@ -8,7 +8,7 @@ l'obligation de passer par ``MediaStorage`` pour lire une photo.
 
 import io
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -24,7 +24,7 @@ from digues_app.reports.disorder_sheet import (
 from digues_app.reports.repository import DisorderSheetNotFound
 from digues_webapp.database import get_connection
 from digues_webapp.desordre_pdf import register_routes
-from webapp.tests import test_resource_versions as fixtures
+from webapp.tests.http_fixture import http_client
 
 
 def image_bytes(size=(40, 30), fmt="PNG"):
@@ -65,6 +65,10 @@ class FakeStorage:
     def __init__(self, content):
         self.content = content
         self.calls = []
+        self.owner = {"photo_id": "photo-1", "observation_id": "observation-1"}
+
+    def inspect(self, storage_key):
+        return {"owner": self.owner} if self.content is not None else None
 
     def open_variant(self, storage_key, variant="original"):
         self.calls.append((storage_key, variant))
@@ -77,7 +81,10 @@ class DisorderPdfRouteTest(unittest.TestCase):
     def build_client(self, sheet, storage=None):
         application = FastAPI()
         register_routes(application)
-        application.dependency_overrides[get_connection] = lambda: object()
+        connection = Mock()
+        if sheet.photo:
+            connection.execute.return_value.fetchone.return_value = (sheet.photo.storage_key, "observation-1")
+        application.dependency_overrides[get_connection] = lambda: connection
         patches = [
             patch(
                 "digues_app.reports.repository.load_disorder_sheet",
@@ -95,7 +102,7 @@ class DisorderPdfRouteTest(unittest.TestCase):
         for item in patches:
             item.start()
             self.addCleanup(item.stop)
-        return fixtures.http_client(application)
+        return http_client(application)
 
     def test_returns_a_pdf_with_a_coherent_filename(self):
         disorder_id = uuid4()
@@ -120,7 +127,7 @@ class DisorderPdfRouteTest(unittest.TestCase):
             "digues_app.reports.repository.load_disorder_sheet",
             side_effect=DisorderSheetNotFound(str(disorder_id)),
         ):
-            with fixtures.http_client(application) as client:
+            with http_client(application) as client:
                 response = client.get(f"/api/desordres/{disorder_id}/pdf")
 
         self.assertEqual(response.status_code, 404)
@@ -135,6 +142,15 @@ class DisorderPdfRouteTest(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(storage.calls, [("cle-technique", "original")])
+
+    def test_other_owner_refused_before_reading_the_media(self):
+        storage = FakeStorage(image_bytes())
+        storage.owner["photo_id"] = "autre-photo"
+        photo = DisorderPhoto(identifier="photo-1", storage_key="cle-technique")
+        with self.build_client(make_sheet(photo=photo), storage=storage) as client:
+            response = client.get(f"/api/desordres/{uuid4()}/pdf")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(storage.calls, [])
 
     def test_photo_without_storage_key_is_not_requested(self):
         storage = FakeStorage(image_bytes())

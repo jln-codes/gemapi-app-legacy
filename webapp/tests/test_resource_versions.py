@@ -4,19 +4,15 @@ DIGUES_OCC_TEST_DSN must point to a database whose name starts with digues_occ_t
 No configured application database is used, and no existing data is deleted.
 """
 import os
-from contextlib import contextmanager
-import socket
 import threading
-import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
 
 import psycopg
+from webapp.tests.http_fixture import http_client
 from tests.geometry_fixtures import LINE_SQL, POINT_SQL
 from fastapi import HTTPException
-import requests
-import uvicorn
 
 from digues_app.target.versioning import VERSIONED_TABLES
 from digues_webapp.resource_mutations import (
@@ -26,30 +22,6 @@ from digues_webapp.resource_mutations import (
 )
 
 
-@contextmanager
-def http_client(app):
-    # Real HTTP, using the existing requests/uvicorn dependencies.
-    sock=socket.socket()
-    sock.bind(("127.0.0.1",0))
-    server=uvicorn.Server(uvicorn.Config(app,log_level="error"))
-    thread=threading.Thread(target=server.run,kwargs={"sockets":[sock]},daemon=True)
-    thread.start()
-    class Client:
-        def request(self,method,url,**kwargs):
-            return requests.request(method,f"http://127.0.0.1:{sock.getsockname()[1]}{url}",timeout=10,**kwargs)
-        def get(self,url,**kwargs): return self.request("GET",url,**kwargs)
-        def post(self,url,**kwargs): return self.request("POST",url,**kwargs)
-        def put(self,url,**kwargs): return self.request("PUT",url,**kwargs)
-    try:
-        for _ in range(200):
-            if server.started: break
-            time.sleep(0.025)
-        assert server.started
-        yield Client()
-    finally:
-        server.should_exit=True
-        thread.join(timeout=5)
-        sock.close()
 
 
 class VersionHeaderTest(unittest.TestCase):

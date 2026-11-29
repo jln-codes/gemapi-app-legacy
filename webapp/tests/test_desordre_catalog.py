@@ -25,7 +25,7 @@ from digues_app.reports.disorder_sheet import DisorderSheetData
 from digues_app.reports.pdf import render_disorder_sheet_pdf
 from digues_webapp.database import get_connection
 from digues_webapp.desordre_catalog import WARNING_HEADER, register_routes
-from webapp.tests import test_resource_versions as fixtures
+from webapp.tests.http_fixture import http_client
 
 
 def pdf_bytes() -> bytes:
@@ -96,7 +96,7 @@ class DisorderCatalogRouteTest(unittest.TestCase):
         for item in patches:
             item.start()
             self.addCleanup(item.stop)
-        return fixtures.http_client(application)
+        return http_client(application)
 
     def test_system_scope_returns_the_hierarchical_json(self):
         with self.build_client(make_catalog(entry_count=3)) as client:
@@ -165,7 +165,7 @@ class DisorderCatalogRouteTest(unittest.TestCase):
             "digues_app.reports.catalog.load_patrimoine_catalog",
             side_effect=CatalogScopeNotFound("absent"),
         ):
-            with fixtures.http_client(application) as client:
+            with http_client(application) as client:
                 response = client.get(
                     f"/api/systemes-endiguement/{uuid4()}/desordres/catalogue"
                 )
