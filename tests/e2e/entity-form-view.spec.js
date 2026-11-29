@@ -297,7 +297,7 @@ test(`${family} : changement de contexte pendant les en-têtes, aucune écriture
   await expect.poll(()=>page.evaluate(()=>Boolean(window.__releaseHeaders))).toBe(true);
   await page.evaluate(async()=>{
     const previous=BusinessRuntime; BusinessRuntime=Object.freeze({...previous,can:()=>true});
-    window.dispatchEvent(new CustomEvent('digues-app:context-closed'));
+    window.dispatchEvent(new CustomEvent('gemapi-dev:context-closed'));
     await window.__releaseHeaders();
   });
   await expect(view).toBeHidden();

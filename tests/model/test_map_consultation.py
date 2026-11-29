@@ -16,11 +16,11 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 from fastapi.testclient import TestClient
-from digues_webapp.app import create_app
-from digues_webapp.edit_routes import OPEN_WRITES
-from digues_webapp.base_routes import OPEN_BASE
-from digues_webapp.map_routes import OPEN_HISTORICAL
-from digues_webapp.protected_routes import PROTECTED_ROUTES
+from gemapi_webapp.app import create_app
+from gemapi_webapp.edit_routes import OPEN_WRITES
+from gemapi_webapp.base_routes import OPEN_BASE
+from gemapi_webapp.map_routes import OPEN_HISTORICAL
+from gemapi_webapp.protected_routes import PROTECTED_ROUTES
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "Carte d'essai"

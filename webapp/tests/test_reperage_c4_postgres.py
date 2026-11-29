@@ -12,10 +12,10 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict,make_conninfo
-from digues_app.target import PostgreSQLConfig,initialize_schema
-from digues_app.migration.references import initialize_references
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection,get_write_connection
+from gemapi_dev.target import PostgreSQLConfig,initialize_schema
+from gemapi_dev.migration.references import initialize_references
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection,get_write_connection
 from tests.postgres_safety import connect_test_database,require_test_dsn
 
 TYPES=('INDETERMINE','BERGE','CRETE','TALUS','TALUS_RISBERME','RISBERME','FRANC_BORD')
@@ -24,22 +24,22 @@ TYPES=('INDETERMINE','BERGE','CRETE','TALUS','TALUS_RISBERME','RISBERME','FRANC_
 class TransversalReperagePostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.dsns={3950:require_test_dsn('DIGUES_OCC_TEST_DSN')}
-        cls.admin=connect_test_database('DIGUES_MULTIBASE_TEST_ADMIN_DSN',kind='admin',autocommit=True)
+        cls.dsns={3950:require_test_dsn('GEMAPI_OCC_TEST_DSN')}
+        cls.admin=connect_test_database('GEMAPI_MULTIBASE_TEST_ADMIN_DSN',kind='admin',autocommit=True)
         cls.addClassCleanup(cls.admin.close)
-        cls.name='digues_occ_test_c4_'+uuid4().hex[:10]
+        cls.name='gemapi_occ_test_c4_'+uuid4().hex[:10]
         cls.admin.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(cls.name)))
         def cleanup():cls.admin.execute(sql.SQL('DROP DATABASE {} WITH (FORCE)').format(sql.Identifier(cls.name)))
         cls.addClassCleanup(cleanup)
         cls.dsns[2154]=make_conninfo(**{**conninfo_to_dict(cls.dsns[3950]),'dbname':cls.name})
-        cls.environment=patch.dict(os.environ,DIGUES_C4_TEST_DSN=cls.dsns[2154]);cls.environment.start();cls.addClassCleanup(cls.environment.stop)
-        with connect_test_database('DIGUES_C4_TEST_DSN',autocommit=True) as c:
+        cls.environment=patch.dict(os.environ,GEMAPI_C4_TEST_DSN=cls.dsns[2154]);cls.environment.start();cls.addClassCleanup(cls.environment.stop)
+        with connect_test_database('GEMAPI_C4_TEST_DSN',autocommit=True) as c:
             c.execute('CREATE EXTENSION postgis');c.execute('CREATE EXTENSION pgcrypto')
         initialize_schema(PostgreSQLConfig(dsn=cls.dsns[2154]),business_crs=2154)
         initialize_references(target_config=PostgreSQLConfig(dsn=cls.dsns[2154]))
 
     def db(self,srid=3950):
-        return connect_test_database('DIGUES_OCC_TEST_DSN' if srid==3950 else 'DIGUES_C4_TEST_DSN',autocommit=True)
+        return connect_test_database('GEMAPI_OCC_TEST_DSN' if srid==3950 else 'GEMAPI_C4_TEST_DSN',autocommit=True)
     def client(self,srid=3950):
         app=create_app()
         def database():
@@ -224,9 +224,9 @@ class TransversalReperagePostgresTest(unittest.TestCase):
         self.assertEqual(client.get('/api/photos/'+str(photo)).json()['version'],2)
 
     def test_c2_imported_linear_berge_is_immediate_and_historical_borne_relations_survive(self):
-        from digues_app.migration.berges import prepare_bc4l_migration,insert_prepared_bc4l
-        from digues_app.migration.reperage import prepare_reperage_migration,insert_prepared_reperage
-        from digues_app.migration.crs import CRSInfo
+        from gemapi_dev.migration.berges import prepare_bc4l_migration,insert_prepared_bc4l
+        from gemapi_dev.migration.reperage import prepare_reperage_migration,insert_prepared_reperage
+        from gemapi_dev.migration.crs import CRSInfo
         from tests.canonical_import_evidence import ProjectionEvidence
         for srid in (3950,2154):
             a,b,system,borne0,borne1=(uuid4() for _ in range(5))

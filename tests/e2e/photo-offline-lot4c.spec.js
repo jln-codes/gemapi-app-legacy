@@ -5,6 +5,7 @@ const { photoQualityPolicy } = require('./fixtures/photo-quality-policy');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAAFUlEQVR4nGNkYPjPQAgwEVQx7BUBAC5SAQ9y7SbzAAAAAElFTkSuQmCC', 'base64');
 async function setup(page) {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/photo-file.js' });
   await page.evaluate(() => { window.module = { exports: {} }; });
@@ -341,7 +342,7 @@ test('arrêt complet Chromium : même fichier et intention dans le profil PWA ro
 });
 
 test('PostGIS réel : Observation locale → original local → upload → réponse POST perdue → reçu unique', async ({ page, context, request }) => {
-  test.skip(process.env.DIGUES_E2E_OCC !== '1', 'PostGIS et MediaStorage jetables requis');
+  test.skip(process.env.GEMAPI_E2E_OCC !== '1', 'PostGIS et MediaStorage jetables requis');
   test.setTimeout(120000);
   const s = await (await request.post('/api/systemes-endiguement', { data: { libelle: 'Terrain Photo 4C' } })).json();
   const d = await (await request.post('/api/digues', { data: { libelle: 'Digue Photo 4C', systeme_endiguement_id: s.id } })).json();

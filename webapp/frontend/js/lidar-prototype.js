@@ -40,7 +40,7 @@
   }
   async function jsonPost(resource, body, signal) {
     const response = await fetch(contextUrl(resource), { method: "POST", credentials: "same-origin",
-      cache: "no-store", signal, headers: { "Content-Type": "application/json", "X-Digues-CSRF": "1" },
+      cache: "no-store", signal, headers: { "Content-Type": "application/json", "X-Gemapi-CSRF": "1" },
       body: JSON.stringify(body) });
     const received = await response.text();
     state.networkBytes += new TextEncoder().encode(received).byteLength;
@@ -147,7 +147,7 @@
             const response = await fetch(contextUrl("lidar/blocks/v1/read"), {
               method: "POST", credentials: "same-origin", cache: "no-store",
               signal: controller.signal,
-              headers: { "Content-Type": "application/json", "X-Digues-CSRF": "1" },
+              headers: { "Content-Type": "application/json", "X-Gemapi-CSRF": "1" },
               body: JSON.stringify({ ...body, bloc: { id: block.id, ix: block.ix, iy: block.iy } }),
             });
             assertCurrent(generation);

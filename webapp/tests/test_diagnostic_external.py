@@ -17,8 +17,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import requests
-from digues_webapp import diagnostic_external as ext, admin_diagnostics as diag
-from digues_webapp import weather, vigicrues, hydrometry, service_observations
+from gemapi_webapp import diagnostic_external as ext, admin_diagnostics as diag
+from gemapi_webapp import weather, vigicrues, hydrometry, service_observations
 
 WCS = b'''<wcs:Capabilities xmlns:wcs="http://www.opengis.net/wcs/2.0" xmlns:ows="http://www.opengis.net/ows/2.0" version="2.0.1"><ows:ServiceIdentification><ows:ServiceType>WCS</ows:ServiceType></ows:ServiceIdentification>'''
 HUB = json.dumps({'count': 4, 'data': [{'code_site': 'synthetic'}]}).encode()
@@ -89,7 +89,7 @@ class ActiveMetadataTest(unittest.TestCase):
         for status in [301, 302, 307, 308, 401, 403, 429, 503]:
             self.session.get.reset_mock()
             self.response(b'private-sentinel-body', status=status, headers={'Location': 'https://evil.invalid/?secret=private-sentinel'})
-            with self.assertNoLogs('digues_webapp', level='WARNING'):
+            with self.assertNoLogs('gemapi_webapp', level='WARNING'):
                 value = ext.probe('arome')
             self.assertEqual(value['status'], 'error'); self.assertNotIn('private-sentinel', json.dumps(value))
             self.assertEqual(value['code'], 'redirect' if status < 400 else 'http_status')

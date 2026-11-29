@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-test.skip(process.env.DIGUES_E2E_OCC !== '1', 'Requires disposable PostGIS');
+test.skip(process.env.GEMAPI_E2E_OCC !== '1', 'Requires disposable PostGIS');
 
 test('SSE entre profils navigateur, BC dédupliqué, reprise et brouillon concurrent', async ({ browser, request, baseURL }) => {
   test.setTimeout(90_000);
@@ -14,7 +14,7 @@ test('SSE entre profils navigateur, BC dédupliqué, reprise et brouillon concur
   const errors = [];
   try {
     for (const context of [a, b]) await context.addInitScript(() => {
-      localStorage.setItem('digues-app:heritage-selection-sync-enabled', 'false');
+      localStorage.setItem('gemapi-dev:heritage-selection-sync-enabled', 'false');
       window.__sent = [];
       const post = BroadcastChannel.prototype.postMessage;
       BroadcastChannel.prototype.postMessage = function (message) {
@@ -30,7 +30,7 @@ test('SSE entre profils navigateur, BC dédupliqué, reprise et brouillon concur
     await map.waitForFunction(id => typeof desordreLayersById !== 'undefined' && desordreLayersById.has(id), id);
     const viewport = await map.evaluate(() => ({ center: map.getCenter(), zoom: map.getZoom() }));
     for (const page of pages.slice(1)) {
-      await page.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity', {
+      await page.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity', {
         detail: { entityClass: 'desordres', entityId: id, source: 'home', entities: [] },
       })), id);
       await expect(page.locator('#data-entity-detail-edit')).toBeVisible();

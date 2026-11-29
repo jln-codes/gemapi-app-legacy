@@ -5,7 +5,7 @@ import unittest
 from uuid import uuid4
 from unittest.mock import patch
 
-from digues_webapp.editing import path
+from gemapi_webapp.editing import path
 from test_map_consultation import DisposableDemo
 
 

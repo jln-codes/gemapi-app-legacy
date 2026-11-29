@@ -114,7 +114,7 @@ class Fixture:
         stack.callback(remove, "volume", self.socket)
         self.start_db()
         renderer_name = prefix + "-renderer"
-        catalog = ROOT / "webapp/backend/digues_webapp"
+        catalog = ROOT / "webapp/backend/gemapi_webapp"
         self.start(renderer_name, "--network", tiles, "--network-alias", "basemap",
                    "-e", "BASEMAP_CATALOG_FILE=/fixture/basemaps.toml",
                    "-e", "CARTOGRAPHIC_CACHE_PRODUCTS_FILE=/fixture/cartographic_caches.json",
@@ -268,14 +268,14 @@ class Fixture:
     def live_changes(self):
         client = self.browser()
         client.login("lecteur",self.password)
-        module = ast.parse((ROOT / "webapp/backend/digues_webapp/protected_routes.py").read_text())
+        module = ast.parse((ROOT / "webapp/backend/gemapi_webapp/protected_routes.py").read_text())
         routes = next(ast.literal_eval(node.value) for node in module.body if isinstance(node, ast.Assign)
                       and node.targets[0].id == "PROTECTED_ROUTES")
         assert len(routes) == 144
         # Le manifeste chargé dans l’image identifie exactement la frontière de Carte.
         payload = docker("exec", self.app, "python", "-c",
-                         "import json; from digues_webapp.map_routes import OPEN_HISTORICAL; "
-                         "from digues_webapp.base_routes import OPEN_BASE; print(json.dumps(sorted(OPEN_HISTORICAL | OPEN_BASE)))")
+                         "import json; from gemapi_webapp.map_routes import OPEN_HISTORICAL; "
+                         "from gemapi_webapp.base_routes import OPEN_BASE; print(json.dumps(sorted(OPEN_HISTORICAL | OPEN_BASE)))")
         opened = {tuple(pair) for pair in json.loads(payload)}
         assert len(opened) == 44 and opened <= routes.keys()
         for method, template in routes.keys() - opened:

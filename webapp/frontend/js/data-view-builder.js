@@ -692,7 +692,7 @@
       event.preventDefault();
     });
 
-    globalThis.addEventListener?.("digues-app:backend-reconnected", () => {
+    globalThis.addEventListener?.("gemapi-dev:backend-reconnected", () => {
       if (!catalog.localOnly) return;
       catalogStale = true;
       if (open) void loadCatalog(true);

@@ -3,7 +3,7 @@
 // Le cas négatif géométrique reste couvert par l'API PostgreSQL ciblée.
 const { expect, test } = require('@playwright/test');
 
-test.skip(process.env.DIGUES_E2E_OCC !== '1', 'Cluster PostGIS jetable requis.');
+test.skip(process.env.GEMAPI_E2E_OCC !== '1', 'Cluster PostGIS jetable requis.');
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(240_000);
 

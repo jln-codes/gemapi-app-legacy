@@ -190,14 +190,14 @@
   const connectivity = createConnectivityMonitor({ root, documentTarget: root.document, fetchImpl: networkFetch,
     contextKey: connectivityContextKey,
     onState: detail => {
-      root.dispatchEvent(new CustomEvent("digues-app:network-state", { detail }));
+      root.dispatchEvent(new CustomEvent("gemapi-dev:network-state", { detail }));
       if (detail.status === "online" && noticeDiagnosis?.startsWith("offline:")) {
         status("Serveur accessible — consultation connectée.");
       }
     },
     onReconnect: detail => {
       if (!canCoordinateReconnect(detail, businessRuntime)) return;
-      root.dispatchEvent(new CustomEvent("digues-app:backend-reconnected", { detail: {
+      root.dispatchEvent(new CustomEvent("gemapi-dev:backend-reconnected", { detail: {
         ...detail, previousStatus: "offline", contextKey: connectivityContextKey,
         generation: businessRuntime?.generation?.() ?? null,
       } }));
@@ -326,7 +326,7 @@
     // Web Locks avoids identical reads between tabs. IDB CAS remains the safety
     // boundary when Web Locks is unavailable (or a page closes during a request).
     const run = () => root.navigator.locks
-      ? root.navigator.locks.request(root.BusinessRuntime?.coordinationKey("field-projection") || "digues-app:field-projection", work) : work();
+      ? root.navigator.locks.request(root.BusinessRuntime?.coordinationKey("field-projection") || "gemapi-dev:field-projection", work) : work();
     const result = serial.then(run);
     serial = result.catch(() => {});
     return result;
@@ -506,7 +506,7 @@
         const operation = (await store.listOperations()).find(o => o.resource === "observations" && o.action === "create"
           && o.resourceId === decodeURIComponent(localObservation[1]));
         if (operation) return new Response(JSON.stringify(root.LocalProjection.localCreation(operation).payload), {
-          headers: { "Content-Type": "application/json", "X-Digues-App-Local-Projection": "1", "X-Digues-App-Local-Creation": "1" },
+          headers: { "Content-Type": "application/json", "X-Gemapi-Local-Projection": "1", "X-Gemapi-Local-Creation": "1" },
         });
       } catch (error) { persistenceFailed(error); }
     }
@@ -551,7 +551,7 @@
       const view = await consultation();
       showOfflineStatus(view);
       const payload = await local(url, options, view);
-      return new Response(JSON.stringify(payload), { headers: { "Content-Type": "application/json", "X-Digues-App-Local-Projection": "1" } });
+      return new Response(JSON.stringify(payload), { headers: { "Content-Type": "application/json", "X-Gemapi-Local-Projection": "1" } });
     }
   }
   async function showDetail(resource, id) {
@@ -729,7 +729,7 @@
         // Prepared maps can lose the backend while already open, without any
         // navigator.onLine change. Test the authoritative detail, not the hint.
         const response = await fetchRead(`/api/${resource}/${encodeURIComponent(id)}`);
-        if (!response.headers.has("X-Digues-App-Local-Projection")) return false;
+        if (!response.headers.has("X-Gemapi-Local-Projection")) return false;
       }
       await showDetail(resource, id);
     } catch (error) { status(error.message); }
@@ -786,7 +786,7 @@
     returnFocusTarget = trigger.closest(".tools-menu")?.querySelector("#toggle-tools-menu") || trigger;
     modal.hidden = false;
     void refreshScopeStatus();
-    root.dispatchEvent(new CustomEvent("digues-app:offline-dialog-open"));
+    root.dispatchEvent(new CustomEvent("gemapi-dev:offline-dialog-open"));
     closeModalButton?.focus();
   }
   document.querySelectorAll('[data-tool-action="offline-consultation"]').forEach((trigger) => {
@@ -799,7 +799,7 @@
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && modal && !modal.hidden) closeModal();
   });
-  root.addEventListener("digues-app:context-closed", () => {
+  root.addEventListener("gemapi-dev:context-closed", () => {
     detachConnectivityObserver();
     connectivity.stop();
   }, { once: true });

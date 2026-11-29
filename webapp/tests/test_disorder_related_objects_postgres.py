@@ -8,19 +8,19 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from digues_app.target.database import PostgreSQLConfig, initialize_schema
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection
+from gemapi_dev.target.database import PostgreSQLConfig, initialize_schema
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection
 from webapp.tests.test_equipement_mesure_postgres import http_client
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class DisorderRelatedObjectsPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.previous = os.environ.get("LEGACY_SINGLE_DATABASE_ENABLED")
         os.environ["LEGACY_SINGLE_DATABASE_ENABLED"] = "true"
-        cls.dsn = os.environ["DIGUES_OCC_TEST_DSN"]
+        cls.dsn = os.environ["GEMAPI_OCC_TEST_DSN"]
         initialize_schema(PostgreSQLConfig(dsn=cls.dsn), business_crs=3950)
         cls.target, cls.empty, cls.missing = uuid4(), uuid4(), uuid4()
         cls.systeme, cls.digue, cls.troncon = uuid4(), uuid4(), uuid4()
@@ -244,10 +244,10 @@ class DisorderRelatedObjectsPostgresTest(unittest.TestCase):
         self.assertLess(after["Execution Time"], before["Execution Time"])
 
     def test_uuid_existing_only_in_another_database_is_not_exposed(self):
-        admin_dsn = os.getenv("DIGUES_MULTIBASE_TEST_ADMIN_DSN")
+        admin_dsn = os.getenv("GEMAPI_MULTIBASE_TEST_ADMIN_DSN")
         if not admin_dsn:
             self.skipTest("DSN d’administration multibase jetable non configurée")
-        database_name = f"digues_multi_test_inverse_{uuid4().hex[:12]}"
+        database_name = f"gemapi_multi_test_inverse_{uuid4().hex[:12]}"
         params = conninfo_to_dict(admin_dsn)
         other_dsn = make_conninfo(
             **{**params, "dbname": database_name},

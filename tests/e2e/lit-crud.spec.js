@@ -174,7 +174,7 @@ async function openBase(page, classId = 'troncons_lit') {
   await page.goto('/base');
   await expect(page.locator('#identity-gate')).toBeHidden();
   await expect(page.locator('#base-summary-crs')).not.toHaveText('');
-  await page.evaluate(({ classId, id }) => document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',
+  await page.evaluate(({ classId, id }) => document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',
     { detail: { entityClass: classId, entityId: id, source: 'views' } })), { classId, id: classId === 'troncons_lit' ? LIT : MORPH });
   await expect(page.locator('#data-entity-detail-read')).toBeVisible();
   await expect(page.locator('#data-entity-detail-title')).toContainText(classId === 'troncons_lit' ? 'Lit initial' : 'Morphologie initiale');

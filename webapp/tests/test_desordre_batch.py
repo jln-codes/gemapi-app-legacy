@@ -4,8 +4,8 @@ import unittest
 from unittest.mock import MagicMock
 from uuid import uuid4
 
-from digues_webapp import queries
-from digues_webapp.database import WebDatabaseError
+from gemapi_webapp import queries
+from gemapi_webapp.database import WebDatabaseError
 
 
 class DesordreBatchTest(unittest.TestCase):

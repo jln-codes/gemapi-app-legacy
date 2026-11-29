@@ -20,16 +20,16 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 import uvicorn
 
-from digues_app.control.catalog import standard_role_id
-from digues_app.deployment.bootstrap import RUNTIME_GRANTS
-from digues_app.control import directory
-from digues_app.deployment.public_demo import configure_public_demo
-from digues_webapp.app import create_app
+from gemapi_dev.control.catalog import standard_role_id
+from gemapi_dev.deployment.bootstrap import RUNTIME_GRANTS
+from gemapi_dev.control import directory
+from gemapi_dev.deployment.public_demo import configure_public_demo
+from gemapi_webapp.app import create_app
 from webapp.tests import test_business_postgres as business
 from webapp.tests import test_media_tenancy_postgres as media
 
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN') and os.getenv('DIGUES_BROWSER_MULTIBASE_TEST') == 'true',
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN') and os.getenv('GEMAPI_BROWSER_MULTIBASE_TEST') == 'true',
                      'Chromium/PostgreSQL multi-base local non demandé')
 class BrowserLivePostgresTest(unittest.TestCase):
     cleanup_databases = classmethod(business.BusinessPostgresTest.cleanup_databases.__func__)
@@ -37,7 +37,7 @@ class BrowserLivePostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         media.MediaPostgresTest.setUpClass.__func__(cls)
-        role = f'digues_test_control_runtime_{uuid4().hex[:10]}'
+        role = f'gemapi_test_control_runtime_{uuid4().hex[:10]}'
         password = secrets.token_urlsafe(32)
         verifier = cls.admin.pgconn.encrypt_password(
             password.encode(), role.encode(), b'scram-sha-256'
@@ -95,8 +95,8 @@ class BrowserLivePostgresTest(unittest.TestCase):
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
         origin = f'http://127.0.0.1:{port}'
-        artifacts = (Path(os.environ['DIGUES_RC_ARTIFACT_DIR']) / 'browser'
-                     if os.environ.get('DIGUES_RC_ARTIFACT_DIR') else
+        artifacts = (Path(os.environ['GEMAPI_RC_ARTIFACT_DIR']) / 'browser'
+                     if os.environ.get('GEMAPI_RC_ARTIFACT_DIR') else
                      Path(__file__).resolve().parents[2] / 'audits' / 'browser-live' / uuid4().hex)
         artifacts.mkdir(parents=True)
         fixture = Path(self.tmp.name) / 'browser.json'
@@ -147,8 +147,8 @@ class BrowserLivePostgresTest(unittest.TestCase):
         with patch.dict(os.environ, AUTH_ORIGIN=origin, AUTH_ALLOW_INSECURE_LOCALHOST='true',
                         PUBLIC_DEMO_CONFIG_FILE=str(self.demo_root / 'runtime-config/public-demo.json'),
                         MEDIA_BACKEND='filesystem', MEDIA_ROOT=str(Path(self.tmp.name) / 'media'),
-                        DATABASE_URL='host=/tmp/digues-no-database dbname=unavailable connect_timeout=1',
-                        DIGUES_POSTGRES_HOST='/tmp/digues-no-database'):
+                        DATABASE_URL='host=/tmp/gemapi-no-database dbname=unavailable connect_timeout=1',
+                        GEMAPI_POSTGRES_HOST='/tmp/gemapi-no-database'):
             browser_app = create_app()
             server = uvicorn.Server(uvicorn.Config(browser_app, host='127.0.0.1', port=port, log_level='warning'))
             thread = Thread(target=server.run, daemon=True); thread.start()
@@ -160,13 +160,13 @@ class BrowserLivePostgresTest(unittest.TestCase):
                 command = ['npx', 'playwright', 'test', 'tests/e2e/multi-tenant-live.spec.js',
                            'tests/e2e/pwa-shell.spec.js', '--workers=1',
                            '--output', str(artifacts)]
-                if os.environ.get('DIGUES_RC_RUN_ID'):
+                if os.environ.get('GEMAPI_RC_RUN_ID'):
                     command += ['--reporter=line,./tests/rc_playwright_reporter.cjs']
-                if os.getenv('DIGUES_BROWSER_GREP'):
-                    command.extend(['--grep', os.environ['DIGUES_BROWSER_GREP']])
+                if os.getenv('GEMAPI_BROWSER_GREP'):
+                    command.extend(['--grep', os.environ['GEMAPI_BROWSER_GREP']])
                 result = subprocess.run(command,
-                    env={**os.environ, 'DIGUES_E2E_BASE_URL': origin, 'DIGUES_BROWSER_FIXTURE': str(fixture),
-                         'DIGUES_E2E_GUARDED_HARNESS': 'true'},
+                    env={**os.environ, 'GEMAPI_E2E_BASE_URL': origin, 'GEMAPI_BROWSER_FIXTURE': str(fixture),
+                         'GEMAPI_E2E_GUARDED_HARNESS': 'true'},
                     capture_output=True, text=True, timeout=600)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             finally:

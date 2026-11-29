@@ -4,7 +4,7 @@ from threading import Lock
 import unittest
 from unittest.mock import patch
 
-from digues_webapp.hydrometry import (
+from gemapi_webapp.hydrometry import (
     HydrometryServiceUnavailableError,
     STRUCTURAL_CACHE_PAYLOAD_SCHEMA_VERSION,
     _structural_cache_key,
@@ -405,7 +405,7 @@ class StructuralPersistenceTest(unittest.TestCase):
             STATIONS[1],
         ]
         with patch(
-            "digues_webapp.hydrometry.point_in_territory",
+            "gemapi_webapp.hydrometry.point_in_territory",
             side_effect=AssertionError("point-dans-polygone structurel recalculé"),
         ):
             _structural, sites = fetch_hydrometric_structure(
@@ -444,7 +444,7 @@ class StructuralPersistenceTest(unittest.TestCase):
 
         self.connection.execute = execute
         with patch(
-            "digues_webapp.hydrometry.build_structural_dataset",
+            "gemapi_webapp.hydrometry.build_structural_dataset",
             side_effect=AssertionError("second builder"),
         ) as build:
             result, _ = fetch_hydrometric_structure(
@@ -460,13 +460,13 @@ class StructuralPersistenceTest(unittest.TestCase):
     def test_structural_key_invalidation_components(self):
         baseline = _structural_cache_key(self.territory)
         self.assertNotEqual(baseline, _structural_cache_key(territory(4)))
-        with patch("digues_webapp.hydrometry.TOPAGE_VERSION", "2027"):
+        with patch("gemapi_webapp.hydrometry.TOPAGE_VERSION", "2027"):
             self.assertNotEqual(baseline, _structural_cache_key(self.territory))
         with patch(
-            "digues_webapp.hydrometry.TOPOLOGY_ALGORITHM_VERSION", "v-next"
+            "gemapi_webapp.hydrometry.TOPOLOGY_ALGORITHM_VERSION", "v-next"
         ):
             self.assertNotEqual(baseline, _structural_cache_key(self.territory))
-        with patch("digues_webapp.hydrometry.ATTACHMENT_POLICY_ID", "v-next"):
+        with patch("gemapi_webapp.hydrometry.ATTACHMENT_POLICY_ID", "v-next"):
             self.assertNotEqual(baseline, _structural_cache_key(self.territory))
 
     def test_station_position_change_rebuilds_attachment_structure(self):
@@ -514,11 +514,11 @@ class StructuralPersistenceTest(unittest.TestCase):
         try:
             with (
                 patch(
-                    "digues_webapp.hydrometry._acquire_discovery_lock",
+                    "gemapi_webapp.hydrometry._acquire_discovery_lock",
                     side_effect=acquire,
                 ),
                 patch(
-                    "digues_webapp.hydrometry.build_structural_dataset",
+                    "gemapi_webapp.hydrometry.build_structural_dataset",
                     side_effect=AssertionError("build sans verrou"),
                 ) as build,
                 self.assertRaises(HydrometryServiceUnavailableError),
@@ -563,7 +563,7 @@ class StructuralPersistenceTest(unittest.TestCase):
             [station_row("A-H", "A", 0.8, in_service=False), STATIONS[1]],
         ])
         with patch(
-            "digues_webapp.hydrometry.fetch_territoire_administratif",
+            "gemapi_webapp.hydrometry.fetch_territoire_administratif",
             return_value=self.territory,
         ):
             first = fetch_hydrometric_discovery(
@@ -589,7 +589,7 @@ class StructuralPersistenceTest(unittest.TestCase):
         self.persisted_structure()
         client = ReferenceClient([activity("A-H", "B-H")])
         with patch(
-            "digues_webapp.hydrometry.fetch_territoire_administratif",
+            "gemapi_webapp.hydrometry.fetch_territoire_administratif",
             return_value=self.territory,
         ):
             first = fetch_hydrometric_discovery(

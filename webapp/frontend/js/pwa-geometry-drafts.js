@@ -4,15 +4,19 @@
   else root.PwaGeometryDrafts = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
+  const storageNames = typeof module === "object" && module.exports
+    ? require("./storage-names.js") : globalThis.GemapiStorageNames;
 
   // Separate from the field projection and, in particular, its operations store.
   function createStore({ indexedDB, runtime }) {
     if (!runtime?.context?.key || !runtime.isActive?.()) return null;
-    const databaseName = runtime.key("digues-app-gps-drafts");
-    function open() {
+    const databaseName = runtime.key("gemapi-dev-gps-drafts");
+    let selectedName;
+    async function open() {
+      if (!indexedDB) throw new Error("IndexedDB indisponible.");
+      const physicalName = await (selectedName ||= storageNames.databaseName(indexedDB, databaseName));
       return new Promise((resolve, reject) => {
-        if (!indexedDB) { reject(new Error("IndexedDB indisponible.")); return; }
-        const request = indexedDB.open(databaseName, 1);
+        const request = indexedDB.open(physicalName, 1);
         let blocked = false;
         request.onupgradeneeded = () => request.result.createObjectStore("tracks");
         request.onsuccess = () => {

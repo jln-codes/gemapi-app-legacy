@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
-from digues_webapp.data_views import (
+from gemapi_webapp.data_views import (
     DATA_VIEW_MAX_EXPORT_ROWS,
     DATA_VIEW_MAX_ROWS,
     HOME_VIEW_FIELDS,
@@ -26,7 +26,7 @@ from digues_webapp.data_views import (
 )
 from tests.geometry_fixtures import LINE_SQL, POINT_SQL
 from tests.postgres_safety import connect_test_database, require_test_dsn
-from digues_webapp.models import (
+from gemapi_webapp.models import (
     DATA_VIEW_MAX_FIELDS,
     DataViewFieldSelection,
     DataViewQueryRequest,
@@ -563,7 +563,7 @@ class DataViewsTest(unittest.TestCase):
 
     def test_complete_export_fails_explicitly_at_technical_server_limit(self):
         connection = FakeConnection([([], index) for index in range(3)])
-        with patch("digues_webapp.data_views.DATA_VIEW_MAX_EXPORT_ROWS", 2):
+        with patch("gemapi_webapp.data_views.DATA_VIEW_MAX_EXPORT_ROWS", 2):
             with self.assertRaisesRegex(
                 DataViewExportLimitError, "3 lignes.*limite technique de 2"
             ):
@@ -586,7 +586,7 @@ class DataViewsTest(unittest.TestCase):
         expected = {"rows": [], "columns": []}
         connection = object()
         with patch(
-            "digues_webapp.data_views.execute_view_query", return_value=expected
+            "gemapi_webapp.data_views.execute_view_query", return_value=expected
         ) as execute:
             self.assertIs(execute_home_view(connection), expected)
         execute.assert_called_once_with(
@@ -605,9 +605,9 @@ class DataViewsTest(unittest.TestCase):
 class DataViewsPostGISIntegrationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        require_test_dsn("DIGUES_OCC_TEST_DSN")
+        require_test_dsn("GEMAPI_OCC_TEST_DSN")
         try:
-            cls.connection = connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=False)
+            cls.connection = connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=False)
             with cls.connection.cursor() as cursor:
                 cursor.execute("SELECT PostGIS_Version()")
                 cursor.fetchone()

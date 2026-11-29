@@ -5,6 +5,7 @@ const { photoQualityPolicy } = require('./fixtures/photo-quality-policy');
 
 test('metadata : politique photo atomique, monotone, isolée et conservée hors du nettoyage du scope', async ({ page }) => {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   const result = await page.evaluate(async policies => {
     const name = `photo-policy-${crypto.randomUUID()}`;
@@ -86,7 +87,7 @@ test('messages offline cohérents avec la projection locale et sa reprise', asyn
       },
     };
     window.__networkEvents = [];
-    window.addEventListener('digues-app:network-state', event => window.__networkEvents.push(event.detail.offline));
+    window.addEventListener('gemapi-dev:network-state', event => window.__networkEvents.push(event.detail.offline));
     window.BusinessRuntime = {
       legacy: true,
       isActive: () => true,
@@ -158,7 +159,7 @@ test('messages offline cohérents avec la projection locale et sa reprise', asyn
   });
   const localStatus = await page.evaluate(async () => {
     const response = await OfflineRuntime.fetch('/api/troncons');
-    return { status: response.status, local: response.headers.get('X-Digues-App-Local-Projection') };
+    return { status: response.status, local: response.headers.get('X-Gemapi-Local-Projection') };
   });
   expect(localStatus).toEqual({ status: 200, local: '1' });
   await expect(page.locator('#offline-notice')).toContainText('Hors connexion — périmètre préparé uniquement');
@@ -232,6 +233,7 @@ test('messages offline cohérents avec la projection locale et sa reprise', asyn
 
 test('IndexedDB réel : schéma courant, versions, atomicité, concurrence et réouverture', async ({ page, context }) => {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   const result = await page.evaluate(async () => {
     const name = `projection-test-${crypto.randomUUID()}`;
@@ -301,6 +303,7 @@ test('abort/quota : aucun curseur fantôme ; refus IndexedDB sans casser la cons
   try {
     const page = await context.newPage();
     await page.goto('/api/config');
+    await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
     await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
     const result = await page.evaluate(async () => {
       const store = LocalProjection.createStore({ name: `abort-${crypto.randomUUID()}` });
@@ -376,7 +379,7 @@ test('abort/quota : aucun curseur fantôme ; refus IndexedDB sans casser la cons
 });
 
 test.describe('Périmètre terrain et journal réel', () => {
-  test.skip(process.env.DIGUES_E2E_OCC !== '1', 'Requires disposable PostGIS');
+  test.skip(process.env.GEMAPI_E2E_OCC !== '1', 'Requires disposable PostGIS');
 
   async function createScope(request, geometry = { type: 'Point', coordinates: [2, 46] }) {
     const system = await request.post('/api/systemes-endiguement', { data: { libelle: 'Terrain SE' } });
@@ -401,7 +404,7 @@ test.describe('Périmètre terrain et journal réel', () => {
     const context = await browser.newContext({ baseURL });
     const sender = await browser.newContext({ baseURL });
     try {
-      await context.addInitScript(() => localStorage.setItem('digues-app:heritage-selection-sync-enabled', 'false'));
+      await context.addInitScript(() => localStorage.setItem('gemapi-dev:heritage-selection-sync-enabled', 'false'));
       const page = await context.newPage();
       await page.goto('/base');
       await page.waitForFunction(() => window.OfflineRuntime && window.ResourceEventTransport
@@ -442,7 +445,7 @@ test.describe('Périmètre terrain et journal réel', () => {
       await reopened.locator('#toggle-views').click();
       await expect(reopened.locator('#data-view-result-body')).toContainText('Terrain version distante');
       await expect(reopened.locator('#offline-notice')).toContainText('Hors connexion');
-      await reopened.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity', {
+      await reopened.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity', {
         detail: { entityClass: 'desordres', entityId: id, entities: [] },
       })), fixture.disorder.id);
       await expect(reopened.locator('#data-entity-detail')).toContainText('Terrain version distante');
@@ -514,7 +517,7 @@ test.describe('Périmètre terrain et journal réel', () => {
       await page.goto('/base');
       await page.waitForFunction(() => window.OfflineOperationsRuntime && document.querySelector('main')?.dataset.layout !== undefined);
       await page.evaluate(id => OfflineRuntime.prepare([id]), fixture.trunk.id);
-      await page.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity', {
+      await page.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity', {
         detail: { entityClass: 'desordres', entityId: id, entities: [] },
       })), fixture.disorder.id);
       await page.locator('#data-entity-detail-edit').click();

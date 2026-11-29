@@ -4,7 +4,7 @@
 const {test,expect}=require('@playwright/test');
 const {randomUUID}=require('node:crypto');
 test.use({serviceWorkers:'block',actionTimeout:10000});
-test.skip(process.env.DIGUES_E2E_USE_TEST_DATABASE!=='true','Runner PostgreSQL jetable requis.');
+test.skip(process.env.GEMAPI_E2E_USE_TEST_DATABASE!=='true','Runner PostgreSQL jetable requis.');
 async function ready(page){
  page.on('pageerror',error=>{throw error});
  await page.goto('/carte');
@@ -83,7 +83,7 @@ test('dessins communs : fin unique, double-clic sans sommet parasite, annulation
 });
 
 for(const viewport of [{width:390,height:844},{width:844,height:390}])test(`PWA tactile ${viewport.width} : Terminer et Annuler accessibles sur carte`,async({browser})=>{
- const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,baseURL:process.env.DIGUES_E2E_BASE_URL});
+ const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,baseURL:process.env.GEMAPI_E2E_BASE_URL});
  await context.addInitScript(()=>{const old=matchMedia;window.matchMedia=q=>q.includes('display-mode: standalone')?{matches:true,addEventListener(){},removeEventListener(){}}:old(q)});
  const page=await context.newPage();await ready(page);const view=await entry(page,'reseau-technique');await fields(view,'reseau-technique','Tactile '+randomUUID());
  await draw(page,view,'LineString',{touch:true});

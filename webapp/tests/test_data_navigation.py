@@ -148,7 +148,7 @@ function expectMode(mode) {
 }
 const id = "00000000-0000-4000-8000-000000000701";
 function openEntity(entityClass = "troncons", entityId = id) {
-  main.dispatchEvent(new CustomEvent("digues-app:open-entity", {detail:{entityClass, entityId}}));
+  main.dispatchEvent(new CustomEvent("gemapi-dev:open-entity", {detail:{entityClass, entityId}}));
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
 (async () => { __SCENARIO__ })().catch(error => {console.error(error);process.exitCode = 1;});

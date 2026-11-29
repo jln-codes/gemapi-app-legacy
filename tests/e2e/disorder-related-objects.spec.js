@@ -90,7 +90,7 @@ async function openBaseDisorder(page) {
   await page.goto("/base");
   await expect(page.locator("main")).toHaveAttribute("data-central-view", "statistics");
   await page.evaluate(({ disorderId, tronconId }) => {
-    document.querySelector("main").dispatchEvent(new CustomEvent("digues-app:open-entity", {
+    document.querySelector("main").dispatchEvent(new CustomEvent("gemapi-dev:open-entity", {
       detail: { entityClass: "desordres", entityId: disorderId, source: "views",
         entities: [{ class: "troncons", id: tronconId, attributes: { libelle: "Tronçon associé" } }] },
     }));
@@ -116,7 +116,7 @@ test("Base regroupe, pagine, navigue et revient au Désordre", async ({ context,
   const before = state.calls();
   state.rename("Mobilier actualisé dans Base");
   await page.evaluate((id) => {
-    const channel = new BroadcastChannel("digues-app:inter-page");
+    const channel = new BroadcastChannel("gemapi-dev:inter-page");
     channel.postMessage({ type: "resource-mutated", source: "map", payload: {
       schemaVersion: 1, eventId: crypto.randomUUID(), resource: "mobilier",
       action: "update", ids: [id], occurredAt: Date.now(),
@@ -157,7 +157,7 @@ test("Carte affiche la projection dans le panneau étroit et l’invalide", asyn
   const before = state.calls();
   state.rename("Mobilier actualisé");
   await page.evaluate((id) => {
-    const channel = new BroadcastChannel("digues-app:inter-page");
+    const channel = new BroadcastChannel("gemapi-dev:inter-page");
     channel.postMessage({ type: "resource-mutated", source: "data", payload: {
       schemaVersion: 1, eventId: crypto.randomUUID(), resource: "mobilier",
       action: "update", ids: [id], occurredAt: Date.now(),

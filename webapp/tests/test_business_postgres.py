@@ -29,23 +29,23 @@ from tests.postgres_safety import TEST_TEMP_ROOT, connect_test_database, require
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from digues_app.control.auth import create_superadmin, hash_password, authenticate, token_digest
-from digues_app.control.catalog import standard_role_id
-from digues_app.control.database import ControlDatabaseConfig, initialize_control_schema
-from digues_app.target.business_version import BUSINESS_SCHEMA_VERSION
-from digues_webapp import auth, business_context as bc, database, ai, schema_context
-from digues_webapp.app import create_app
-from digues_webapp.readonly_sql import execute_readonly_query
-from digues_webapp.resource_journal import read_page
+from gemapi_dev.control.auth import create_superadmin, hash_password, authenticate, token_digest
+from gemapi_dev.control.catalog import standard_role_id
+from gemapi_dev.control.database import ControlDatabaseConfig, initialize_control_schema
+from gemapi_dev.target.business_version import BUSINESS_SCHEMA_VERSION
+from gemapi_webapp import auth, business_context as bc, database, ai, schema_context
+from gemapi_webapp.app import create_app
+from gemapi_webapp.readonly_sql import execute_readonly_query
+from gemapi_webapp.resource_journal import read_page
 
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster local jetable non configuré')
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster local jetable non configuré')
 class BusinessPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        params = conninfo_to_dict(require_test_dsn('DIGUES_MULTIBASE_TEST_ADMIN_DSN', kind='admin'))
+        params = conninfo_to_dict(require_test_dsn('GEMAPI_MULTIBASE_TEST_ADMIN_DSN', kind='admin'))
         cls.admin_params = params
-        cls.admin = connect_test_database('DIGUES_MULTIBASE_TEST_ADMIN_DSN', kind='admin', autocommit=True)
+        cls.admin = connect_test_database('GEMAPI_MULTIBASE_TEST_ADMIN_DSN', kind='admin', autocommit=True)
         cls.addClassCleanup(cls.admin.close)
         cls.names, cls.roles = [], []
         cls.addClassCleanup(cls.cleanup_databases)
@@ -54,13 +54,13 @@ class BusinessPostgresTest(unittest.TestCase):
         # creating any fixture database or changing any ACL.
         database_names = [row[0] for row in cls.admin.execute(
             'SELECT datname FROM pg_database WHERE datallowconn').fetchall()]
-        allowed = ('digues_occ_test_', 'digues_multi_test_', 'digues_control_test_')
+        allowed = ('gemapi_occ_test_', 'gemapi_multi_test_', 'digues_control_test_')
         if any(name not in {'postgres', 'template1'} and not name.startswith(allowed)
                for name in database_names):
             raise AssertionError('Cluster partagé refusé avant modification des droits CONNECT.')
         suffix = uuid4().hex[:10]
         cls.control_name = f'digues_control_test_{suffix}'
-        cls.dbnames = [f'digues_multi_test_{suffix}_{name}' for name in ('alpha_main', 'alpha_secondary', 'beta_main')]
+        cls.dbnames = [f'gemapi_multi_test_{suffix}_{name}' for name in ('alpha_main', 'alpha_secondary', 'beta_main')]
         for name in [cls.control_name, *cls.dbnames]:
             cls.admin.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(name)))
             cls.names.append(name)
@@ -68,7 +68,7 @@ class BusinessPostgresTest(unittest.TestCase):
             cls.admin.execute(sql.SQL('REVOKE CONNECT, TEMPORARY ON DATABASE {} FROM PUBLIC').format(sql.Identifier(name)))
         cls.control_dsn = make_conninfo(**{**params, 'dbname': cls.control_name})
         initialize_control_schema(ControlDatabaseConfig(cls.control_dsn, cls.control_name))
-        cls.tmp = TemporaryDirectory(prefix='digues-business-', dir=TEST_TEMP_ROOT)
+        cls.tmp = TemporaryDirectory(prefix='gemapi-business-', dir=TEST_TEMP_ROOT)
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.profile_path = Path(cls.tmp.name) / 'profiles.json'
         profiles = {}
@@ -190,7 +190,7 @@ class BusinessPostgresTest(unittest.TestCase):
         return client
 
     def setUp(self):
-        self.headers = {'Origin': 'https://testserver', 'X-Digues-CSRF': '1'}
+        self.headers = {'Origin': 'https://testserver', 'X-Gemapi-CSRF': '1'}
 
     def url(self, index, path):
         return f'/api/bases/{self.bases[index]}/{path}'
@@ -325,7 +325,7 @@ class BusinessPostgresTest(unittest.TestCase):
                 control.execute('DELETE FROM public.business_import_jobs WHERE id=%s', (job,))
 
     def test_business_access_lock_excludes_import_lock_until_connections_drain(self):
-        from digues_app.target.business_version import BUSINESS_ACCESS_LOCK
+        from gemapi_dev.target.business_version import BUSINESS_ACCESS_LOCK
 
         context, _token = self.context('admin_alpha', 0)
         params = {**self.admin_params, 'dbname': self.dbnames[0]}
@@ -441,7 +441,7 @@ class BusinessPostgresTest(unittest.TestCase):
                     self.assertEqual(conn.execute('SELECT current_user').fetchone()[0], f'{self.dbnames[index]}_ai')
                     label = conn.execute('SELECT libelle FROM public.systemes WHERE id=%s', (self.object_id,)).fetchone()[0]
                 return ai.AiChatResult(answer=label, executed_queries=())
-            with patch('digues_webapp.business_routes.chat_with_mistral', side_effect=completion):
+            with patch('gemapi_webapp.business_routes.chat_with_mistral', side_effect=completion):
                 response = client.post(self.url(index, 'ai/chat'), json={'message': 'Lire le libellé'}, headers=self.headers)
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json()['answer'], ('Alpha secondary', 'Beta main')[index - 1])
@@ -450,7 +450,7 @@ class BusinessPostgresTest(unittest.TestCase):
         del changed['profile_1']['ai_readonly']
         self.profile_path.write_text(json.dumps(changed))
         try:
-            with patch('digues_webapp.business_routes.chat_with_mistral') as model:
+            with patch('gemapi_webapp.business_routes.chat_with_mistral') as model:
                 response = client.post(self.url(1, 'ai/chat'), json={'message': 'Cache'}, headers=self.headers)
                 self.assertEqual(response.status_code, 503)
                 model.assert_not_called()
@@ -476,7 +476,7 @@ class BusinessPostgresTest(unittest.TestCase):
             mistral_response({'role': 'assistant', 'content': 'Le comptage a été effectué.'}),
         ]
         with (patch.dict(os.environ, {'MISTRAL_API_KEY': 'test-key'}),
-              patch('digues_webapp.ai.requests.post', side_effect=responses) as post):
+              patch('gemapi_webapp.ai.requests.post', side_effect=responses) as post):
             answer = ai.chat_with_mistral([], 'schema',
                 current_message='Combien de systèmes ?', connection_factory=factory)
         self.assertEqual(answer.answer, 'Le comptage a été effectué.')
@@ -598,7 +598,7 @@ class BusinessPostgresTest(unittest.TestCase):
 
     def test_lidar_masks_http_contract_and_real_business_authorization(self):
         """L1b : session, membership, CSRF, base ciblée et bornes HTTP réels."""
-        from digues_webapp import lidar_masks_http
+        from gemapi_webapp import lidar_masks_http
 
         with self.lidar_mask_tables() as ids:
             alpha = self.client('admin_alpha')
@@ -637,7 +637,7 @@ class BusinessPostgresTest(unittest.TestCase):
             anonymous = self.enterContext(TestClient(create_app(), base_url='https://testserver'))
             self.assertEqual(anonymous.post(path0, json=body, headers=self.headers).status_code, 401)
             self.assertEqual(alpha.post(path0, json=body,
-                headers={'Origin': 'https://foreign.invalid', 'X-Digues-CSRF': '1'}).status_code, 403)
+                headers={'Origin': 'https://foreign.invalid', 'X-Gemapi-CSRF': '1'}).status_code, 403)
             self.assertEqual(alpha.get(path0).status_code, 405)
 
             empty_ids = [uuid4() for _ in range(40)]
@@ -846,7 +846,7 @@ class BusinessPostgresTest(unittest.TestCase):
                     self.assertEqual(counts(), before + 1)
                     # Public cache bytes can be shared; their business API must
                     # still refuse live revocations after actual Node HTTP I/O.
-                    from digues_webapp import lidar_distribution as delivery
+                    from gemapi_webapp import lidar_distribution as delivery
                     original_call = delivery._call_while_connected
                     actor = self.users['admin_alpha'].id
                     updates = [
@@ -908,7 +908,7 @@ class BusinessPostgresTest(unittest.TestCase):
                         self.assertEqual(alpha.post(path,json={**body,'vue':bad_view},headers=self.headers).status_code,422)
                     # The common coverage is a real PostGIS union, not merely
                     # a concatenation of overlapping MultiPolygon rings.
-                    from digues_webapp.lidar_distribution import LidarPlanRequest, _authorized_masks
+                    from gemapi_webapp.lidar_distribution import LidarPlanRequest, _authorized_masks
                     overlap_ah = uuid4()
                     params0 = {**self.admin_params, 'dbname': self.dbnames[0]}
                     with psycopg.connect(**params0, autocommit=True) as conn:
@@ -963,7 +963,7 @@ class BusinessPostgresTest(unittest.TestCase):
 
     def test_lidar_masks_http_one_snapshot_during_concurrent_change(self):
         """L1b : deux ensembles reçoivent la même version même après une écriture."""
-        from digues_webapp import lidar_masks
+        from gemapi_webapp import lidar_masks
 
         with self.lidar_mask_tables() as ids:
             client = self.client('admin_alpha')

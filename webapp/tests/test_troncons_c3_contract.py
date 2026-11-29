@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import unittest
 from pydantic import ValidationError
-from digues_webapp.models import TronconCreate,TronconUpdate
+from gemapi_webapp.models import TronconCreate,TronconUpdate
 
 ROOT=Path(__file__).resolve().parents[2]
 

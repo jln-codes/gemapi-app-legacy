@@ -11,7 +11,7 @@ const ID = "11111111-1111-4111-8111-111111111111";
 function worker({ context = "context-A", available = true, revokeDuringRead = false } = {}) {
   const handlers = new Map();
   let networkCalls = 0;
-  const names = new Set(["gemapi-shell-old", "gemapi-shell-v1", "digues-basemap-package-" + ID]);
+  const names = new Set(["gemapi-shell-old", "gemapi-shell-v1", "gemapi-basemap-package-" + ID]);
   const caches = { async keys() { return [...names]; }, async delete(name) { return names.delete(name); } };
   const self = { location: { href: "https://app.test/service-worker.js?v=v1", origin: "https://app.test" },
     clients: { async claim() {}, async get() { return { postMessage(_message, ports) {
@@ -26,7 +26,10 @@ function worker({ context = "context-A", available = true, revokeDuringRead = fa
     },
   }) };
   vm.runInNewContext(source, { self, URL, Response, MessageChannel, setTimeout, clearTimeout, caches,
-    importScripts(url) { assert.equal(url, "/static/js/offline-basemap-store.js"); self.OfflineBasemapStore = module; },
+    importScripts(...urls) {
+      assert.deepEqual(urls, ["/static/js/storage-names.js", "/static/js/offline-basemap-store.js"]);
+      self.OfflineBasemapStore = module;
+    },
     fetch() { networkCalls++; throw new Error("The worker must not fetch local tiles."); } });
   async function request(url) {
     let promise;
@@ -61,7 +64,7 @@ test("service worker update deletes old shell versions but preserves local basem
   await runtime.activate();
   assert.equal(runtime.names.has("gemapi-shell-old"), false);
   assert.equal(runtime.names.has("gemapi-shell-v1"), true);
-  assert.equal(runtime.names.has("digues-basemap-package-" + ID), true);
+  assert.equal(runtime.names.has("gemapi-basemap-package-" + ID), true);
 });
 
 test("revocation during asynchronous cache reading refuses the late tile", async () => {

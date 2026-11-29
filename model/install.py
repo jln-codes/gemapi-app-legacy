@@ -8,7 +8,7 @@ import sys
 
 MODEL = Path(__file__).resolve().parent
 sys.path.insert(0, str(MODEL.parent))
-from digues_app.crs import qualified_business_crs
+from gemapi_dev.crs import qualified_business_crs
 
 DDL = MODEL / "schema_v0.7.0.sql"
 DDL_HASH = "199439b3916a3a64e0ff44358b16fa0c22df11d2788c3c4c7bbfc2729c9f1079"

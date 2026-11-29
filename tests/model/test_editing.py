@@ -6,8 +6,8 @@ from uuid import uuid4
 
 from psycopg import sql
 
-from digues_webapp.editing import FIELDS, path
-from digues_webapp.map_reads import LAND, PARENTS
+from gemapi_webapp.editing import FIELDS, path
+from gemapi_webapp.map_reads import LAND, PARENTS
 from test_map_consultation import DisposableDemo
 
 
@@ -219,7 +219,7 @@ class EditingTest(DisposableDemo, unittest.TestCase):
         from unittest.mock import patch
 
         from PIL import Image
-        from digues_webapp import edit_media
+        from gemapi_webapp import edit_media
 
         with (
             tempfile.TemporaryDirectory(prefix="gemapi-photos-") as media,
@@ -248,7 +248,7 @@ class EditingTest(DisposableDemo, unittest.TestCase):
                 self.assertEqual(res.status_code, 422, res.text)
                 self.assertFalse(list(Path(media).rglob("*.part")))
                 self.assertEqual(c.get(f"/api/photos/{obj}/content").status_code, 404)
-                with patch("digues_webapp.edit_media.os.link", side_effect=OSError):
+                with patch("gemapi_webapp.edit_media.os.link", side_effect=OSError):
                     self.assertEqual(c.put(url, headers=headers(s), content=data).status_code, 503)
                 self.assertEqual(self.template(c, "photos", obj)["revision"], s["revision"])
                 result = c.put(url, headers=headers(s), content=data)
@@ -265,7 +265,7 @@ class EditingTest(DisposableDemo, unittest.TestCase):
                 self.assertEqual(detached.status_code, 200)
                 self.assertEqual(c.get(f"/api/photos/{obj}/content").status_code, 404)
                 self.assertEqual(filename.read_bytes(), data)
-                from digues_webapp.inspect_photo_storage import inventory
+                from gemapi_webapp.inspect_photo_storage import inventory
                 from test_map_consultation import SCHEMA
 
                 self.assertEqual(
@@ -298,7 +298,7 @@ class EditingTest(DisposableDemo, unittest.TestCase):
                 )
 
     def test_hydraulic_links_and_conflict_from_another_writer(self):
-        from digues_webapp.editing import OBJECT_LINKS
+        from gemapi_webapp.editing import OBJECT_LINKS
 
         with self.login("patrimoine") as client:
             state = self.template(client, "ouvrages_hydrauliques")

@@ -18,15 +18,15 @@ from tests.runtime_image_harness import (
     ROOT, OWNER_LABEL, ImagePhaseTimeout, ImageTestInterrupted, RuntimeImageEnvironment,
 )
 
-IMAGE = os.getenv('DIGUES_TEST_RUNTIME_IMAGE')
+IMAGE = os.getenv('GEMAPI_TEST_RUNTIME_IMAGE')
 BLOCKED = r'''
 import json,sys
-print('DIGUES_IMAGE_PHASE startup',file=sys.stderr,flush=True)
+print('GEMAPI_IMAGE_PHASE startup',file=sys.stderr,flush=True)
 import psycopg
 p=json.load(sys.stdin)
 with psycopg.connect(p['dsn'],autocommit=True) as connection:
     connection.execute('SELECT 1')
-    print('DIGUES_IMAGE_PHASE blocked',file=sys.stderr,flush=True)
+    print('GEMAPI_IMAGE_PHASE blocked',file=sys.stderr,flush=True)
     connection.execute('SELECT pg_advisory_lock(%s)',(p['lock_key'],))
 '''
 
@@ -129,7 +129,7 @@ class RuntimeImageLifecycleTest(unittest.TestCase):
         # The image harness must leave it intact; its creator alone removes it.
         environment = RuntimeImageEnvironment(IMAGE)
         with environment:
-            foreign_name = 'digues-image-foreign-'+environment.owner
+            foreign_name = 'gemapi-image-foreign-'+environment.owner
             foreign_owner = 'counter-fixture-'+environment.owner
             created = environment.command('container', 'create', '--name', foreign_name,
                 '--label', OWNER_LABEL+'='+foreign_owner, '--pull', 'never', '--network', 'none',
@@ -149,7 +149,7 @@ class RuntimeImageLifecycleTest(unittest.TestCase):
         self.assert_closed(environment)
 
     def test_sigint_and_sigterm_close_the_real_child_fixture(self):
-        root = Path(os.getenv('DIGUES_IMAGE_TEST_ARTIFACT_DIR', ROOT/'audits/runtime-image'))
+        root = Path(os.getenv('GEMAPI_IMAGE_TEST_ARTIFACT_DIR', ROOT/'audits/runtime-image'))
         root.mkdir(parents=True, exist_ok=True)
         for signum in (signal.SIGINT, signal.SIGTERM):
             with self.subTest(signal=signum):
@@ -179,7 +179,7 @@ class RuntimeImageLifecycleTest(unittest.TestCase):
                 self.assertFalse(Path(ready['data']).parent.exists())
                 self.assertFalse(Path(ready['socket']).exists())
                 check = subprocess.run(['docker', 'container', 'ls', '-aq', '--filter',
-                    'label=digues.test.runtime-image-owner='+ready['owner']],
+                    'label=gemapi.test.runtime-image-owner='+ready['owner']],
                     capture_output=True, text=True, timeout=30, check=True)
                 self.assertFalse(check.stdout.strip())
 

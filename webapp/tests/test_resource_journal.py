@@ -11,9 +11,9 @@ import psycopg
 from fastapi import HTTPException
 from starlette.requests import Request
 
-from digues_app.target.schema import MIGRATION_TABLES
-from digues_webapp import resource_journal as journal
-from digues_webapp.resource_mutations import execute_mutation
+from gemapi_dev.target.schema import MIGRATION_TABLES
+from gemapi_webapp import resource_journal as journal
+from gemapi_webapp.resource_mutations import execute_mutation
 from webapp.tests import test_resource_versions as versions
 
 
@@ -36,8 +36,8 @@ class JournalContractTest(unittest.TestCase):
 
     def test_origin_headers_support_canonical_names_and_absence(self):
         canonical = journal.mutation_origin(self.request(
-            ("x-digues-app-client-id", "browser-a"),
-            ("X-Digues-App-Instance-Id", "page-a"),
+            ("x-gemapi-client-id", "browser-a"),
+            ("X-Gemapi-Instance-Id", "page-a"),
         ))
         self.assertEqual(canonical, {
             "originClientId": "browser-a",
@@ -56,9 +56,9 @@ class JournalContractTest(unittest.TestCase):
 
     def test_origin_headers_reject_conflicts_invalid_and_ambiguous_repetitions(self):
         invalid_sets = (
-            (("X-Digues-App-Client-Id", "first"), ("X-Digues-App-Client-Id", "second")),
-            (("X-Digues-App-Instance-Id", " leading"),),
-            (("X-Digues-App-Instance-Id", ""),),
+            (("X-Gemapi-Client-Id", "first"), ("X-Gemapi-Client-Id", "second")),
+            (("X-Gemapi-Instance-Id", " leading"),),
+            (("X-Gemapi-Instance-Id", ""),),
         )
         for headers in invalid_sets:
             with self.subTest(headers=headers):
@@ -66,13 +66,13 @@ class JournalContractTest(unittest.TestCase):
                     journal.mutation_origin(self.request(*headers))
                 self.assertEqual(caught.exception.status_code, 422)
         repeated = journal.mutation_origin(self.request(
-            ("X-Digues-App-Client-Id", "same"),
-            ("x-digues-app-client-id", "same"),
+            ("X-Gemapi-Client-Id", "same"),
+            ("x-gemapi-client-id", "same"),
         ))
         self.assertEqual(repeated["originClientId"], "same")
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class ResourceJournalPostgresTest(unittest.TestCase):
     setUpClass = classmethod(versions.ResourceVersionsPostgresTest.setUpClass.__func__)
     create_disorder = versions.ResourceVersionsPostgresTest.create_disorder
@@ -94,7 +94,7 @@ class ResourceJournalPostgresTest(unittest.TestCase):
             self.write(identifier, 2, "rollback", failing=True)
         self.assertEqual(len(self.events_for(identifier)), 1)
         # Even a failure at the journal boundary rolls back data AND version.
-        with patch("digues_webapp.resource_mutations.append_event", side_effect=RuntimeError("journal failure")):
+        with patch("gemapi_webapp.resource_mutations.append_event", side_effect=RuntimeError("journal failure")):
             with self.assertRaises(RuntimeError):
                 self.write(identifier, 2, "not committed")
         with psycopg.connect(self.dsn) as conn:
@@ -133,7 +133,7 @@ class ResourceJournalPostgresTest(unittest.TestCase):
             with conn.transaction():
                 receipt = execute_mutation(conn, "systemes", "update", lambda: {"id": str(a)},
                                            identifier=a, if_match='"1"')
-                with patch("digues_webapp.resource_mutations.append_event", side_effect=append_after_signal):
+                with patch("gemapi_webapp.resource_mutations.append_event", side_effect=append_after_signal):
                     pending = pool.submit(second_writer)
                     self.assertTrue(started.wait(5))
                     # T2 really reached append; without the transaction lock it
@@ -149,8 +149,8 @@ class ResourceJournalPostgresTest(unittest.TestCase):
         self.assertEqual([r[0] for r in ids], [receipt["mutation"]["eventId"], other["mutation"]["eventId"]])
 
     def test_http_pagination_sse_resume_identity_and_exclusions(self):
-        from digues_webapp.app import create_app
-        from digues_webapp.database import get_connection, get_write_connection
+        from gemapi_webapp.app import create_app
+        from gemapi_webapp.database import get_connection, get_write_connection
         app = create_app()
         @contextmanager
         def connection():
@@ -166,7 +166,7 @@ class ResourceJournalPostgresTest(unittest.TestCase):
             receipts = []
             for label in ("first", "second", "third"):
                 response = client.post("/api/systemes-endiguement", json={"libelle": label},
-                    headers={"X-Digues-App-Client-Id": "browser-a", "X-Digues-App-Instance-Id": "instance-a"})
+                    headers={"X-Gemapi-Client-Id": "browser-a", "X-Gemapi-Instance-Id": "instance-a"})
                 self.assertEqual(response.status_code, 201, response.text)
                 receipts.append(response.json()["mutation"])
             page = client.get(f"/api/resource-events?after={head}&limit=2")

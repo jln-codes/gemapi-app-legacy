@@ -15,7 +15,7 @@ import uuid
 
 from fastapi import HTTPException, Request
 from pydantic import ValidationError
-from digues_webapp.ai import (
+from gemapi_webapp.ai import (
     AiChatResult,
     AiConsultedSource,
     AiExternalSource,
@@ -23,18 +23,18 @@ from digues_webapp.ai import (
     MISTRAL_MODEL,
     chat_with_mistral,
 )
-from digues_webapp.ai_memory import (
+from gemapi_webapp.ai_memory import (
     AI_RECENT_MESSAGES_MAX,
     AI_RECENT_MESSAGES_MAX_CHARS,
 )
-from digues_webapp.database import WebDatabaseError
-from digues_webapp.data_views import (
+from gemapi_webapp.database import WebDatabaseError
+from gemapi_webapp.data_views import (
     HOME_VIEW_FIELDS,
     HOME_VIEW_ROOT,
     VIEW_FIELDS_BY_KEY,
     build_view_query,
 )
-from digues_webapp.models import (
+from gemapi_webapp.models import (
     AiChatRequest,
     DataHomeViewQueryRequest,
     DataViewQueryRequest,
@@ -50,7 +50,7 @@ from digues_webapp.models import (
     TronconCreate,
     TronconUpdate,
 )
-from digues_webapp.queries import (
+from gemapi_webapp.queries import (
     DIGUE_DETAIL_SQL,
     DESORDRE_OBSERVATIONS_SQL,
     DESORDRES_GEOJSON_SQL,
@@ -90,8 +90,8 @@ from digues_webapp.queries import (
     PointDesordreUpdateError,
 )
 
-from digues_webapp.prompts import SYSTEM_PROMPT
-from digues_webapp.schema_context import (
+from gemapi_webapp.prompts import SYSTEM_PROMPT
+from gemapi_webapp.schema_context import (
     AI_SCHEMA_CACHE_TTL_SECONDS,
     AI_SCHEMA_COLUMNS_SQL,
     AI_SCHEMA_EXCLUDED_OBJECTS,
@@ -105,17 +105,17 @@ from digues_webapp.schema_context import (
     get_ai_schema_context,
     introspect_ai_schema,
 )
-from digues_webapp.vigicrues import (
+from gemapi_webapp.vigicrues import (
     VigicruesDataError,
     VigicruesServiceUnavailableError,
 )
-from digues_webapp.weather import (
+from gemapi_webapp.weather import (
     WeatherDataUnavailableError,
     WeatherServiceUnavailableError,
 )
 
 try:
-    from digues_webapp.app import (
+    from gemapi_webapp.app import (
         FRONTEND_DIRECTORY,
         RequestValidationError,
         app,
@@ -395,7 +395,7 @@ class AiProviderTest(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
-            patch("digues_webapp.ai.requests.post", return_value=response) as post,
+            patch("gemapi_webapp.ai.requests.post", return_value=response) as post,
         ):
             messages = [
                 {"role": "user", "content": "Bonjour"},
@@ -479,7 +479,7 @@ class AiProviderTest(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
-            patch("digues_webapp.ai.requests.post", return_value=response),
+            patch("gemapi_webapp.ai.requests.post", return_value=response),
         ):
             answer = chat_with_mistral([], "schema", current_message="Fais un tableau")
 
@@ -499,7 +499,7 @@ class AiProviderTest(unittest.TestCase):
                 response.text = "provider-secret-detail"
                 with (
                     patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
-                    patch("digues_webapp.ai.requests.post", return_value=response),
+                    patch("gemapi_webapp.ai.requests.post", return_value=response),
                     self.assertRaises(AiServiceError) as raised,
                 ):
                     chat_with_mistral([], "schema", current_message="Bonjour")
@@ -510,7 +510,7 @@ class AiProviderTest(unittest.TestCase):
         with (
             patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
             patch(
-                "digues_webapp.ai.requests.post",
+                "gemapi_webapp.ai.requests.post",
                 side_effect=requests.Timeout(),
             ),
             self.assertRaises(AiServiceError) as timeout,
@@ -521,7 +521,7 @@ class AiProviderTest(unittest.TestCase):
         with (
             patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
             patch(
-                "digues_webapp.ai.requests.post",
+                "gemapi_webapp.ai.requests.post",
                 side_effect=requests.ConnectionError(),
             ),
             self.assertRaisesRegex(AiServiceError, "temporairement indisponible"),
@@ -532,7 +532,7 @@ class AiProviderTest(unittest.TestCase):
         response.json.return_value = {"choices": []}
         with (
             patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
-            patch("digues_webapp.ai.requests.post", return_value=response),
+            patch("gemapi_webapp.ai.requests.post", return_value=response),
             self.assertRaisesRegex(AiServiceError, "réponse.*invalide"),
         ):
             chat_with_mistral([], "schema", current_message="Bonjour")
@@ -540,8 +540,8 @@ class AiProviderTest(unittest.TestCase):
 
 @unittest.skipIf(app is None, "FastAPI indisponible dans l’environnement de test")
 class WebApplicationTest(unittest.TestCase):
-    def test_application_metadata_uses_digues_app_identity(self):
-        self.assertEqual(app.title, "digues-app — API")
+    def test_application_metadata_uses_gemapi_dev_identity(self):
+        self.assertEqual(app.title, "gemapi-dev — API")
         self.assertNotIn("SIRS", app.title)
 
     def test_application_exposes_expected_routes(self):
@@ -680,10 +680,10 @@ class WebApplicationTest(unittest.TestCase):
             "cells": [],
         }
         with patch(
-            "digues_webapp.app.fetch_precipitation_forecast_steps",
+            "gemapi_webapp.app.fetch_precipitation_forecast_steps",
             return_value=steps,
         ), patch(
-            "digues_webapp.app.fetch_precipitations",
+            "gemapi_webapp.app.fetch_precipitations",
             return_value=grid,
         ):
             self.assertEqual(
@@ -741,7 +741,7 @@ class WebApplicationTest(unittest.TestCase):
         payload = {"root": "desordres", "columns": [], "rows": []}
         connection = object()
         with patch(
-            "digues_webapp.app.execute_home_view", return_value=payload
+            "gemapi_webapp.app.execute_home_view", return_value=payload
         ) as execute:
             self.assertEqual(route.endpoint(connection), payload)
         execute.assert_called_once_with(connection, [], 0, 2_000)
@@ -757,7 +757,7 @@ class WebApplicationTest(unittest.TestCase):
         connection = object()
         payload = {"root": "troncons", "columns": [], "rows": []}
         with patch(
-            "digues_webapp.app.execute_view_query", return_value=payload
+            "gemapi_webapp.app.execute_view_query", return_value=payload
         ) as execute:
             self.assertEqual(route.endpoint(request, connection), payload)
         execute.assert_called_once_with(
@@ -777,7 +777,7 @@ class WebApplicationTest(unittest.TestCase):
         connection = object()
         payload = {"root": "desordres", "columns": [], "rows": []}
         with patch(
-            "digues_webapp.app.execute_home_view", return_value=payload
+            "gemapi_webapp.app.execute_home_view", return_value=payload
         ) as execute:
             self.assertEqual(route.endpoint(request, connection), payload)
         execute.assert_called_once_with(
@@ -811,7 +811,7 @@ class AiEndpointTest(unittest.TestCase):
         )
 
     def test_empty_message_is_rejected_without_provider_call(self):
-        with patch("digues_webapp.app.chat_with_mistral") as chat:
+        with patch("gemapi_webapp.app.chat_with_mistral") as chat:
             with self.assertRaises(ValidationError):
                 AiChatRequest(message="   ")
         chat.assert_not_called()
@@ -819,8 +819,8 @@ class AiEndpointTest(unittest.TestCase):
     def test_missing_api_key_returns_explicit_safe_error(self):
         with (
             patch.dict(os.environ, {"MISTRAL_API_KEY": ""}),
-            patch("digues_webapp.ai.requests.post") as post,
-            patch("digues_webapp.app.get_ai_schema_context", return_value="schema"),
+            patch("gemapi_webapp.ai.requests.post") as post,
+            patch("gemapi_webapp.app.get_ai_schema_context", return_value="schema"),
             self.assertRaises(AiServiceError) as raised,
         ):
             self.endpoint()(AiChatRequest(message="Bonjour"))
@@ -834,7 +834,7 @@ class AiEndpointTest(unittest.TestCase):
     def test_endpoint_returns_normalized_answer_and_successful_queries_only(self):
         with (
             patch(
-                "digues_webapp.app.chat_with_mistral",
+                "gemapi_webapp.app.chat_with_mistral",
                 return_value=AiChatResult(
                     answer="Réponse simulée",
                     executed_queries=("SELECT 1", "SELECT 1"),
@@ -863,7 +863,7 @@ class AiEndpointTest(unittest.TestCase):
                 ),
             ) as chat,
             patch(
-                "digues_webapp.app.get_ai_schema_context",
+                "gemapi_webapp.app.get_ai_schema_context",
                 return_value="CONTEXTE SCHEMA",
             ),
         ):
@@ -918,10 +918,10 @@ class AiEndpointTest(unittest.TestCase):
         ])
         with (
             patch(
-                "digues_webapp.app.chat_with_mistral",
+                "gemapi_webapp.app.chat_with_mistral",
                 return_value=AiChatResult(answer=table, executed_queries=()),
             ),
-            patch("digues_webapp.app.get_ai_schema_context", return_value="schema"),
+            patch("gemapi_webapp.app.get_ai_schema_context", return_value="schema"),
         ):
             response = self.endpoint()(AiChatRequest(message="Tableau"))
 
@@ -935,12 +935,12 @@ class AiEndpointTest(unittest.TestCase):
     def test_endpoint_returns_empty_query_list_without_tool_call(self):
         with (
             patch(
-                "digues_webapp.app.chat_with_mistral",
+                "gemapi_webapp.app.chat_with_mistral",
                 return_value=AiChatResult(
                     answer="Réponse directe", executed_queries=()
                 ),
             ),
-            patch("digues_webapp.app.get_ai_schema_context", return_value="schema"),
+            patch("gemapi_webapp.app.get_ai_schema_context", return_value="schema"),
         ):
             response = self.endpoint()(AiChatRequest(message="Question générale"))
         self.assertEqual(
@@ -958,10 +958,10 @@ class AiEndpointTest(unittest.TestCase):
     def test_provider_error_is_returned_without_stack_trace(self):
         with (
             patch(
-                "digues_webapp.app.chat_with_mistral",
+                "gemapi_webapp.app.chat_with_mistral",
                 side_effect=AiServiceError("Impossible de joindre le service IA."),
             ),
-            patch("digues_webapp.app.get_ai_schema_context", return_value="schema"),
+            patch("gemapi_webapp.app.get_ai_schema_context", return_value="schema"),
             self.assertRaises(AiServiceError) as raised,
         ):
             self.endpoint()(AiChatRequest(message="Bonjour"))
@@ -1163,7 +1163,7 @@ process.stdout.write(JSON.stringify({
             for name, end in (
                 ("mapViewportFromUrl", "const initialMapViewport"),
                 ("restoreInitialMapViewport", "function syncMapViewportUrl"),
-                ("syncMapViewportUrl", 'window.addEventListener("digues-app:url-mode-changed"'),
+                ("syncMapViewportUrl", 'window.addEventListener("gemapi-dev:url-mode-changed"'),
                 ("openDirections", "function renderUserPositionStatus"),
             )
         )
@@ -1995,10 +1995,10 @@ global.document = {
         self.assertIn('event.key === "Escape"', script)
         self.assertIn("event.target === modal", script)
         self.assertIn("returnFocusTarget", script)
-        self.assertIn('new CustomEvent("digues-app:offline-dialog-open")', script)
-        self.assertIn('root.addEventListener("digues-app:offline-dialog-open"', operations)
-        self.assertIn('"X-Digues-App-Local-Projection": "1"', script)
-        self.assertIn('"X-Digues-App-Local-Creation": "1"', script)
+        self.assertIn('new CustomEvent("gemapi-dev:offline-dialog-open")', script)
+        self.assertIn('root.addEventListener("gemapi-dev:offline-dialog-open"', operations)
+        self.assertIn('"X-Gemapi-Local-Projection": "1"', script)
+        self.assertIn('"X-Gemapi-Local-Creation": "1"', script)
         self.assertNotIn("X-Sirs-Local-", script)
         self.assertIn("await engine.synchronize(true)", operations)
 
@@ -3587,9 +3587,9 @@ async function fetchGeoJSON() {
             {"resource": "territoires-administratifs", "action": "update", "ids": None},
         ])
         self.assertEqual(result["territoryEvents"], [
-            "digues-app:gps-territory-changed",
-            "digues-app:gps-territory-changed",
-            "digues-app:gps-territory-changed",
+            "gemapi-dev:gps-territory-changed",
+            "gemapi-dev:gps-territory-changed",
+            "gemapi-dev:gps-territory-changed",
         ])
         self.assertTrue(result["closedAfterReplacement"])
 
@@ -4334,7 +4334,7 @@ process.stdout.write(JSON.stringify({
         source = (
             Path(__file__).resolve().parents[1]
             / "backend"
-            / "digues_webapp"
+            / "gemapi_webapp"
             / "queries.py"
         ).read_text()
         self.assertIn("with connection.transaction()", source)
@@ -4344,7 +4344,7 @@ process.stdout.write(JSON.stringify({
         # prove rollback/EWKB; this check only guards the repository boundary.
         self.assertIn("fetch=fetch_troncon", source)
         source += (Path(__file__).resolve().parents[1] / "backend" /
-                   "digues_webapp" / "troncons.py").read_text()
+                   "gemapi_webapp" / "troncons.py").read_text()
         normalized = " ".join(source.lower().split())
         self.assertIn("insert into public.troncons", normalized)
         self.assertIn("st_transform(st_setsrid(", normalized)
@@ -5175,16 +5175,16 @@ class WebConfigurationTest(unittest.TestCase):
     def test_uuid_visibility_defaults_false_and_can_be_enabled(self):
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(web_show_uuid())
-            os.environ["DIGUES_WEB_SHOW_UUID"] = "true"
+            os.environ["GEMAPI_WEB_SHOW_UUID"] = "true"
             self.assertTrue(web_show_uuid())
 
     def test_uuid_visibility_rejects_invalid_canonical_value_and_ignores_old_name(self):
         with patch.dict(os.environ, {"SIRS_WEB_SHOW_UUID": "true"}, clear=True):
             self.assertFalse(web_show_uuid())
-        with patch.dict(os.environ, {"DIGUES_WEB_SHOW_UUID": "invalid"}, clear=True):
+        with patch.dict(os.environ, {"GEMAPI_WEB_SHOW_UUID": "invalid"}, clear=True):
             with self.assertRaises(ValueError):
                 web_show_uuid()
-        with patch.dict(os.environ, {"DIGUES_WEB_SHOW_UUID": ""}, clear=True):
+        with patch.dict(os.environ, {"GEMAPI_WEB_SHOW_UUID": ""}, clear=True):
             with self.assertRaises(ValueError):
                 web_show_uuid()
 
@@ -5193,9 +5193,9 @@ class WebPostGISIntegrationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from tests.postgres_safety import connect_test_database, require_test_dsn
-        require_test_dsn("DIGUES_WEB_TEST_DSN")
+        require_test_dsn("GEMAPI_WEB_TEST_DSN")
         try:
-            cls.connection = connect_test_database("DIGUES_WEB_TEST_DSN", autocommit=False)
+            cls.connection = connect_test_database("GEMAPI_WEB_TEST_DSN", autocommit=False)
             with cls.connection.cursor() as cursor:
                 cursor.execute(
                     "SELECT to_regclass('public.troncons'), "
@@ -5820,7 +5820,7 @@ class WebPostGISIntegrationTest(unittest.TestCase):
         self.assertEqual(feature["properties"]["y"], 7)
 
     def test_batch_details_equal_unit_readers_for_all_geometries_and_links(self):
-        from digues_webapp.queries import fetch_desordres_batch, DesordreNotFoundError
+        from gemapi_webapp.queries import fetch_desordres_batch, DesordreNotFoundError
         polygon = create_desordre(self.connection, DesordreCreate(
             designation="Batch polygon", troncon_ids=[self.reperage_troncon_id],
             geometry={"type": "Polygon", "coordinates": [
@@ -5964,7 +5964,7 @@ class WebPostGISIntegrationTest(unittest.TestCase):
         import io
         from tempfile import TemporaryDirectory
         from PIL import Image
-        from digues_webapp.media_storage import FilesystemMediaStorage, validate_image
+        from gemapi_webapp.media_storage import FilesystemMediaStorage, validate_image
 
         stream = io.BytesIO()
         Image.new("RGB", (12, 8), "blue").save(stream, format="PNG")
@@ -6062,13 +6062,13 @@ class WebPostGISIntegrationTest(unittest.TestCase):
             self.reperage_desordre_id,
         )["properties"]["reperage"]
         with self.connection.cursor() as cursor:
-            cursor.execute("SELECT set_config('digues_app.reperage_guard', 'REPERAGE', true)")
+            cursor.execute("SELECT set_config('gemapi_dev.reperage_guard', 'REPERAGE', true)")
             cursor.execute(
                 "UPDATE public.desordres SET geometry = "
                 "ST_SetSRID(ST_Point(70, 30), 3950) WHERE id = %s",
                 (self.reperage_desordre_id,),
             )
-            cursor.execute("SELECT set_config('digues_app.reperage_guard', '', true)")
+            cursor.execute("SELECT set_config('gemapi_dev.reperage_guard', '', true)")
         feature = update_point_reperage(
             self.connection,
             self.reperage_desordre_id,
@@ -6203,13 +6203,13 @@ class WebPostGISIntegrationTest(unittest.TestCase):
             self.line_desordre_id,
         )["properties"]["reperage"]
         with self.connection.cursor() as cursor:
-            cursor.execute("SELECT set_config('digues_app.reperage_guard', 'REPERAGE', true)")
+            cursor.execute("SELECT set_config('gemapi_dev.reperage_guard', 'REPERAGE', true)")
             cursor.execute(
                 "UPDATE public.desordres SET geometry = ST_GeomFromText("
                 "'LINESTRING(5 0,30 25,60 -20,80 0)', 3950) WHERE id = %s",
                 (self.line_desordre_id,),
             )
-            cursor.execute("SELECT set_config('digues_app.reperage_guard', '', true)")
+            cursor.execute("SELECT set_config('gemapi_dev.reperage_guard', '', true)")
         feature = update_point_reperage(
             self.connection,
             self.line_desordre_id,

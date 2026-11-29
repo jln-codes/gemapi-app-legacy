@@ -30,7 +30,7 @@ test("le transport utilise les chemins courts et annule une réponse d’un anci
     const url = new URL(path, origin);
     assert.equal(url.pathname, "/api/photos");
     assert.equal(url.searchParams.get("context_data_epoch"), identity.data_epoch);
-    assert.equal(options.headers.get("X-Digues-CSRF"), "1");
+    assert.equal(options.headers.get("X-Gemapi-CSRF"), "1");
     assert.equal(options.cache, "no-store");
     return new Promise(resolve => { complete = () => resolve(new Response("{}")); });
   } });

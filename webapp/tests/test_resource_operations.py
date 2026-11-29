@@ -10,16 +10,16 @@ import psycopg
 from fastapi import HTTPException
 
 from tests.geometry_fixtures import POINT_SQL
-from digues_webapp.resource_mutations import execute_mutation
+from gemapi_webapp.resource_mutations import execute_mutation
 from webapp.tests import test_resource_versions as fixtures
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class ResourceOperationsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         fixtures.ResourceVersionsPostgresTest.setUpClass()
-        cls.dsn = os.environ["DIGUES_OCC_TEST_DSN"]
+        cls.dsn = os.environ["GEMAPI_OCC_TEST_DSN"]
 
     def setUp(self):
         self.identifier, self.operation = uuid4(), str(uuid4())
@@ -69,11 +69,11 @@ class ResourceOperationsTest(unittest.TestCase):
         self.assert_counts(2, 1, 1)
 
     def test_rollback_between_mutation_journal_and_receipt(self):
-        from digues_webapp.resource_journal import append_event
+        from gemapi_webapp.resource_journal import append_event
         def fail_after_journal(cursor, event):
             append_event(cursor, event)
             raise RuntimeError("crash before operation receipt")
-        with patch("digues_webapp.resource_mutations.append_event", fail_after_journal):
+        with patch("gemapi_webapp.resource_mutations.append_event", fail_after_journal):
             with self.assertRaises(RuntimeError):
                 self.write()
         self.assert_counts(1, 0, 0)
@@ -81,8 +81,8 @@ class ResourceOperationsTest(unittest.TestCase):
         self.assert_counts(2, 1, 1)
 
     def test_http_contract_validated_payload_and_observations(self):
-        from digues_webapp.app import create_app
-        from digues_webapp.database import get_connection, get_write_connection
+        from gemapi_webapp.app import create_app
+        from gemapi_webapp.database import get_connection, get_write_connection
         app = create_app()
         def database():
             with psycopg.connect(self.dsn, autocommit=True) as connection:

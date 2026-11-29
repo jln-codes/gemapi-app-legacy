@@ -63,6 +63,7 @@ test('Tronçon : cinq champs partiels, intention durable et réouverture après 
 
 test('update jamais tenté : correction canonique renouvelle Operation-Id sans rebase', async ({ page }) => {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   const result = await page.evaluate(async ({ observationId, parentId }) => {
     const store = LocalProjection.createStore({ name: crypto.randomUUID() });
@@ -88,6 +89,7 @@ test('update jamais tenté : correction canonique renouvelle Operation-Id sans r
 
 test('Désordre : champs spécifiques ; autres familles : champs spécifiques refusés même à null', async ({ page }) => {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   const result = await page.evaluate(async ({ observationId, parentId }) => {
     const store = LocalProjection.createStore({ name: crypto.randomUUID() });
@@ -137,7 +139,7 @@ test('Désordre : formulaire partagé expose urgence et nombre ; contrôles adap
 });
 
 test.describe('replay réel Observation sur PostgreSQL jetable', () => {
-  test.skip(process.env.DIGUES_E2E_OCC !== '1', 'Requires disposable PostGIS');
+  test.skip(process.env.GEMAPI_E2E_OCC !== '1', 'Requires disposable PostGIS');
 
   async function fixture(request) {
     const system = await (await request.post('/api/systemes-endiguement', { data: { libelle: 'M-01 SE' } })).json();

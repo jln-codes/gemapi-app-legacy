@@ -72,7 +72,7 @@
   function downloadName(response) {
     const disposition = response.headers?.get?.("Content-Disposition") || "";
     const match = disposition.match(/filename="?([^";]+)"?/i);
-    return match?.[1] || "digues-donnees.gpkg";
+    return match?.[1] || "gemapi-donnees.gpkg";
   }
 
   function createController({

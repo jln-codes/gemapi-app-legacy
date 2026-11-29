@@ -17,7 +17,7 @@ async function mount(page, { readOnly = false } = {}) {
     window.calls = [];
     window.slowResolve = null;
     window.fetchRelation = async (url) => {
-      const parsed = new URL(url, 'https://digues.test');
+      const parsed = new URL(url, 'https://gemapi.test');
       const q = parsed.searchParams.get('q') || '';
       const cursor = parsed.searchParams.get('cursor');
       window.calls.push({ q, cursor });
@@ -93,7 +93,7 @@ test('une réponse tardive, une erreur et un changement de base restent sûrs', 
   await expect(page.getByRole('alert')).toHaveText('Réseau indisponible');
   await expect(page.locator('.relation-search-selected')).toContainText('Désordre existant');
 
-  await page.evaluate(() => dispatchEvent(new Event('digues-app:context-closed')));
+  await page.evaluate(() => dispatchEvent(new Event('gemapi-dev:context-closed')));
   await expect(page.locator('.relation-search-selector')).toHaveCount(0);
   await expect(page.locator('select[name=desordre_ids]')).toBeVisible();
 });

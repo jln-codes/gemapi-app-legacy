@@ -1,11 +1,11 @@
 // B: actual login/HTTP/SQL; fixture owned by test_api_read_postgres, no route mocks.
 const {test,expect}=require('@playwright/test');
 const fs=require('node:fs');
-test.skip(!process.env.DIGUES_API_READ_FIXTURE,'Cluster API-READ-01 jetable requis');
+test.skip(!process.env.GEMAPI_API_READ_FIXTURE,'Cluster API-READ-01 jetable requis');
 test.use({serviceWorkers:'block'});
 test.setTimeout(90000);
-const fixture=process.env.DIGUES_API_READ_FIXTURE
-  ? JSON.parse(fs.readFileSync(process.env.DIGUES_API_READ_FIXTURE,'utf8')):null;
+const fixture=process.env.GEMAPI_API_READ_FIXTURE
+  ? JSON.parse(fs.readFileSync(process.env.GEMAPI_API_READ_FIXTURE,'utf8')):null;
 
 test('fiches réelles depuis les listes Base : système facultatif et géométrie absente',async({page})=>{
   const errors=[],mutations=[];

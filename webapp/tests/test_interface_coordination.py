@@ -47,7 +47,7 @@ class WindowTarget extends EventTarget {
   open(...argumentsList) { this.openCalls.push(argumentsList); return {}; }
 }
 class Storage {
-  constructor(initial = null) { this.values = new Map(initial ? [["digues-app:interface-open-new-tab-enabled", initial]] : []); }
+  constructor(initial = null) { this.values = new Map(initial ? [["gemapi-dev:interface-open-new-tab-enabled", initial]] : []); }
   getItem(key) { return this.values.has(key) ? this.values.get(key) : null; }
   setItem(key, value) { this.values.set(key, String(value)); }
 }
@@ -367,7 +367,7 @@ assert.deepEqual(Coordination.normalizePresence({
   interface: "map", instanceId: "map-1", timestamp: 10, requestReply: true,
 }), { interface: "map", instanceId: "map-1", timestamp: 10, requestReply: true });
 assert.deepEqual(Coordination.WINDOW_NAMES, {
-  map: "digues-app-map", data: "digues-app-data",
+  map: "gemapi-dev-map", data: "gemapi-dev-data",
 });
 
 const instances = [
@@ -403,10 +403,10 @@ assert.equal([
             service_worker.count('"/static/js/interface-coordination.js"'), 1
         )
         self.assertNotIn("sirs:dual-interface-enabled", module)
-        self.assertIn('OPEN_IN_NEW_TAB_PREFERENCE_KEY = "digues-app:interface-open-new-tab-enabled"', module)
+        self.assertIn('OPEN_IN_NEW_TAB_PREFERENCE_KEY = "gemapi-dev:interface-open-new-tab-enabled"', module)
         self.assertNotIn("interface-focus-request", module)
-        self.assertIn('map: globalThis.BusinessRuntime?.key("digues-app-map")', module)
-        self.assertIn('data: globalThis.BusinessRuntime?.key("digues-app-data")', module)
+        self.assertIn('map: globalThis.BusinessRuntime?.key("gemapi-dev-map")', module)
+        self.assertIn('data: globalThis.BusinessRuntime?.key("gemapi-dev-data")', module)
 
         for page_name, interface_type, target, href, label in (
             ("map.html", "map", "data", "/base", "Base de données"),

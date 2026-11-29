@@ -12,9 +12,9 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 from psycopg import sql
 from fastapi.testclient import TestClient
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection,get_write_connection
-from digues_app.demo.seed import seed_demo_cursor,demo_ids
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection,get_write_connection
+from gemapi_dev.demo.seed import seed_demo_cursor,demo_ids
 from tests.postgres_safety import connect_test_database
 
 TYPES=('INDETERMINE','BERGE','CRETE','TALUS','TALUS_RISBERME','RISBERME','FRANC_BORD')
@@ -23,14 +23,14 @@ POINT={'type':'Point','coordinates':[2,48]}
 POLYGON={'type':'Polygon','coordinates':[[[2,48],[2.001,48],[2.001,48.001],[2,48]]]}
 
 
-@unittest.skipUnless(os.getenv('DIGUES_OCC_TEST_DSN'),'Explicit disposable runner required')
+@unittest.skipUnless(os.getenv('GEMAPI_OCC_TEST_DSN'),'Explicit disposable runner required')
 class CanonicalTronconAPITest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.env=patch.dict(os.environ,LEGACY_SINGLE_DATABASE_ENABLED='true');cls.env.start();cls.addClassCleanup(cls.env.stop)
         cls.app=create_app()
         def database():
-            with connect_test_database('DIGUES_OCC_TEST_DSN',autocommit=True) as c:yield c
+            with connect_test_database('GEMAPI_OCC_TEST_DSN',autocommit=True) as c:yield c
         cls.app.dependency_overrides[get_connection]=database
         cls.app.dependency_overrides[get_write_connection]=database
 
@@ -42,7 +42,7 @@ class CanonicalTronconAPITest(unittest.TestCase):
             c.execute("INSERT INTO public.digues(id,libelle,valid) VALUES (%s,'Digue C3',true)",(self.digue,))
             c.execute("INSERT INTO public.amenagements_hydrauliques(id,designation,valid) VALUES (%s,'AH C3',true)",(self.ah,))
 
-    def db(self):return connect_test_database('DIGUES_OCC_TEST_DSN',autocommit=True)
+    def db(self):return connect_test_database('GEMAPI_OCC_TEST_DSN',autocommit=True)
     def create(self,**payload):
         r=self.client.post('/api/troncons',json=payload)
         self.assertEqual(r.status_code,201,r.text);return r.json()
@@ -94,13 +94,13 @@ class CanonicalTronconAPITest(unittest.TestCase):
         # Full seed uses its explicit disposable media target in its own suite.
         # Here those same UUIDs/values are loaded via the reviewed scenario writer.
         # Use the actual normal seed with its owned filesystem media store.
-        from digues_app.demo.target import DemoTarget
-        from digues_app.media_ingestion import FilesystemMediaStorage
-        from digues_app.target import PostgreSQLConfig
+        from gemapi_dev.demo.target import DemoTarget
+        from gemapi_dev.media_ingestion import FilesystemMediaStorage
+        from gemapi_dev.target import PostgreSQLConfig
         from pathlib import Path
         import tempfile
         folder=tempfile.TemporaryDirectory(dir=Path('audits/troncons-c3'));self.addCleanup(folder.cleanup)
-        with connect_test_database('DIGUES_OCC_TEST_DSN',autocommit=False) as c:
+        with connect_test_database('GEMAPI_OCC_TEST_DSN',autocommit=False) as c:
             seed_demo_cursor(c.cursor(),target=DemoTarget(PostgreSQLConfig(dsn=c.info.dsn),FilesystemMediaStorage(folder.name)))
         ids=demo_ids();ah=str(ids['public.amenagements_hydrauliques'][0]);bank,ah_troncon=ids['public.troncons'][1:]
         detail=self.client.get('/api/amenagements-hydrauliques/'+ah)
@@ -180,12 +180,12 @@ class CanonicalTronconAPITest(unittest.TestCase):
         ah=self.client.get(url).json()['properties'];current=self.state(key)[0]
         # A failed secondary journal append must rollback both aggregates.
         before=self.state(key);root_events=self.events(key);ah_events=self.events(self.ah)
-        original=__import__('digues_webapp.resource_mutations',fromlist=['append_event']).append_event
+        original=__import__('gemapi_webapp.resource_mutations',fromlist=['append_event']).append_event
         def fail_related(cursor,event):
             if event['resource']=='troncons':raise RuntimeError('journal failure')
             original(cursor,event)
         change=[] if current['amenagement_hydraulique_id'] else [key]
-        with patch('digues_webapp.resource_mutations.append_event',side_effect=fail_related):
+        with patch('gemapi_webapp.resource_mutations.append_event',side_effect=fail_related):
             r=self.client.put(url,json={'troncon_ids':change,'troncon_versions':{key:2}},headers={'If-Match':f'"{ah["version"]}"'})
         self.assertEqual(r.status_code,500,r.text);self.assertEqual(self.state(key),before)
         self.assertEqual(self.events(key),root_events);self.assertEqual(self.events(self.ah),ah_events)
@@ -248,8 +248,8 @@ class CanonicalTronconAPITest(unittest.TestCase):
                 self.assertFalse(chosen.json()['properties']['geometry_reperage_disponible'])
 
     def test_every_c1_attribute_is_exposed_and_specialised_values_roundtrip(self):
-        from digues_webapp.models import TronconFields
-        from digues_webapp.troncons import CATALOGS
+        from gemapi_webapp.models import TronconFields
+        from gemapi_webapp.troncons import CATALOGS
         with self.db() as c:
             physical={row[0] for row in c.execute("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='troncons' AND is_generated='NEVER'")}
             readonly={'id','version','created_by','edited_by','geometry_reperage'}

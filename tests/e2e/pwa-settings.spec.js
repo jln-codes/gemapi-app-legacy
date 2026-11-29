@@ -47,7 +47,7 @@ test("Paramètres reste inaccessible en navigation web classique", async ({ cont
   await expect(page.locator("#pwa-settings-panel")).toBeHidden();
   await toggle.evaluate((button) => button.click());
   await expect(page.locator("#pwa-settings-panel")).toBeHidden();
-  expect(await page.evaluate(() => localStorage.getItem("digues:pwa-map-settings:v1"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("gemapi:pwa-map-settings:v1"))).toBeNull();
 });
 
 test("Paramètres standalone : navigation, validation, persistance et responsive", async ({ context, page }) => {
@@ -109,7 +109,7 @@ test("Paramètres standalone : navigation, validation, persistance et responsive
   await page.locator('#pwa-settings-form button[type="submit"]').click();
   await expect(page.locator("#pwa-settings-message")).toContainText("enregistrés");
   const saved = await page.evaluate(() => JSON.parse(
-    localStorage.getItem("digues:pwa-map-settings:v1"),
+    localStorage.getItem("gemapi:pwa-map-settings:v1"),
   ));
   expect(saved).toEqual({
     version: 1,
@@ -124,7 +124,7 @@ test("Paramètres standalone : navigation, validation, persistance et responsive
   await page.locator('#pwa-settings-form button[type="submit"]').click();
   await expect(page.locator("#pwa-settings-message")).toContainText("hors limites");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem(
-    "digues:pwa-map-settings:v1",
+    "gemapi:pwa-map-settings:v1",
   )))).toEqual(saved);
 
   await page.setViewportSize({ width: 1200, height: 800 });
@@ -158,7 +158,7 @@ test("Paramètres standalone : navigation, validation, persistance et responsive
   await expect(page.locator("#pwa-show-waze-button")).toBeChecked();
   await expect(page.locator("#open-directions")).toHaveJSProperty("hidden", false);
   await expect(page.locator("#pwa-proximity-enabled")).not.toBeChecked();
-  expect(await page.evaluate(() => localStorage.getItem("digues:pwa-map-settings:v1"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("gemapi:pwa-map-settings:v1"))).toBeNull();
   expect(await page.evaluate(() => window.__geolocationCalls)).toEqual([]);
   await page.evaluate(() => window.__setStandaloneMode(false));
   await expect(panel).toBeHidden();

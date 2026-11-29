@@ -11,7 +11,7 @@ const save = page => modal(page).locator('[type=submit]');
 const name = (page,n) => modal(page).locator(`[name="${n}"]`);
 const observation = () => ({ id:O, designation:'O-42 Constat terrain', parent:{resource:'desordres',id:D,designation:'D-42 Affouillement'}, version:1, photos:[] });
 function receipt(photo, req, action='create') { return {...photo,mutation:{schemaVersion:1,eventId:randomUUID(),resource:'photos',action,
-  ids:[photo.id],versions:{[photo.id]:photo.version},occurredAt:Date.now(),originClientId:req.headers()['x-digues-app-client-id'],originInstanceId:req.headers()['x-digues-app-instance-id']}}; }
+  ids:[photo.id],versions:{[photo.id]:photo.version},occurredAt:Date.now(),originClientId:req.headers()['x-gemapi-client-id'],originInstanceId:req.headers()['x-gemapi-instance-id']}}; }
 async function setup(context, options={}) {
   const obs=observation(), photos=[], uploads=new Map(), uploaded=new Map(), posts=[];
   await context.route('**/api/**',async route=> {
@@ -162,7 +162,7 @@ test('reçu photos BroadcastChannel : galerie et déduplication',async({context,
 });
 
 test('Photo réelle : upload, commit perdu, SSE create/update et original permanent',async({browser,request,baseURL})=>{
-  test.skip(process.env.DIGUES_E2E_OCC!=='1','PostgreSQL et stockage locaux requis');test.setTimeout(90000);
+  test.skip(process.env.GEMAPI_E2E_OCC!=='1','PostgreSQL et stockage locaux requis');test.setTimeout(90000);
   const disorder=await(await request.post('/api/desordres',{data:{designation:'Photo SSE parent',geometry:{type:'Point',coordinates:[2,46]}}})).json();
   const obs=await(await request.post('/api/observations',{data:{id:randomUUID(),parent:{resource:'desordres',id:disorder.properties.id},designation:'Observation Photo SSE'},headers:{'Operation-Id':randomUUID()}})).json();
   const a=await browser.newContext({baseURL}), b=await browser.newContext({baseURL});

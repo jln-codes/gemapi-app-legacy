@@ -175,7 +175,7 @@ async function openBaseDetail(page, selected, { readOnly = false } = {}) {
     });
   }
   await page.evaluate(({ entityClass, entityId }) => {
-    document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity', {
+    document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity', {
       detail: { entityClass, entityId, source: 'views', entities: [] },
     }));
   }, { entityClass: classId, entityId: PARENT });

@@ -12,16 +12,16 @@ from io import BytesIO
 from fastapi import HTTPException
 from pypdf import PdfReader
 from webapp.tests import test_reperage_c4_postgres as harness
-from digues_webapp.offline_projection import read_scope, read_pinned
-from digues_webapp.data_views import execute_view_export
-from digues_webapp.geopackage import build_geopackage
-from digues_webapp.models import DataViewFieldSelection
-from digues_app.reports.catalog import load_patrimoine_catalog, render_catalog_pdf
-from digues_app.reports.repository import load_disorder_sheet
+from gemapi_webapp.offline_projection import read_scope, read_pinned
+from gemapi_webapp.data_views import execute_view_export
+from gemapi_webapp.geopackage import build_geopackage
+from gemapi_webapp.models import DataViewFieldSelection
+from gemapi_dev.reports.catalog import load_patrimoine_catalog, render_catalog_pdf
+from gemapi_dev.reports.repository import load_disorder_sheet
 from psycopg import sql, errors
-from digues_app.control.ai_policy import AI_SELECT_COLUMNS, validate_ai_select_security
-from digues_webapp.schema_context import introspect_ai_schema
-from digues_webapp.queries import fetch_troncon
+from gemapi_dev.control.ai_policy import AI_SELECT_COLUMNS, validate_ai_select_security
+from gemapi_webapp.schema_context import introspect_ai_schema
+from gemapi_webapp.queries import fetch_troncon
 
 
 class CanonicalConsumersPostgresTest(unittest.TestCase):
@@ -30,7 +30,7 @@ class CanonicalConsumersPostgresTest(unittest.TestCase):
 
     def test_real_ai_column_role_never_inherits_sensitive_canonical_columns(self):
         # Effective PostgreSQL grants, not a mocked SQL allow/deny parser.
-        role = 'digues_c6_ai_' + uuid4().hex[:12]
+        role = 'gemapi_c6_ai_' + uuid4().hex[:12]
         self.admin.execute(sql.SQL('CREATE ROLE {} NOLOGIN').format(sql.Identifier(role)))
         try:
             for srid in (3950,2154):

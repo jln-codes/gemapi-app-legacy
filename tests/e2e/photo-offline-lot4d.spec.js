@@ -4,6 +4,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAAFUlEQVR
 
 async function setup(page) {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/photo-file.js' });
   await page.evaluate(() => { window.module = { exports: {} }; });
@@ -339,6 +340,7 @@ for (const beforeCreate of [false, true]) {
       return { dbName, response };
     });
     const other = await context.newPage(); await other.goto('/api/config');
+    await other.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
     await other.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
     await other.evaluate(async ({ dbName, response }) => {
       const store = LocalProjection.createStore({ name: dbName });

@@ -11,8 +11,8 @@ import { closeServer, createRequestHandler, listen } from './server.mjs';
 import { createWmtsServices, validWmtsImage, WmtsError } from './wmts-raster.mjs';
 import { A, B, deferred } from './test-fixtures/global-native.mjs';
 
-const TOML = new URL('../../webapp/backend/digues_webapp/basemaps.toml', import.meta.url);
-const PRODUCTS = new URL('../../webapp/backend/digues_webapp/cartographic_caches.json', import.meta.url);
+const TOML = new URL('../../webapp/backend/gemapi_webapp/basemaps.toml', import.meta.url);
+const PRODUCTS = new URL('../../webapp/backend/gemapi_webapp/cartographic_caches.json', import.meta.url);
 const auditRoot = path.resolve(import.meta.dirname, '../../audits');
 const quiet = { error() {} };
 

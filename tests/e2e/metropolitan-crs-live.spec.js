@@ -2,11 +2,11 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const { randomUUID } = require('node:crypto');
-test.skip(!process.env.DIGUES_CRS_BROWSER_FIXTURE, 'Cluster FR-1 explicite requis');
+test.skip(!process.env.GEMAPI_CRS_BROWSER_FIXTURE, 'Cluster FR-1 explicite requis');
 test.setTimeout(180000);
 test.use({ serviceWorkers: 'block' });
-const fixture = process.env.DIGUES_CRS_BROWSER_FIXTURE
-  ? JSON.parse(fs.readFileSync(process.env.DIGUES_CRS_BROWSER_FIXTURE, 'utf8')) : null;
+const fixture = process.env.GEMAPI_CRS_BROWSER_FIXTURE
+  ? JSON.parse(fs.readFileSync(process.env.GEMAPI_CRS_BROWSER_FIXTURE, 'utf8')) : null;
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAAFUlEQVR4nGNkYPjPQAgwEVQx7BUBAC5SAQ9y7SbzAAAAAElFTkSuQmCC', 'base64');
 
 test.describe.serial('metropolitan CRS: shared XY drawing and durable offline Photo replay', () => {

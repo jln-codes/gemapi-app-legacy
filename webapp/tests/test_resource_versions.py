@@ -1,6 +1,6 @@
 """Real PostGIS transactions. Run only against an explicitly disposable database.
 
-DIGUES_OCC_TEST_DSN must point to a database whose name starts with digues_occ_test.
+GEMAPI_OCC_TEST_DSN must point to a database whose name starts with gemapi_occ_test.
 No configured application database is used, and no existing data is deleted.
 """
 import os
@@ -14,8 +14,8 @@ from webapp.tests.http_fixture import http_client
 from tests.geometry_fixtures import LINE_SQL, POINT_SQL
 from fastapi import HTTPException
 
-from digues_app.target.versioning import VERSIONED_TABLES
-from digues_webapp.resource_mutations import (
+from gemapi_dev.target.versioning import VERSIONED_TABLES
+from gemapi_webapp.resource_mutations import (
     RESOURCE_TABLES,
     execute_mutation,
     parse_base_version,
@@ -60,13 +60,13 @@ class VersionHeaderTest(unittest.TestCase):
             self.assertEqual(error.exception.status_code,code)
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class ResourceVersionsPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from tests.postgres_safety import require_test_dsn
 
-        cls.dsn=require_test_dsn("DIGUES_OCC_TEST_DSN")
+        cls.dsn=require_test_dsn("GEMAPI_OCC_TEST_DSN")
 
     def create_disorder(self):
         identifier=uuid4()
@@ -121,7 +121,7 @@ class ResourceVersionsPostgresTest(unittest.TestCase):
         self.assertEqual(sorted(results),[200,409])
 
     def test_relation_only_sql_advances_aggregate_and_migration_preserves_it(self):
-        from digues_app.target.versioning import VERSIONING_DDL
+        from gemapi_dev.target.versioning import VERSIONING_DDL
         identifier=self.create_disorder()
         with psycopg.connect(self.dsn,autocommit=True) as connection:
             systeme,digue,troncon=uuid4(),uuid4(),uuid4()
@@ -139,8 +139,8 @@ class ResourceVersionsPostgresTest(unittest.TestCase):
         self.assertEqual(conflict.exception.status_code,409)
 
     def test_real_http_writes_require_version_and_return_409(self):
-        from digues_webapp.app import create_app
-        from digues_webapp.database import get_connection, get_write_connection
+        from gemapi_webapp.app import create_app
+        from gemapi_webapp.database import get_connection, get_write_connection
         app=create_app()
         def connection():
             with psycopg.connect(self.dsn,autocommit=True) as value:
@@ -164,8 +164,8 @@ class ResourceVersionsPostgresTest(unittest.TestCase):
             self.assertEqual(client.get(url).json()["libelle"],"B")
 
     def test_all_current_resource_reads_and_geometry_writes_carry_versions(self):
-        from digues_webapp.app import create_app
-        from digues_webapp.database import get_connection, get_write_connection
+        from gemapi_webapp.app import create_app
+        from gemapi_webapp.database import get_connection, get_write_connection
         app=create_app()
         def connection():
             with psycopg.connect(self.dsn,autocommit=True) as value:

@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI
 
-from digues_app.reports.catalog import (
+from gemapi_dev.reports.catalog import (
     CatalogDigue,
     CatalogEntry,
     CatalogScope,
@@ -21,10 +21,10 @@ from digues_app.reports.catalog import (
     CatalogTroncon,
     DisorderCatalog,
 )
-from digues_app.reports.disorder_sheet import DisorderSheetData
-from digues_app.reports.pdf import render_disorder_sheet_pdf
-from digues_webapp.database import get_connection
-from digues_webapp.desordre_catalog import WARNING_HEADER, register_routes
+from gemapi_dev.reports.disorder_sheet import DisorderSheetData
+from gemapi_dev.reports.pdf import render_disorder_sheet_pdf
+from gemapi_webapp.database import get_connection
+from gemapi_webapp.desordre_catalog import WARNING_HEADER, register_routes
 from webapp.tests.http_fixture import http_client
 
 
@@ -85,11 +85,11 @@ class DisorderCatalogRouteTest(unittest.TestCase):
         application.dependency_overrides[get_connection] = lambda: object()
         patches = [
             patch(
-                "digues_app.reports.catalog.load_patrimoine_catalog",
+                "gemapi_dev.reports.catalog.load_patrimoine_catalog",
                 side_effect=lambda _connection, _kind, _identifier: loaded,
             ),
             patch(
-                "digues_app.reports.catalog.render_catalog_pdf",
+                "gemapi_dev.reports.catalog.render_catalog_pdf",
                 return_value=pdf_bytes(),
             ),
         ]
@@ -162,7 +162,7 @@ class DisorderCatalogRouteTest(unittest.TestCase):
         register_routes(application)
         application.dependency_overrides[get_connection] = lambda: object()
         with patch(
-            "digues_app.reports.catalog.load_patrimoine_catalog",
+            "gemapi_dev.reports.catalog.load_patrimoine_catalog",
             side_effect=CatalogScopeNotFound("absent"),
         ):
             with http_client(application) as client:
@@ -207,7 +207,7 @@ class DisorderCatalogRouteTest(unittest.TestCase):
         self.assertEqual(systeme["label"], "Sans système d'endiguement")
 
     def test_routes_are_registered_and_legacy_routes_are_gone(self):
-        from digues_webapp.app import create_app
+        from gemapi_webapp.app import create_app
 
         paths = {route.path for route in create_app().routes}
         for path in (

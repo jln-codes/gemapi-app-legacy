@@ -6,6 +6,7 @@ const { tmpdir } = require('node:os');
 
 test('queue IndexedDB courante : ordre, réouverture, exclusivité et périmètre protégé', async ({ page }) => {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   const result = await page.evaluate(async () => {
     const name = `operations-${crypto.randomUUID()}`;
@@ -73,11 +74,11 @@ async function enqueue(page, value, designation) {
 }
 
 test.describe('replay réel PostgreSQL et navigateur', () => {
-  test.skip(process.env.DIGUES_E2E_OCC !== '1', 'Requires disposable PostGIS');
+  test.skip(process.env.GEMAPI_E2E_OCC !== '1', 'Requires disposable PostGIS');
   test('arrêt complet du navigateur : profil persistant et reprise offline', async ({ request, baseURL }) => {
     test.setTimeout(120000);
     const f = await fixture(request);
-    const profile = mkdtempSync(join(tmpdir(), 'digues-operations-profile-'));
+    const profile = mkdtempSync(join(tmpdir(), 'gemapi-operations-profile-'));
     let context = await chromium.launchPersistentContext(profile, { baseURL, headless: true });
     try {
       const page = await context.newPage(); await page.goto('/base'); await ready(page);

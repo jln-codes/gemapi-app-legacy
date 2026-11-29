@@ -5,8 +5,8 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 from pydantic import ValidationError
-from digues_webapp.models import VegetationCreate, VegetationUpdate
-from digues_webapp.app import create_app
+from gemapi_webapp.models import VegetationCreate, VegetationUpdate
+from gemapi_webapp.app import create_app
 
 FRONT = Path(__file__).resolve().parents[1] / 'frontend'
 

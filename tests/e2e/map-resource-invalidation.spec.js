@@ -16,7 +16,7 @@ function collection(features) {
 
 async function publishRemoteMutation(page, resource, action, ids) {
   await page.evaluate(({ resourceName, mutationAction, mutationIds }) => {
-    const channel = new BroadcastChannel("digues-app:inter-page");
+    const channel = new BroadcastChannel("gemapi-dev:inter-page");
     channel.postMessage({
       type: "resource-mutated",
       source: "data",

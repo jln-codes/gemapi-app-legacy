@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
-const fixture = process.env.DIGUES_INT2_FIXTURE
-  ? JSON.parse(fs.readFileSync(process.env.DIGUES_INT2_FIXTURE, 'utf8')) : null;
+const fixture = process.env.GEMAPI_INT2_FIXTURE
+  ? JSON.parse(fs.readFileSync(process.env.GEMAPI_INT2_FIXTURE, 'utf8')) : null;
 test.skip(!fixture, 'Requires tests.run_postgres webapp.tests.test_int2_browser_postgres');
 test.setTimeout(120000);
 test.use({actionTimeout:15000});
@@ -132,7 +132,7 @@ test('real service worker, package interruption/resume, Leaflet offline and shel
   await expect(page.locator('#map')).toBeVisible();
   await expect.poll(() => page.locator('#map .leaflet-tile-loaded').count()).toBeGreaterThan(0);
   const precache = await page.evaluate(async () => {
-    const shell = (await caches.keys()).find(name => name.startsWith('digues-shell-'));
+    const shell = (await caches.keys()).find(name => name.startsWith('gemapi-shell-'));
     return (await (await caches.open(shell)).keys()).map(request => new URL(request.url).pathname);
   });
   for (const module of ['sirs-photo-transfer','disorder-related-objects','offline-basemap-ui','basemap-selector','business-context'])
@@ -208,9 +208,9 @@ test('expired lease and changed identity refuse local tiles without purging pack
   // Expire the captured lease clock; the timer has not yet run. isActive must fence immediately.
   await page.evaluate(() => { window.__realNow=Date.now; Date.now=()=>__realNow()+10*86400000; });
   expect(await page.evaluate(async url=>(await fetch(url)).status,local)).toBe(403);
-  await page.evaluate(() => { Date.now=__realNow; localStorage.setItem('digues-app:identity-signal-v1','different-account'); });
+  await page.evaluate(() => { Date.now=__realNow; localStorage.setItem('gemapi-dev:identity-signal-v1','different-account'); });
   expect(await page.evaluate(async url=>(await fetch(url)).status,local)).toBe(403);
-  expect((await page.evaluate(()=>caches.keys())).some(name=>name.startsWith('digues-basemap-package-'))).toBe(true);
+  expect((await page.evaluate(()=>caches.keys())).some(name=>name.startsWith('gemapi-basemap-package-'))).toBe(true);
 });
 
 test('real admin cache route, controller lifecycle, CSRF and revision', async ({ page, baseURL }) => {
@@ -234,7 +234,7 @@ test('real admin cache route, controller lifecycle, CSRF and revision', async ({
     const original=await (await fetch(endpoint)).json();
     const body={expected_revision:original.status.revision, global_settings:{warning_percent:20}};
     const denied=await fetch(endpoint,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const options={method:'PATCH',headers:{'Content-Type':'application/json','X-Digues-CSRF':'1'},body:JSON.stringify(body)};
+    const options={method:'PATCH',headers:{'Content-Type':'application/json','X-Gemapi-CSRF':'1'},body:JSON.stringify(body)};
     const ok=await fetch(endpoint,options), stale=await fetch(endpoint,options);
     const next=await (await fetch(endpoint)).json();
     return {denied:denied.status,ok:ok.status,stale:stale.status,warning:next.status.global.warning_percent, serialized:JSON.stringify(next)};
@@ -420,7 +420,7 @@ test('offline package UI and logout preserve storage but revoke the previous own
   expect(await page.evaluate(async()=>{
     const store=OfflineBasemapStore.createStore(); return (await store.list(BusinessRuntime.context.key)).length;
   })).toBe(0);
-  expect((await page.evaluate(()=>caches.keys())).some(name=>name.startsWith('digues-basemap-package-'))).toBe(true);
+  expect((await page.evaluate(()=>caches.keys())).some(name=>name.startsWith('gemapi-basemap-package-'))).toBe(true);
 });
 
 test('manual Polygon drawing and unsaved relations survive basemap changes', async ({page})=>{

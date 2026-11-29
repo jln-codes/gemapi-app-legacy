@@ -1298,7 +1298,7 @@
       }
     }
 
-    eventTarget.addEventListener("digues-app:open-entity", (event) => {
+    eventTarget.addEventListener("gemapi-dev:open-entity", (event) => {
       open(
         event.detail?.entityClass,
         event.detail?.entityId,
@@ -1364,7 +1364,7 @@
       event.preventDefault();
       event.returnValue = "";
     });
-    globalThis.addEventListener?.("digues-app:context-closed", () => {
+    globalThis.addEventListener?.("gemapi-dev:context-closed", () => {
       const wasOpen = !panel.hidden;
       removeFormView();
       litCharacteristics?.dispose(); litCharacteristics = null; litIntent = null;

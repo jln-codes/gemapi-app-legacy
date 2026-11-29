@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from digues_webapp.vigicrues import (
+from gemapi_webapp.vigicrues import (
     HUBEAU_OBSERVATIONS_URL,
     HUBEAU_STATIONS_URL,
     VIGICRUES_STATIONS_REDIRECT_URL,
@@ -30,7 +30,7 @@ from digues_webapp.vigicrues import (
 )
 
 try:
-    from digues_webapp.app import FRONTEND_DIRECTORY, app
+    from gemapi_webapp.app import FRONTEND_DIRECTORY, app
 except ModuleNotFoundError as exc:
     if exc.name != "fastapi":
         raise
@@ -445,7 +445,7 @@ class VigicruesServiceTest(unittest.TestCase):
     def test_service_uses_database_territory_and_returns_geojson(self):
         client = FakeVigicruesClient()
         with patch(
-            "digues_webapp.vigicrues.fetch_territoire_administratif",
+            "gemapi_webapp.vigicrues.fetch_territoire_administratif",
             return_value=TERRITORY,
         ) as fetch_territory:
             result = fetch_vigicrues_stations(
@@ -470,7 +470,7 @@ class VigicruesServiceTest(unittest.TestCase):
     def test_daily_cache_reuses_dataset_then_rolls_to_next_day(self):
         client = FakeVigicruesClient()
         with patch(
-            "digues_webapp.vigicrues.fetch_territoire_administratif",
+            "gemapi_webapp.vigicrues.fetch_territoire_administratif",
             return_value=TERRITORY,
         ):
             first = fetch_vigicrues_territorial_dataset(
@@ -501,7 +501,7 @@ class VigicruesServiceTest(unittest.TestCase):
 
         client = SlowClient()
         with patch(
-            "digues_webapp.vigicrues.fetch_territoire_administratif",
+            "gemapi_webapp.vigicrues.fetch_territoire_administratif",
             return_value=TERRITORY,
         ):
             with ThreadPoolExecutor(max_workers=2) as executor:
@@ -527,7 +527,7 @@ class VigicruesServiceTest(unittest.TestCase):
         changed["features"][0]["geometry"]["coordinates"][0][1][0] = 3.1
         client = FakeVigicruesClient()
         with patch(
-            "digues_webapp.vigicrues.fetch_territoire_administratif",
+            "gemapi_webapp.vigicrues.fetch_territoire_administratif",
             side_effect=[TERRITORY, changed],
         ):
             first = fetch_vigicrues_territorial_dataset(
@@ -687,13 +687,13 @@ class VigicruesEndpointTest(unittest.TestCase):
             if route.path == "/api/hydrometrie/sites"
         )
         from fastapi import HTTPException
-        from digues_webapp.hydrometry import fetch_hydrometric_sites
+        from gemapi_webapp.hydrometry import fetch_hydrometric_sites
 
         with self.assertRaises(HTTPException) as denied:
             route.endpoint()
         self.assertEqual(denied.exception.status_code, 403)
         connection = FakeConnection()
-        with patch("digues_webapp.hydrometry.fetch_hydrometric_territorial_dataset",
+        with patch("gemapi_webapp.hydrometry.fetch_hydrometric_territorial_dataset",
                    return_value={"sites": [], "cache_date": "2026-09-07"}) as fetch_sites:
             self.assertEqual(fetch_hydrometric_sites(connection), {
                 "type": "FeatureCollection", "features": [], "cache_date": "2026-09-07"})

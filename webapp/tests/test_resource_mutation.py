@@ -255,8 +255,8 @@ assert.deepEqual(payload, {
   aspects: ["attributes", "geometry"],
 });
 assert.deepEqual(await mapA.controller.requestHeaders(), {
-  "X-Digues-App-Client-Id": await mapA.controller.getClientId(),
-  "X-Digues-App-Instance-Id": "map-a",
+  "X-Gemapi-Client-Id": await mapA.controller.getClientId(),
+  "X-Gemapi-Instance-Id": "map-a",
 });
 assert.equal(mapA.received.length, 0);
 assert.deepEqual(mapB.received, [payload]);

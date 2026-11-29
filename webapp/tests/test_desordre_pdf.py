@@ -14,16 +14,16 @@ from uuid import uuid4
 from fastapi import FastAPI
 from PIL import Image
 
-from digues_app.reports.disorder_sheet import (
+from gemapi_dev.reports.disorder_sheet import (
     DisorderMapContext,
     DisorderObservation,
     DisorderPhoto,
     build_disorder_sheet,
     DisorderSheetData,
 )
-from digues_app.reports.repository import DisorderSheetNotFound
-from digues_webapp.database import get_connection
-from digues_webapp.desordre_pdf import register_routes
+from gemapi_dev.reports.repository import DisorderSheetNotFound
+from gemapi_webapp.database import get_connection
+from gemapi_webapp.desordre_pdf import register_routes
 from webapp.tests.http_fixture import http_client
 
 
@@ -87,17 +87,17 @@ class DisorderPdfRouteTest(unittest.TestCase):
         application.dependency_overrides[get_connection] = lambda: connection
         patches = [
             patch(
-                "digues_app.reports.repository.load_disorder_sheet",
+                "gemapi_dev.reports.repository.load_disorder_sheet",
                 return_value=sheet,
             ),
             patch(
-                "digues_app.reports.map.render_map_image",
+                "gemapi_dev.reports.map.render_map_image",
                 return_value=image_bytes((120, 90)),
             ),
         ]
         if storage is not None:
             patches.append(
-                patch("digues_webapp.desordre_pdf.get_media_storage", return_value=storage)
+                patch("gemapi_webapp.desordre_pdf.get_media_storage", return_value=storage)
             )
         for item in patches:
             item.start()
@@ -124,7 +124,7 @@ class DisorderPdfRouteTest(unittest.TestCase):
         register_routes(application)
         application.dependency_overrides[get_connection] = lambda: object()
         with patch(
-            "digues_app.reports.repository.load_disorder_sheet",
+            "gemapi_dev.reports.repository.load_disorder_sheet",
             side_effect=DisorderSheetNotFound(str(disorder_id)),
         ):
             with http_client(application) as client:
@@ -183,7 +183,7 @@ class DisorderPdfRouteTest(unittest.TestCase):
         self.assertTrue(response.content.startswith(b"%PDF-"))
 
     def test_route_is_registered_on_the_application(self):
-        from digues_webapp.app import create_app
+        from gemapi_webapp.app import create_app
 
         paths = {route.path for route in create_app().routes}
         self.assertIn("/api/desordres/{desordre_id}/pdf", paths)

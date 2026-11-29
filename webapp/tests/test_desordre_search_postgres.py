@@ -6,19 +6,19 @@ from uuid import uuid4
 
 import psycopg
 
-from digues_app.target.database import PostgreSQLConfig, initialize_schema
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection
+from gemapi_dev.target.database import PostgreSQLConfig, initialize_schema
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection
 from webapp.tests.test_equipement_mesure_postgres import http_client
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class DesordreSearchPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.previous = os.environ.get("LEGACY_SINGLE_DATABASE_ENABLED")
         os.environ["LEGACY_SINGLE_DATABASE_ENABLED"] = "true"
-        cls.dsn = os.environ["DIGUES_OCC_TEST_DSN"]
+        cls.dsn = os.environ["GEMAPI_OCC_TEST_DSN"]
         initialize_schema(PostgreSQLConfig(dsn=cls.dsn), business_crs=3950)
         cls.token = uuid4().hex[:10]
         cls.systeme, cls.digue, cls.troncon = uuid4(), uuid4(), uuid4()

@@ -2,14 +2,14 @@ import json
 import unittest
 from unittest.mock import patch
 
-from digues_webapp.ai import (
+from gemapi_webapp.ai import (
     AiChatResult,
     AiExternalSource,
     EXTERNAL_SOURCES_TOOL_NAME,
     _run_external_tool,
 )
-from digues_webapp.app import app
-from digues_webapp.models import AiChatRequest
+from gemapi_webapp.app import app
+from gemapi_webapp.models import AiChatRequest
 
 
 LEGIFRANCE_RESULT = {
@@ -41,7 +41,7 @@ class LegifranceAiIntegrationTest(unittest.TestCase):
             },
         }
         with patch(
-            "digues_webapp.ai.search_external_sources", return_value=LEGIFRANCE_RESULT
+            "gemapi_webapp.ai.search_external_sources", return_value=LEGIFRANCE_RESULT
         ) as search:
             name, result, sources = _run_external_tool(tool_call)
         search.assert_called_once_with("article R. 214-1")
@@ -64,14 +64,14 @@ class LegifranceAiIntegrationTest(unittest.TestCase):
         )
         with (
             patch(
-                "digues_webapp.app.chat_with_mistral",
+                "gemapi_webapp.app.chat_with_mistral",
                 return_value=AiChatResult(
                     answer="Réponse juridique.",
                     executed_queries=("SELECT 1",),
                     external_sources=(source,),
                 ),
             ),
-            patch("digues_webapp.app.get_ai_schema_context", return_value="schema"),
+            patch("gemapi_webapp.app.get_ai_schema_context", return_value="schema"),
         ):
             response = endpoint(AiChatRequest(message="Quelle obligation ?"))
         self.assertEqual(response["external_sources"], [{

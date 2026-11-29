@@ -97,7 +97,7 @@ def main():
             if os.getenv("GEMAPI_TEST_ABSOLUTE_SECONDS"):
                 env["AUTH_ABSOLUTE_SECONDS"] = os.environ["GEMAPI_TEST_ABSOLUTE_SECONDS"]
                 env["AUTH_IDLE_SECONDS"] = env["AUTH_ABSOLUTE_SECONDS"]
-            server=subprocess.Popen([sys.executable,"-m","uvicorn","digues_webapp.app:app","--fd",str(listener.fileno()),
+            server=subprocess.Popen([sys.executable,"-m","uvicorn","gemapi_webapp.app:app","--fd",str(listener.fileno()),
                                      "--no-access-log"],cwd=ROOT,env=env,pass_fds=(listener.fileno(),))
             try:
                 for _ in range(30):

@@ -20,7 +20,7 @@ test.beforeAll(async () => {
   const {createLidarDistribution} = await import('../../services/plan-ign-raster/lidar-distribution.mjs');
   const {loadCacheProducts} = await import('../../services/plan-ign-raster/cache-products.mjs');
   const {pathToFileURL} = require('node:url');
-  const catalogue = await loadCacheProducts(pathToFileURL(require('node:path').resolve('webapp/backend/digues_webapp/cartographic_caches.json')));
+  const catalogue = await loadCacheProducts(pathToFileURL(require('node:path').resolve('webapp/backend/gemapi_webapp/cartographic_caches.json')));
   distribution = createLidarDistribution({getBlock(){throw new Error('No real acquisition in browser tests');}},
     catalogue.products.get('ign-lidar-hd-mnt'));
 });
@@ -215,7 +215,7 @@ test('Carte keeps LiDAR above changing basemaps and reuses numeric blocks offlin
   expect(counters.read).toBe(1);
   await page.evaluate(async () => {
     const connection = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('digues-app-basemap-packages', 2);
+      const request = indexedDB.open('gemapi-dev-basemap-packages', 2);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -333,7 +333,7 @@ test('standalone PWA settings host the same basemap choices without a floating p
   await page.goto('/dev/lidar');
   await page.evaluate(async () => {
     await new Promise((resolve, reject) => {
-      const request = indexedDB.open('digues-app-basemap-packages', 1);
+      const request = indexedDB.open('gemapi-dev-basemap-packages', 1);
       request.onupgradeneeded = () => {
         request.result.createObjectStore('packages', { keyPath: 'id' });
         request.result.createObjectStore('pointers', { keyPath: 'key' });
@@ -358,7 +358,7 @@ test('standalone PWA settings host the same basemap choices without a floating p
   await expect(page.locator('.backend-status-panel')).toContainText('0 tronçons');
   await page.getByRole('button', {name:'Fermer le message',exact:true}).click();
   await expect.poll(() => page.evaluate(async () => {
-    const request = indexedDB.open('digues-app-basemap-packages');
+    const request = indexedDB.open('gemapi-dev-basemap-packages');
     return new Promise((resolve, reject) => {
       request.onsuccess = () => {
         const stores = [...request.result.objectStoreNames].sort();

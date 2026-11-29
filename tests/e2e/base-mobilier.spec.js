@@ -354,7 +354,7 @@ for (const item of [CASES[0], CASES[2], CASES[3]]) {
     });
     await page.locator(`#data-view-result-body [data-entity-class="${item.classId}"]`).click();
     await requestStarted;
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('digues-app:context-closed')));
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('gemapi-dev:context-closed')));
     const response = page.waitForResponse(candidate => candidate.url().endsWith(`${item.endpoint}/${item.id}`));
     release();
     await response;

@@ -26,7 +26,7 @@ function form(page){return page.locator('#data-troncons-editor-form');}
 function view(page){return page.locator('#data-troncons-editor');}
 async function open(page,surface){
  if(surface==='carte'){await ready(page);await page.evaluate(id=>MapEntityNavigation.open('troncons',id),T);}
- else{await page.goto('/base');await expect(page.locator('main')).toHaveJSProperty('inert',false);await page.evaluate(id=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',{detail:{entityClass:'troncons',entityId:id,source:'home',entities:[]}})),T);await page.locator('#data-entity-detail-edit').click();}
+ else{await page.goto('/base');await expect(page.locator('main')).toHaveJSProperty('inert',false);await page.evaluate(id=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',{detail:{entityClass:'troncons',entityId:id,source:'home',entities:[]}})),T);await page.locator('#data-entity-detail-edit').click();}
  await expect(form(page).locator('[name=type_physique_id]')).toHaveValue('BERGE');
 }
 async function signature(page){return view(page).evaluate(el=>({shell:[...el.children].map(n=>n.className),
@@ -35,7 +35,7 @@ async function signature(page){return view(page).evaluate(el=>({shell:[...el.chi
  headers:el.querySelectorAll(':scope > .entity-form__header').length,tabs:[...el.querySelectorAll(':scope > .entity-form__tabs > button')].map(n=>({name:n.textContent,selected:n.getAttribute('aria-selected')}))}));}
 for(const surface of ['carte','base'])test(`annulations successives du Tronçon ${surface}`,async({context,page})=>{
  test.setTimeout(90000);page.on('dialog',d=>d.accept());const state=await setup(context);const before=JSON.stringify(state.records.troncons[0]);await open(page,surface);
- const initial=await signature(page),artifacts=process.env.DIGUES_TRONCON_UX_ARTIFACTS||'audits/digues-troncon-ux-03/before';fs.mkdirSync(artifacts,{recursive:true});
+ const initial=await signature(page),artifacts=process.env.GEMAPI_TRONCON_UX_ARTIFACTS||'audits/gemapi-troncon-ux-03/before';fs.mkdirSync(artifacts,{recursive:true});
  await page.screenshot({path:artifacts+'/'+surface+'-edit.png'});
  for(let round=0;round<2;round++){
   await form(page).locator('[name=commentaire]').fill('Brouillon abandonné '+round);
@@ -113,7 +113,7 @@ for(const width of [1440,390])test(`dessin physique, annulations et gestion déd
  await expect(dialog.getByRole('heading',{name:'Synthèse',exact:true})).toBeVisible();
  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
- const folder=process.env.DIGUES_TRONCON_UX_ARTIFACTS||'audits/digues-troncon-ux-03/after';fs.mkdirSync(folder,{recursive:true});
+ const folder=process.env.GEMAPI_TRONCON_UX_ARTIFACTS||'audits/gemapi-troncon-ux-03/after';fs.mkdirSync(folder,{recursive:true});
  await page.screenshot({path:`${folder}/gestion-${width}.png`});await dialog.locator('.entity-form__header [data-role=close]').click();
  await page.locator('#data-entity-detail-edit').click();await page.screenshot({path:`${folder}/ordinaire-${width}.png`});
  expect(state.writes).toEqual([]);expect(state.referenceWrites).toEqual([]);
@@ -157,7 +157,7 @@ test('le GPS du Tronçon édite le brouillon physique et son annulation le prés
  await view(page).locator(':scope > .entity-form__body > .entity-form__actions > [data-role=cancel]').click();
  await page.locator('#data-entity-detail-edit').click();expect(await signature(page)).toEqual(initial);
  await form(page).locator('[data-section=geometry]').scrollIntoViewIfNeeded();
- const folder=process.env.DIGUES_TRONCON_UX_ARTIFACTS||'audits/digues-troncon-ux-03/after';fs.mkdirSync(folder,{recursive:true});
+ const folder=process.env.GEMAPI_TRONCON_UX_ARTIFACTS||'audits/gemapi-troncon-ux-03/after';fs.mkdirSync(folder,{recursive:true});
  await page.screenshot({path:folder+'/geometry-edit.png'});
  expect(state.writes).toEqual([]);expect(state.referenceWrites).toEqual([]);
 });
@@ -174,7 +174,7 @@ test('consultation spécialisée lecteur et destruction lors du changement de co
  const calc=dialog.getByRole('form',{name:'Localiser par abscisse',exact:true});
  await expect(calc.getByLabel('Abscisse curviligne (m)')).toBeEnabled();
  await calc.getByRole('button',{name:'Calculer',exact:true}).click();await expect(dialog).toContainText('Position :');
- await page.evaluate(()=>dispatchEvent(new CustomEvent('digues-app:context-closed')));await expect(dialog).toHaveCount(0);
+ await page.evaluate(()=>dispatchEvent(new CustomEvent('gemapi-dev:context-closed')));await expect(dialog).toHaveCount(0);
  expect(state.referenceWrites).toEqual([]);expect(state.writes).toEqual([]);
 });
 

@@ -13,11 +13,11 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from digues_app.control.auth import UserIdentity
-from digues_webapp import admin_basemap_caches as caches, auth
-from digues_webapp.app import create_app
-from digues_webapp.basemap_catalog import load_basemap_catalog
-from digues_webapp.cartographic_cache_catalog import load_cache_products
+from gemapi_dev.control.auth import UserIdentity
+from gemapi_webapp import admin_basemap_caches as caches, auth
+from gemapi_webapp.app import create_app
+from gemapi_webapp.basemap_catalog import load_basemap_catalog
+from gemapi_webapp.cartographic_cache_catalog import load_cache_products
 
 GIB = 1024**3
 

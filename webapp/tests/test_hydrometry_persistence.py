@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from digues_webapp.hydrometry import (
+from gemapi_webapp.hydrometry import (
     DISCOVERY_CACHE_PAYLOAD_SCHEMA_VERSION,
     HydrometryServiceUnavailableError,
     _acquire_discovery_lock,
@@ -186,11 +186,11 @@ class DiscoveryPersistenceTest(unittest.TestCase):
     def fetch(self, builder):
         with (
             patch(
-                "digues_webapp.hydrometry.fetch_territoire_administratif",
+                "gemapi_webapp.hydrometry.fetch_territoire_administratif",
                 return_value=self.territory,
             ),
             patch(
-                "digues_webapp.hydrometry.build_daily_discovery_selection",
+                "gemapi_webapp.hydrometry.build_daily_discovery_selection",
                 side_effect=builder,
             ) as build,
         ):
@@ -275,15 +275,15 @@ class DiscoveryPersistenceTest(unittest.TestCase):
         try:
             with (
                 patch(
-                    "digues_webapp.hydrometry._acquire_discovery_lock",
+                    "gemapi_webapp.hydrometry._acquire_discovery_lock",
                     side_effect=acquire,
                 ),
                 patch(
-                    "digues_webapp.hydrometry.fetch_territoire_administratif",
+                    "gemapi_webapp.hydrometry.fetch_territoire_administratif",
                     return_value=self.territory,
                 ),
                 patch(
-                    "digues_webapp.hydrometry.build_daily_discovery_selection",
+                    "gemapi_webapp.hydrometry.build_daily_discovery_selection",
                     side_effect=AssertionError("rebuild concurrent"),
                 ) as build,
                 self.assertRaises(HydrometryServiceUnavailableError),
@@ -306,33 +306,33 @@ class DiscoveryPersistenceTest(unittest.TestCase):
             (
                 "topage",
                 lambda stack: stack.enter_context(
-                    patch("digues_webapp.hydrometry.TOPAGE_VERSION", "2027")
+                    patch("gemapi_webapp.hydrometry.TOPAGE_VERSION", "2027")
                 ),
             ),
             (
                 "algorithm",
                 lambda stack: stack.enter_context(patch(
-                    "digues_webapp.hydrometry.DISCOVERY_ALGORITHM_VERSION", "v-next"
+                    "gemapi_webapp.hydrometry.DISCOVERY_ALGORITHM_VERSION", "v-next"
                 )),
             ),
             (
                 "topology_algorithm",
                 lambda stack: stack.enter_context(patch(
-                    "digues_webapp.hydrometry.TOPOLOGY_ALGORITHM_VERSION",
+                    "gemapi_webapp.hydrometry.TOPOLOGY_ALGORITHM_VERSION",
                     "topology-next",
                 )),
             ),
             (
                 "attachment_policy",
                 lambda stack: stack.enter_context(patch(
-                    "digues_webapp.hydrometry.ATTACHMENT_POLICY_ID",
+                    "gemapi_webapp.hydrometry.ATTACHMENT_POLICY_ID",
                     "attachment-next",
                 )),
             ),
             (
                 "policy",
                 lambda stack: stack.enter_context(patch(
-                    "digues_webapp.hydrometry.ACTIVITY_POLICY_ID", "policy-next"
+                    "gemapi_webapp.hydrometry.ACTIVITY_POLICY_ID", "policy-next"
                 )),
             ),
         ]
@@ -367,9 +367,9 @@ class DiscoveryPersistenceTest(unittest.TestCase):
         new_payload = discovery_payload(self.territory)
         new_payload["identity"] = _discovery_identity(self.territory, new_date)
         with (
-            patch("digues_webapp.hydrometry.fetch_territoire_administratif", return_value=self.territory),
+            patch("gemapi_webapp.hydrometry.fetch_territoire_administratif", return_value=self.territory),
             patch(
-                "digues_webapp.hydrometry.build_daily_discovery_selection",
+                "gemapi_webapp.hydrometry.build_daily_discovery_selection",
                 return_value=new_payload,
             ) as build,
         ):
@@ -470,11 +470,11 @@ class DiscoveryPersistenceTest(unittest.TestCase):
 
         with (
             patch(
-                "digues_webapp.hydrometry.fetch_territoire_administratif",
+                "gemapi_webapp.hydrometry.fetch_territoire_administratif",
                 return_value=self.territory,
             ),
             patch(
-                "digues_webapp.hydrometry.build_daily_discovery_selection",
+                "gemapi_webapp.hydrometry.build_daily_discovery_selection",
                 side_effect=builder,
             ) as build,
         ):

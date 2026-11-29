@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 import unittest
 from unittest.mock import patch
 
-from digues_webapp.hydrometry import (
+from gemapi_webapp.hydrometry import (
     BoundaryEvent,
     HydrometryClient,
     HydrometryServiceUnavailableError,
@@ -402,11 +402,11 @@ class CacheSeparationTest(unittest.TestCase):
         payload = {"identity": {}, "sites": []}
         with (
             patch(
-                "digues_webapp.hydrometry.fetch_territoire_administratif",
+                "gemapi_webapp.hydrometry.fetch_territoire_administratif",
                 side_effect=[first, first, second],
             ),
             patch(
-                "digues_webapp.hydrometry.build_daily_discovery_selection",
+                "gemapi_webapp.hydrometry.build_daily_discovery_selection",
                 return_value=payload,
             ) as build,
         ):
@@ -419,7 +419,7 @@ class CacheSeparationTest(unittest.TestCase):
         discovery = {"identity": {"territory_fingerprint": "fp"}, "sites": []}
         payload = {"kind": "hydrometric_observations"}
         with patch(
-            "digues_webapp.hydrometry.build_observation_dataset",
+            "gemapi_webapp.hydrometry.build_observation_dataset",
             return_value=payload,
         ) as build:
             fetch_hydrometric_observations(discovery, day_provider=lambda: date(2026, 10, 2))

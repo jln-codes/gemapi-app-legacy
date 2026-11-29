@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import unittest
 import zipfile
 
-from digues_app.crs import EPSG_2154, EPSG_3950
+from gemapi_dev.crs import EPSG_2154, EPSG_3950
 
-from digues_webapp.app import app
-from digues_webapp.territoire_import import (
+from gemapi_webapp.app import app
+from gemapi_webapp.territoire_import import (
     MAX_TERRITORY_UPLOAD_BYTES,
     MAX_TERRITORY_ZIP_ENTRIES,
     MAX_TERRITORY_ZIP_UNCOMPRESSED_BYTES,

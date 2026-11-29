@@ -1,5 +1,5 @@
 const buildId = new URL(self.location.href).searchParams.get("v") || "dev";
-importScripts("/static/js/offline-basemap-store.js");
+importScripts("/static/js/storage-names.js", "/static/js/offline-basemap-store.js");
 let localBasemapStore;
 const SHELL_CACHE = `gemapi-shell-${buildId}`;
 const NETWORK_TIMEOUT_MS = 10000;
@@ -92,6 +92,7 @@ const SHELL_URLS = [
   "/static/js/map-print.js",
   "/static/js/basemap.js",
   "/static/js/basemap-selector.js",
+  "/static/js/storage-names.js",
   "/static/js/offline-basemap-store.js",
   "/static/js/offline-basemap-download.js",
   "/static/js/offline-basemap-ui.js",
@@ -242,7 +243,7 @@ async function requestBasemapContext(clientId) {
       const key = event.data?.contextKey;
       resolve(typeof key === "string" && key.length <= 180 ? key : null);
     };
-    client.postMessage({ type: "DIGUES_BASEMAP_CONTEXT" }, [channel.port2]);
+    client.postMessage({ type: "GEMAPI_BASEMAP_CONTEXT" }, [channel.port2]);
   });
 }
 

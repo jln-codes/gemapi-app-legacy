@@ -359,7 +359,7 @@
     const connectivity = () => { void refresh(); };
     win.addEventListener?.("online", connectivity);
     win.addEventListener?.("offline", connectivity);
-    win.addEventListener?.("digues-app:network-state", connectivity);
+    win.addEventListener?.("gemapi-dev:network-state", connectivity);
     map.on("zoomend", updateScaleNotice);
     render();
 
@@ -381,7 +381,7 @@
         doc.removeEventListener("pointerdown", outside);
         win.removeEventListener?.("online", connectivity);
         win.removeEventListener?.("offline", connectivity);
-        win.removeEventListener?.("digues-app:network-state", connectivity);
+        win.removeEventListener?.("gemapi-dev:network-state", connectivity);
         map.off("zoomend", updateScaleNotice);
         clearActive();
         container.replaceChildren();

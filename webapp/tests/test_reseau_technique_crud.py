@@ -7,8 +7,8 @@ import unittest
 
 from pydantic import ValidationError
 
-from digues_webapp.app import create_app
-from digues_webapp.models import ReseauTechniqueCreate, ReseauTechniqueUpdate
+from gemapi_webapp.app import create_app
+from gemapi_webapp.models import ReseauTechniqueCreate, ReseauTechniqueUpdate
 
 
 PROJECT_DIRECTORY = Path(__file__).resolve().parents[2]

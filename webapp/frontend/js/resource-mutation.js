@@ -20,9 +20,9 @@
         || event.detail?.generation !== runtime.generation())) return;
     root.ResourceMutationController.retryInvalidations();
   };
-  root.addEventListener("digues-app:backend-reconnected", reconnect);
-  root.addEventListener("digues-app:context-closed", () => {
-    root.removeEventListener("digues-app:backend-reconnected", reconnect);
+  root.addEventListener("gemapi-dev:backend-reconnected", reconnect);
+  root.addEventListener("gemapi-dev:context-closed", () => {
+    root.removeEventListener("gemapi-dev:backend-reconnected", reconnect);
   }, { once: true });
 })(typeof globalThis !== "undefined" ? globalThis : this, function (Invalidation, Events) {
   "use strict";
@@ -130,8 +130,8 @@
       ready: identity.ready,
       getClientId: async () => localClientId || await identity.getId(),
       requestHeaders: async () => ({
-        "X-Digues-App-Client-Id": localClientId || await identity.getId(),
-        "X-Digues-App-Instance-Id": localInstanceId,
+        "X-Gemapi-Client-Id": localClientId || await identity.getId(),
+        "X-Gemapi-Instance-Id": localInstanceId,
       }),
       localInstanceId,
       publishMutation,

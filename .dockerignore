@@ -9,8 +9,8 @@
 !docker/
 !docker/entrypoint.sh
 !docker/build_requirements.py
-!digues_app/
-!digues_app/**
+!gemapi_dev/
+!gemapi_dev/**
 !webapp/
 !webapp/README.md
 !webapp/pyproject.toml

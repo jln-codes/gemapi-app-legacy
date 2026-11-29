@@ -2,7 +2,7 @@ from contextlib import contextmanager
 import unittest
 from unittest.mock import call, patch
 
-from digues_webapp.environment_tools import (
+from gemapi_webapp.environment_tools import (
     EnvironmentToolError,
     get_hydrometric_data,
     get_hydrometric_sites,
@@ -124,9 +124,9 @@ DATASET = {
 class EnvironmentToolsTest(unittest.TestCase):
     def cached_vigicrues(self):
         return (
-            patch("digues_webapp.environment_tools.open_ai_connection"),
+            patch("gemapi_webapp.environment_tools.open_ai_connection"),
             patch(
-                "digues_webapp.environment_tools.fetch_hydrometric_territorial_dataset",
+                "gemapi_webapp.environment_tools.fetch_hydrometric_territorial_dataset",
                 return_value=DATASET,
             ),
         )
@@ -173,7 +173,7 @@ class EnvironmentToolsTest(unittest.TestCase):
 
         factory.hydrometry_cache_factory = cache_factory
         with patch(
-            "digues_webapp.environment_tools.fetch_hydrometric_territorial_dataset",
+            "gemapi_webapp.environment_tools.fetch_hydrometric_territorial_dataset",
             return_value=DATASET,
         ) as fetch_dataset:
             result = get_hydrometric_sites(connection_factory=factory)
@@ -275,13 +275,13 @@ class EnvironmentToolsTest(unittest.TestCase):
             ],
         }
         with (
-            patch("digues_webapp.environment_tools.open_ai_connection") as connection,
+            patch("gemapi_webapp.environment_tools.open_ai_connection") as connection,
             patch(
-                "digues_webapp.environment_tools.fetch_precipitation_forecast_steps",
+                "gemapi_webapp.environment_tools.fetch_precipitation_forecast_steps",
                 return_value=steps,
             ) as fetch_steps,
             patch(
-                "digues_webapp.environment_tools.fetch_precipitations",
+                "gemapi_webapp.environment_tools.fetch_precipitations",
                 return_value=grid,
             ) as fetch_grid,
         ):
@@ -320,9 +320,9 @@ class EnvironmentToolsTest(unittest.TestCase):
             ],
         }
         with (
-            patch("digues_webapp.environment_tools.open_ai_connection"),
+            patch("gemapi_webapp.environment_tools.open_ai_connection"),
             patch(
-                "digues_webapp.environment_tools.fetch_precipitation_forecast_steps",
+                "gemapi_webapp.environment_tools.fetch_precipitation_forecast_steps",
                 return_value={
                     "forecast_steps": [{
                         "valid_time": "2026-09-08T00:00:00Z",
@@ -331,7 +331,7 @@ class EnvironmentToolsTest(unittest.TestCase):
                 },
             ),
             patch(
-                "digues_webapp.environment_tools.fetch_precipitations",
+                "gemapi_webapp.environment_tools.fetch_precipitations",
                 return_value=grid,
             ),
         ):

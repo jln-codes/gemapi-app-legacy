@@ -5,8 +5,8 @@ from unittest.mock import patch, MagicMock
 
 from fastapi.testclient import TestClient
 
-from digues_webapp.app import create_app
-from digues_webapp import session_database as db
+from gemapi_webapp.app import create_app
+from gemapi_webapp import session_database as db
 
 
 class SecurityHTTP(TestCase):
@@ -69,7 +69,7 @@ class SecurityHTTP(TestCase):
                 create_app()
 
     def test_technical_credentials_cannot_be_distributed(self):
-        from digues_webapp.auth import Authentication
+        from gemapi_webapp.auth import Authentication
         with patch.dict(os.environ, {
             'AUTH_DEPLOYMENT': 'demo', 'AUTH_DEMO_PREFILL': '1', 'AUTH_DEMO_LOGIN': 'public',
             'AUTH_DEMO_PASSWORD': 'public-example', 'DATABASE_URL': 'host=/socket dbname=fixture',

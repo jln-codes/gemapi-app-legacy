@@ -15,11 +15,11 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 import uvicorn
-from digues_webapp.app import create_app
+from gemapi_webapp.app import create_app
 from webapp.tests import test_api_read_postgres as read_fixture
 TRONCONS=read_fixture.TRONCONS
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster jetable requis')
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster jetable requis')
 class MaintenancePostgresTest(unittest.TestCase):
     setUpClass = classmethod(read_fixture.OptionalReadPostgresTest.setUpClass.__func__)
     cleanup_databases = classmethod(read_fixture.OptionalReadPostgresTest.cleanup_databases.__func__)
@@ -40,10 +40,10 @@ class MaintenancePostgresTest(unittest.TestCase):
                 self.assertTrue(server.started)
                 with httpx.Client(base_url=origin,timeout=10) as admin, httpx.Client(base_url=origin,timeout=10) as foreign:
                     for client,login in ((admin,'admin_alpha'),(foreign,'admin_beta')):
-                        self.assertEqual(client.post('/api/auth/login',json={'login':login,'password':self.password},headers={'Origin':origin,'X-Digues-CSRF':'1'}).status_code,200)
+                        self.assertEqual(client.post('/api/auth/login',json={'login':login,'password':self.password},headers={'Origin':origin,'X-Gemapi-CSRF':'1'}).status_code,200)
                     detail=self.url(0,f'troncons/{TRONCONS[0][0]}'); stream=self.url(0,'resource-events/stream')
                     self.assertEqual(admin.get(detail).status_code,200)
-                    from digues_app.target.business_version import BUSINESS_ACCESS_LOCK
+                    from gemapi_dev.target.business_version import BUSINESS_ACCESS_LOCK
                     with psycopg.connect(**{**self.params,'dbname':self.dbnames[0]},autocommit=True) as exclusive:
                         exclusive.execute('SELECT pg_advisory_lock(%s)',(BUSINESS_ACCESS_LOCK,))
                         r=admin.get(detail);self.assertEqual(r.status_code,503)
@@ -91,11 +91,11 @@ class MaintenancePostgresTest(unittest.TestCase):
                         self.assertEqual(admin.get(self.url(0,f'troncons/{uuid4()}')).status_code,404)
                         self.assertEqual(httpx.get(origin+detail).status_code,401)
                         # Simulate an unavailable destination only via its private profile.
-                        from digues_webapp.connection_profiles import resolve_profile
+                        from gemapi_webapp.connection_profiles import resolve_profile
                         original=resolve_profile
                         def unavailable(context,**kw):
                             result=original(context,**kw);result['host']='127.0.0.1';result['port']=1;result['connect_timeout']=1;return result
-                        with patch('digues_webapp.connection_profiles.resolve_profile',side_effect=unavailable):
+                        with patch('gemapi_webapp.connection_profiles.resolve_profile',side_effect=unavailable):
                             r=admin.get(detail);self.assertEqual(r.status_code,503)
                             self.assertNotIn('BUSINESS_DATABASE_MAINTENANCE',r.text)
                     finally:

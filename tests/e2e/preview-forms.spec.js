@@ -2,8 +2,8 @@
 
 // UX-LOCAL-1, niveau B : vrais contrôleurs Carte/Base sur serveur HTTP local
 // synthétique. Aucun stockage métier n'est modifié ; les écritures sont refusées.
-// Exécuter avec DIGUES_E2E_BASE_URL=http://127.0.0.1:8001,
-// DIGUES_E2E_GUARDED_HARNESS=true et DIGUES_FRONTEND_PREVIEW=true (~2 min).
+// Exécuter avec GEMAPI_E2E_BASE_URL=http://127.0.0.1:8001,
+// GEMAPI_E2E_GUARDED_HARNESS=true et GEMAPI_FRONTEND_PREVIEW=true (~2 min).
 const { expect, test } = require("@playwright/test");
 const { mkdirSync } = require("node:fs");
 const { fakeId, troncons, bornageTroncons } = require("./fixtures/frontend-preview-data.js");

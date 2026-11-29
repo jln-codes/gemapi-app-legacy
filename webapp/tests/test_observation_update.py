@@ -7,8 +7,8 @@ from uuid import uuid4
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from digues_webapp.models import ObservationUpdate
-from digues_webapp.queries import OBSERVATION_PARENTS, OBSERVATION_READ_PARENTS, update_observation
+from gemapi_webapp.models import ObservationUpdate
+from gemapi_webapp.queries import OBSERVATION_PARENTS, OBSERVATION_READ_PARENTS, update_observation
 from webapp.tests import test_observation_detail as detail_fixtures
 from webapp.tests.test_resource_versions import http_client
 from webapp.tests.test_web_references import Connection, Cursor
@@ -42,7 +42,7 @@ class ObservationUpdateContractTest(unittest.TestCase):
             row[index] = uuid4()
             identifier = uuid4()
             cursor = Cursor(fetchone_results=[tuple(row), (identifier,)])
-            with self.subTest(resource=resource), patch("digues_webapp.queries.fetch_observation", return_value={}):
+            with self.subTest(resource=resource), patch("gemapi_webapp.queries.fetch_observation", return_value={}):
                 update_observation(Connection(cursor), identifier, ObservationUpdate(designation=" Revue ", date=None))
                 read, write = cursor.executions
                 self.assertIn("FOR UPDATE", read[0])
@@ -70,19 +70,19 @@ class ObservationUpdateContractTest(unittest.TestCase):
             "old-suite", "old-urgency"
         )
         cursor = Cursor(fetchone_results=[row, (identifier,)])
-        with patch("digues_webapp.queries.fetch_observation", return_value={}):
+        with patch("gemapi_webapp.queries.fetch_observation", return_value={}):
             update_observation(Connection(cursor), identifier,
                                ObservationUpdate(suite_apporter_id="old-suite", urgence_id="old-urgency"))
         self.assertEqual(len(cursor.executions), 2)
         self.assertFalse(any("FROM public.ref_" in sql for sql, _ in cursor.executions))
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class ObservationUpdatePostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         detail_fixtures.ObservationDetailPostgresTest.setUpClass()
-        cls.dsn = os.environ["DIGUES_OCC_TEST_DSN"]
+        cls.dsn = os.environ["GEMAPI_OCC_TEST_DSN"]
 
     def setUp(self):
         detail_fixtures.ObservationDetailPostgresTest.setUp(self)

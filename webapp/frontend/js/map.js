@@ -721,7 +721,7 @@ function syncMapViewportUrl() {
   }
 }
 
-window.addEventListener("digues-app:url-mode-changed", syncMapViewportUrl);
+window.addEventListener("gemapi-dev:url-mode-changed", syncMapViewportUrl);
 window.addEventListener("storage", event => {
   if (event.key === window.BusinessRuntime?.urlModeKey) syncMapViewportUrl();
 });
@@ -1178,9 +1178,9 @@ function setTerritoireAdministratifState(collection) {
   };
   const signature = collection.gpsTerritoryUnknown ? undefined
     : JSON.stringify(territoireAdministratifGeoJSON.features[0]?.geometry || null);
-  if (window.DiguesGpsTerritoryKey !== signature) {
-    window.DiguesGpsTerritoryKey = signature;
-    window.dispatchEvent(new Event("digues-app:gps-territory-changed"));
+  if (window.GemapiGpsTerritoryKey !== signature) {
+    window.GemapiGpsTerritoryKey = signature;
+    window.dispatchEvent(new Event("gemapi-dev:gps-territory-changed"));
   }
 }
 
@@ -3669,7 +3669,7 @@ gpsCandidateAcceptButton.addEventListener("click", () => gpsCandidateController.
 gpsCandidateRetryButton.addEventListener("click", () => gpsCandidateController.retry());
 gpsCandidateCancelButton.addEventListener("click", cancelGpsCandidate);
 window.addEventListener("pagehide", cancelGpsCandidate);
-document.addEventListener("digues-app:header-capabilities", () => {
+document.addEventListener("gemapi-dev:header-capabilities", () => {
   if (!PwaGeolocation.isStandalone()) cancelGpsCandidate();
   syncGpsControls();
 });
@@ -4758,7 +4758,7 @@ function syncPwaSettingsAvailability() {
   else if (settingsHadFocus) legacySettingsMenu.querySelector("summary").focus();
   applyUserPositionPreference();
 }
-document.addEventListener("digues-app:header-capabilities", syncPwaSettingsAvailability);
+document.addEventListener("gemapi-dev:header-capabilities", syncPwaSettingsAvailability);
 syncPwaSettingsAvailability();
 
 pwaSettingsForm.addEventListener("invalid", () => {
@@ -6951,7 +6951,7 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   activeBusinessEditor.close();
 });
-window.addEventListener("digues-app:context-closed", () => {
+window.addEventListener("gemapi-dev:context-closed", () => {
   legacyEditorGeneration += 1;
   legacyEditorLoading = false;
   disorderRelatedObjectsController.clear();

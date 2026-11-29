@@ -19,8 +19,8 @@ RUN apt-get update \
 
 FROM system AS dependencies
 
-COPY pyproject.toml /build-metadata/digues-app.toml
-COPY webapp/pyproject.toml /build-metadata/digues-webapp.toml
+COPY pyproject.toml /build-metadata/gemapi-dev.toml
+COPY webapp/pyproject.toml /build-metadata/gemapi-webapp.toml
 COPY docker/build_requirements.py /build-metadata/build_requirements.py
 RUN python -m pip install "setuptools>=68" "wheel>=0.42,<1" \
     && python /build-metadata/build_requirements.py \
@@ -29,7 +29,7 @@ RUN python -m pip install "setuptools>=68" "wheel>=0.42,<1" \
 FROM dependencies AS app-wheels
 
 COPY pyproject.toml README.md ./
-COPY digues_app ./digues_app
+COPY gemapi_dev ./gemapi_dev
 COPY webapp/pyproject.toml webapp/setup.py webapp/README.md ./webapp/
 COPY webapp/backend ./webapp/backend
 COPY webapp/frontend ./webapp/frontend
@@ -41,7 +41,7 @@ ENV MPLCONFIGDIR=/tmp/matplotlib
 
 COPY --from=dependencies /opt/gemapi /opt/gemapi
 COPY --from=app-wheels /app-wheels /app-wheels
-RUN python -m pip install --no-deps --no-index --find-links=/app-wheels digues-app digues-webapp \
+RUN python -m pip install --no-deps --no-index --find-links=/app-wheels gemapi-dev gemapi-webapp \
     && python -m pip check \
     && python -c "from osgeo import gdal; assert gdal.VersionInfo(); import matplotlib.pyplot" \
     && chown -R appuser:appuser /tmp/matplotlib
@@ -58,4 +58,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=5 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5).read()"
 
 ENTRYPOINT ["/usr/local/bin/gemapi-entrypoint.sh"]
-CMD ["python", "-m", "uvicorn", "digues_webapp.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--lifespan", "on", "--no-access-log"]
+CMD ["python", "-m", "uvicorn", "gemapi_webapp.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--lifespan", "on", "--no-access-log"]

@@ -4,8 +4,8 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
-from digues_webapp.models import ObservationUpdate, PointDesordreUpdate, TronconUpdate
-from digues_webapp.queries import (
+from gemapi_webapp.models import ObservationUpdate, PointDesordreUpdate, TronconUpdate
+from gemapi_webapp.queries import (
     OBSERVATION_READ_PARENTS,
     ObservationNotFoundError,
     ObservationUpdateError,
@@ -117,7 +117,7 @@ class WebReferenceTest(unittest.TestCase):
         identifier = UUID("00000000-0000-0000-0000-000000000001")
         cursor = Cursor(fetchone_results=[(identifier,) + (None,) * (len(OBSERVATION_READ_PARENTS) + 1), (identifier,)])
         expected = {"id": str(identifier), "suite": "Complément"}
-        with patch("digues_webapp.queries.fetch_observation", return_value=expected):
+        with patch("gemapi_webapp.queries.fetch_observation", return_value=expected):
             result = update_observation(
                 Connection(cursor), identifier, ObservationUpdate(suite="  Complément  ")
             )
@@ -128,7 +128,7 @@ class WebReferenceTest(unittest.TestCase):
         self.assertEqual(params, ("Complément", identifier))
 
         clear_cursor = Cursor(fetchone_results=[(identifier,) + (None,) * (len(OBSERVATION_READ_PARENTS) + 1), (identifier,)])
-        with patch("digues_webapp.queries.fetch_observation", return_value=expected):
+        with patch("gemapi_webapp.queries.fetch_observation", return_value=expected):
             update_observation(
                 Connection(clear_cursor), identifier,
                 ObservationUpdate(suite_apporter_id=None),
@@ -164,7 +164,7 @@ class WebReferenceTest(unittest.TestCase):
             type_rive_id="ancienne-rive",
         )
 
-        with patch("digues_webapp.queries.fetch_troncon", return_value=expected):
+        with patch("gemapi_webapp.queries.fetch_troncon", return_value=expected):
             result = update_troncon(Connection(cursor), identifier, update)
 
         self.assertEqual(result, expected)
@@ -184,7 +184,7 @@ class WebReferenceTest(unittest.TestCase):
         ):
             with self.subTest(fields=update.model_fields_set):
                 cursor = Cursor(fetchone_results=[self.desordre_row, (self.desordre_id,)])
-                with patch("digues_webapp.queries.fetch_desordre", return_value=expected):
+                with patch("gemapi_webapp.queries.fetch_desordre", return_value=expected):
                     result = update_point_desordre(
                         Connection(cursor), self.desordre_id, update,
                     )
@@ -208,7 +208,7 @@ class WebReferenceTest(unittest.TestCase):
         )
         active = Cursor(fetchone_results=[active_row, (1,)])
         expected = {"type": "Feature", "properties": {"id": str(self.desordre_id)}}
-        with patch("digues_webapp.queries.fetch_desordre", return_value=expected):
+        with patch("gemapi_webapp.queries.fetch_desordre", return_value=expected):
             result = update_point_desordre(
                 Connection(active), self.desordre_id,
                 PointDesordreUpdate(categorie_desordre_id="nouvelle-categorie-active"),
@@ -236,7 +236,7 @@ class WebReferenceTest(unittest.TestCase):
                 update = PointDesordreUpdate(
                     commentaire="Commentaire modifié", **{field: current_value},
                 )
-                with patch("digues_webapp.queries.fetch_desordre", return_value=expected):
+                with patch("gemapi_webapp.queries.fetch_desordre", return_value=expected):
                     update_point_desordre(Connection(cursor), self.desordre_id, update)
                 self.assertFalse(any(
                     " AND valid" in query for query, _params in cursor.executions
@@ -260,7 +260,7 @@ class WebReferenceTest(unittest.TestCase):
                 if field == "type_desordre_id":
                     fetches.append((self.desordre_id,))
                 cursor = Cursor(fetchone_results=fetches)
-                with patch("digues_webapp.queries.fetch_desordre", return_value=expected):
+                with patch("gemapi_webapp.queries.fetch_desordre", return_value=expected):
                     result = update_point_desordre(
                         Connection(cursor), self.desordre_id,
                         PointDesordreUpdate(**{field: "nouvelle-reference-active"}),

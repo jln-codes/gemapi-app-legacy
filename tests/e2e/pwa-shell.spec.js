@@ -124,7 +124,7 @@ test("a controlled PWA recovers its missing shell cache and still updates atomic
         return { active: r.active?.scriptURL, waiting: r.waiting?.scriptURL || null };
       }, generation);
       expect(failed.active).toContain("v=N"); expect(failed.waiting).toBeNull();
-      await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["digues-shell-N"]);
+      await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["gemapi-shell-N"]);
       expect(await pendingData()).toEqual(originalPending);
       await context.setOffline(true);
       expect(await page.evaluate(async () => (await fetch("/static/css/modal.css")).text()))
@@ -134,21 +134,21 @@ test("a controlled PWA recovers its missing shell cache and still updates atomic
     generation = "N"; assetFailure = null;
 
     await page.evaluate(async () => {
-      const cache = await caches.open("digues-shell-N");
+      const cache = await caches.open("gemapi-shell-N");
       await cache.delete("/static/css/modal.css?v=N");
     });
 
     await page.evaluate(async () => {
       const active = (await navigator.serviceWorker.getRegistration()).active;
       const id = new URL(active.scriptURL).searchParams.get("v");
-      await caches.delete(`digues-shell-${id}`);
+      await caches.delete(`gemapi-shell-${id}`);
     });
     const recovered = await page.goto(`${origin}/carte`);
     expect(recovered.status()).toBe(200);
     await expect(page.locator("#generation")).toHaveText("N");
     await expect(page.locator("#ready")).toHaveText("ready");
-    expect(await page.evaluate(() => caches.keys())).toEqual(["digues-shell-N"]);
-    expect(await page.evaluate(async () => (await (await caches.open("digues-shell-N")).keys()).length)).toBe(0);
+    expect(await page.evaluate(() => caches.keys())).toEqual(["gemapi-shell-N"]);
+    expect(await page.evaluate(async () => (await (await caches.open("gemapi-shell-N")).keys()).length)).toBe(0);
 
     const cleanContext = await browser.newContext();
     try {
@@ -164,7 +164,7 @@ test("a controlled PWA recovers its missing shell cache and still updates atomic
     await expect.poll(() => page.evaluate(async () =>
       (await navigator.serviceWorker.getRegistration())?.waiting?.scriptURL.includes("v=N2") || false,
     )).toBe(true);
-    expect(await page.evaluate(() => caches.keys())).toEqual(["digues-shell-N", "digues-shell-N2"]);
+    expect(await page.evaluate(() => caches.keys())).toEqual(["gemapi-shell-N", "gemapi-shell-N2"]);
     // The server already renders N2 before the waiting worker takes control.
     // Observe the update-triggered reload before inspecting its cache and CSS.
     const updatedPage = page.waitForEvent("load");
@@ -175,9 +175,9 @@ test("a controlled PWA recovers its missing shell cache and still updates atomic
     await expect.poll(() => page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue("--modal-cache-generation").trim(),
     )).toBe('"N2"');
-    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["digues-shell-N2"]);
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["gemapi-shell-N2"]);
     expect(await page.evaluate(async () => {
-      const cache = await caches.open("digues-shell-N2");
+      const cache = await caches.open("gemapi-shell-N2");
       return Boolean(await cache.match("/static/css/modal.css?v=N2"));
     })).toBe(true);
 

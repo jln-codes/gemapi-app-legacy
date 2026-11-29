@@ -182,3 +182,7 @@ DEMO-02 livre sur `development` la candidate de Montagny en Lambert-93. Les troi
 | **Sélecteurs de cours d’eau** | Étudier le filtrage spatial des cours d’eau proposés dans les formulaires. Relever d’abord les règles, les candidats et le comportement de repli du plugin QGIS. | Faire valider le filtre et qualifier les choix proches, éloignés et dépourvus de géométrie de référence avant activation. |
 
 Le clone contient les GeoPackages, leurs exports SQL et les médias. Les reconstructions indépendantes, le projet QGIS, les essais web et la procédure de bascule sont décrits dans le [bilan local DEMO-02](../audits/GEMAPI-DEMO-02.md). Les services environnementaux, les réponses perdues après commit, la recette physique PWA et GPS, QGIS-02 à QGIS-04, INIT-10 et DEPLOY-01 gardent leurs propres critères de qualification.
+
+### GEMAPI-RENAME-01 — Nomenclature technique
+
+La distribution générale est `gemapi-dev` et le backend est distribué sous le nom `gemapi-webapp`. Les imports utilisent `gemapi_dev` et `gemapi_webapp`. Les clés de connexion, le modèle, le nom du projet Compose de chaque installation et l’identité des dossiers terrain sont indépendants de ces noms. La mise à jour d’une installation conserve son origine web, ses volumes, ses médias et sa configuration privée. [Procédure de mise à jour](GEMAPI-NOMENCLATURE.md)

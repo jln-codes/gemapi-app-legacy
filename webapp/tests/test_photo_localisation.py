@@ -4,7 +4,7 @@ import unittest
 import psycopg
 from uuid import uuid4
 from pydantic import ValidationError
-from digues_webapp.photo_localisation import CONTEXT_SQL, PhotoLocalisationUpdate
+from gemapi_webapp.photo_localisation import CONTEXT_SQL, PhotoLocalisationUpdate
 from webapp.tests import test_observation_detail as parents
 from webapp.tests.test_resource_versions import http_client
 
@@ -29,7 +29,7 @@ class PhotoLocalisationModelTest(unittest.TestCase):
                 PhotoLocalisationUpdate(**command)
 
 
-@unittest.skipUnless(os.getenv('DIGUES_OCC_TEST_DSN'), 'PostGIS local explicitement requis')
+@unittest.skipUnless(os.getenv('GEMAPI_OCC_TEST_DSN'), 'PostGIS local explicitement requis')
 class PhotoLocalisationPostgresTest(unittest.TestCase):
     def test_ouvrage_particulier_photo_uses_explicit_troncon_context(self):
         self.connection.execute(
@@ -53,7 +53,7 @@ class PhotoLocalisationPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         parents.ObservationDetailPostgresTest.setUpClass()
-        cls.dsn = os.environ['DIGUES_OCC_TEST_DSN']
+        cls.dsn = os.environ['GEMAPI_OCC_TEST_DSN']
 
     def setUp(self):
         parents.ObservationDetailPostgresTest.setUp(self)
@@ -85,18 +85,18 @@ class PhotoLocalisationPostgresTest(unittest.TestCase):
         from tests.postgres_safety import connect_test_database
         from tests.test_migration_core import source_fixture,IDS
         from scripts import prototype_native_migration as native
-        from digues_app.migration.core import prepare_core_migration
-        from digues_app.migration.source_inventory import digest
-        from digues_app.target.import_proof import ReceiptContext
-        from digues_webapp.database import get_connection,get_write_connection
-        admin=self.enterContext(connect_test_database('DIGUES_MULTIBASE_TEST_ADMIN_DSN',kind='admin',autocommit=True))
-        name='digues_occ_test_photo_c4_'+uuid4().hex[:8]
+        from gemapi_dev.migration.core import prepare_core_migration
+        from gemapi_dev.migration.source_inventory import digest
+        from gemapi_dev.target.import_proof import ReceiptContext
+        from gemapi_webapp.database import get_connection,get_write_connection
+        admin=self.enterContext(connect_test_database('GEMAPI_MULTIBASE_TEST_ADMIN_DSN',kind='admin',autocommit=True))
+        name='gemapi_occ_test_photo_c4_'+uuid4().hex[:8]
         admin.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(name)))
         self.addCleanup(lambda:admin.execute(sql.SQL('DROP DATABASE {} WITH (FORCE)').format(sql.Identifier(name))))
         dsn=make_conninfo(**{**conninfo_to_dict(self.dsn),'dbname':name})
         root=self.enterContext(tempfile.TemporaryDirectory(dir=Path('audits/troncons-c4')))
-        self.enterContext(patch.dict(os.environ,DIGUES_DIRECT_TEST_DSN=dsn,DIGUES_IMPORT_REPORT_ROOT=root))
-        self.connection=connect_test_database('DIGUES_DIRECT_TEST_DSN',autocommit=True);self.addCleanup(self.connection.close)
+        self.enterContext(patch.dict(os.environ,GEMAPI_DIRECT_TEST_DSN=dsn,GEMAPI_IMPORT_REPORT_ROOT=root))
+        self.connection=connect_test_database('GEMAPI_DIRECT_TEST_DSN',autocommit=True);self.addCleanup(self.connection.close)
         self.connection.execute('CREATE EXTENSION postgis');self.connection.execute('CREATE EXTENSION pgcrypto')
         identity,epoch,job=(uuid4() for _ in range(3))
         contract=native.initialize(self.connection,identity,epoch)
@@ -108,7 +108,7 @@ class PhotoLocalisationPostgresTest(unittest.TestCase):
         native.migrate(self.connection,prepared,documents,Path(root)/str(job),context=context,contract=contract)
         self.photo=UUID(IDS['photo_1']);self.url=f'/api/photos/{self.photo}'
         def database():
-            with connect_test_database('DIGUES_DIRECT_TEST_DSN',autocommit=True) as c:yield c
+            with connect_test_database('GEMAPI_DIRECT_TEST_DSN',autocommit=True) as c:yield c
         self.app.dependency_overrides[get_connection]=database
         self.app.dependency_overrides[get_write_connection]=database
 
@@ -171,7 +171,7 @@ class PhotoLocalisationPostgresTest(unittest.TestCase):
             self.assertEqual(loc['position_debut'],loc['geometry']); self.assertIsNone(loc['position_fin'])
 
     def test_optional_offline_reference_revision_is_atomic_and_idempotent(self):
-        from digues_webapp.reperage_references import system_graph
+        from gemapi_webapp.reperage_references import system_graph
         command=dict(mode='pr',**self.context,pr=200)
         with psycopg.connect(self.dsn) as reader:
             revision=system_graph(reader,self.troncon,self.system)['revision']
@@ -229,7 +229,7 @@ class PhotoLocalisationPostgresTest(unittest.TestCase):
                 response=client.get(f'/api/photos/{p}/localisation-options'); self.assertEqual(response.status_code,200,response.text)
 
     def test_base_uses_v2_labels_without_reinterpreting_history(self):
-        from digues_webapp.data_views import VIEW_FIELDS_BY_KEY
+        from gemapi_webapp.data_views import VIEW_FIELDS_BY_KEY
         for end in ('debut','fin'):
             expression=VIEW_FIELDS_BY_KEY[f'photos.sens_{end}'].expression
             for flag,distance,expected in [(True,12,'Amont'),(False,12,'Aval'),(True,0,'Sur la borne'),(False,0,'Sur la borne'),(None,0,'Sur la borne'),(None,12,None),(None,None,None)]:
@@ -264,12 +264,12 @@ class PhotoLocalisationPostgresTest(unittest.TestCase):
 
     def test_read_keeps_geometry_and_version_from_same_snapshot(self):
         from unittest.mock import patch
-        from digues_webapp.photo_localisation import read_localisation
+        from gemapi_webapp.photo_localisation import read_localisation
         self.connection.execute("UPDATE photos SET geometry=ST_SetSRID(ST_Point(1700000,8200000),3950) WHERE id=%s",(self.photo,))
         def concurrent_change(connection,identifier,raw=None):
             self.connection.execute("UPDATE photos SET geometry=ST_SetSRID(ST_Point(1700100,8200000),3950) WHERE id=%s",(self.photo,))
             return read_localisation(connection,identifier,raw)
-        with http_client(self.app) as client, patch('digues_webapp.photos.read_localisation',side_effect=concurrent_change):
+        with http_client(self.app) as client, patch('gemapi_webapp.photos.read_localisation',side_effect=concurrent_change):
             response=client.get(self.url)
             self.assertEqual(response.status_code,200,response.text)
             self.assertEqual(response.json()['version'],2)

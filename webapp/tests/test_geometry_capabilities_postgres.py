@@ -14,16 +14,16 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from tests.postgres_safety import require_test_dsn
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection, get_write_connection
-from digues_webapp.geometry_capabilities import load_geometry_model
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection, get_write_connection
+from gemapi_webapp.geometry_capabilities import load_geometry_model
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class GeometryCapabilitiesPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.dsn = require_test_dsn("DIGUES_OCC_TEST_DSN")
+        cls.dsn = require_test_dsn("GEMAPI_OCC_TEST_DSN")
         cls.previous_legacy = os.environ.get("LEGACY_SINGLE_DATABASE_ENABLED")
         os.environ["LEGACY_SINGLE_DATABASE_ENABLED"] = "true"
         cls.app = create_app()
@@ -149,7 +149,7 @@ class GeometryCapabilitiesPostgresTest(unittest.TestCase):
             self.assertEqual(historical.status_code, 201, historical.text)
             identifier = historical.json()["properties"]["id"]
             before = self.state(identifier)
-            with patch("digues_webapp.geometry_capabilities.load_geometry_model", return_value=candidate):
+            with patch("gemapi_webapp.geometry_capabilities.load_geometry_model", return_value=candidate):
                 changed = client.get("/api/geometry-capabilities/ouvrages-particuliers").json()
                 self.assertEqual(changed["status"], "approved")
                 self.assertEqual(changed["allowedTypes"], ["Polygon"])

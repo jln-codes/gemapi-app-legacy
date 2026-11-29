@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import uuid
 
-from digues_webapp.database import (
+from gemapi_webapp.database import (
     BusinessCRSMetadataError,
     PostgreSQLConfig,
     PostgreSQLReadonlyConfig,
@@ -22,15 +22,15 @@ from digues_webapp.database import (
     read_business_crs,
     validate_sql_role_security,
 )
-from digues_webapp.readonly_sql import (
+from gemapi_webapp.readonly_sql import (
     READONLY_SQL_STATEMENT_TIMEOUT_MS,
     ReadonlySqlExecutionError,
     ReadonlySqlValidationError,
     execute_readonly_query,
     validate_readonly_sql,
 )
-from digues_app.control.ai_policy import AI_SELECT_COLUMNS
-from digues_webapp import schema_context
+from gemapi_dev.control.ai_policy import AI_SELECT_COLUMNS
+from gemapi_webapp import schema_context
 
 
 class FakeTransaction:
@@ -172,9 +172,9 @@ class WebDatabaseConfigurationTest(unittest.TestCase):
     def test_database_url_takes_priority_over_unused_separate_variables(self):
         environment = {
             "DATABASE_URL": "postgresql://dsn-user:secret@example.invalid/dsn_db",
-            "DIGUES_POSTGRES_HOST": "canonical-host",
+            "GEMAPI_POSTGRES_HOST": "canonical-host",
             "SIRS_POSTGRE_HOST": "legacy-host",
-            "DIGUES_POSTGRES_CONNECT_TIMEOUT": "7",
+            "GEMAPI_POSTGRES_CONNECT_TIMEOUT": "7",
         }
         with patch.dict("os.environ", environment, clear=True):
             config = PostgreSQLConfig.from_env()
@@ -185,12 +185,12 @@ class WebDatabaseConfigurationTest(unittest.TestCase):
 
     def test_canonical_postgresql_variables_are_used_without_database_url(self):
         environment = {
-            "DIGUES_POSTGRES_HOST": "db.internal",
-            "DIGUES_POSTGRES_PORT": "15432",
-            "DIGUES_POSTGRES_DATABASE": "digues_business",
-            "DIGUES_POSTGRES_USER": "webapp",
-            "DIGUES_POSTGRES_PASSWORD": "secret",
-            "DIGUES_POSTGRES_CONNECT_TIMEOUT": "12",
+            "GEMAPI_POSTGRES_HOST": "db.internal",
+            "GEMAPI_POSTGRES_PORT": "15432",
+            "GEMAPI_POSTGRES_DATABASE": "digues_business",
+            "GEMAPI_POSTGRES_USER": "webapp",
+            "GEMAPI_POSTGRES_PASSWORD": "secret",
+            "GEMAPI_POSTGRES_CONNECT_TIMEOUT": "12",
         }
         with patch.dict("os.environ", environment, clear=True):
             kwargs = PostgreSQLConfig.from_env().connect_kwargs(autocommit=False)
@@ -207,7 +207,7 @@ class WebDatabaseConfigurationTest(unittest.TestCase):
         with patch.dict("os.environ", {"SIRS_POSTGRE_HOST": "legacy-host"}, clear=True):
             self.assertEqual(PostgreSQLConfig.from_env().host, "127.0.0.1")
         with patch.dict("os.environ", {
-            "DIGUES_POSTGRES_HOST": "canonical-host",
+            "GEMAPI_POSTGRES_HOST": "canonical-host",
             "SIRS_POSTGRE_HOST": "legacy-host",
         }, clear=True):
             self.assertEqual(PostgreSQLConfig.from_env().host, "canonical-host")
@@ -228,7 +228,7 @@ class WebDatabaseConfigurationTest(unittest.TestCase):
         environment = {
             "DATABASE_URL": "postgresql://privileged/db",
             "DATABASE_READONLY_URL": "postgresql://readonly/db",
-            "DIGUES_POSTGRES_CONNECT_TIMEOUT": "4",
+            "GEMAPI_POSTGRES_CONNECT_TIMEOUT": "4",
         }
         with patch.dict("os.environ", environment, clear=True):
             config = PostgreSQLReadonlyConfig.from_env()
@@ -338,7 +338,7 @@ class WebDatabaseConfigurationTest(unittest.TestCase):
         self.assertNotIn("vault.", grants)
 
     def test_ai_schema_context_defaults_to_the_dedicated_ai_connection(self):
-        from digues_webapp.database import open_ai_connection
+        from gemapi_webapp.database import open_ai_connection
         self.assertIs(schema_context.open_ai_connection, open_ai_connection)
 
 
@@ -417,7 +417,7 @@ class ReadonlySqlEngineTest(unittest.TestCase):
     def test_default_factory_is_the_dedicated_sql_connection(self):
         connection = FakeReadonlyConnection(["value"], [(1,)])
         with patch(
-            "digues_webapp.readonly_sql.open_sql_connection",
+            "gemapi_webapp.readonly_sql.open_sql_connection",
             return_value=factory_for(connection)(),
         ) as open_connection:
             result = execute_readonly_query("SELECT 1")
@@ -481,7 +481,7 @@ class ReadonlySqlEngineTest(unittest.TestCase):
         limited_connection = FakeReadonlyConnection(
             ["id"], [(1,), (2,), (3,)]
         )
-        with patch("digues_webapp.readonly_sql.READONLY_SQL_MAX_ROWS", 2):
+        with patch("gemapi_webapp.readonly_sql.READONLY_SQL_MAX_ROWS", 2):
             limited = execute_readonly_query(
                 "SELECT id FROM t",
                 connection_factory=factory_for(limited_connection),
@@ -491,7 +491,7 @@ class ReadonlySqlEngineTest(unittest.TestCase):
 
     def test_serialized_size_limit_truncates_before_oversized_row(self):
         connection = FakeReadonlyConnection(["text"], [("a" * 30,), ("b",)])
-        with patch("digues_webapp.readonly_sql.READONLY_SQL_MAX_RESULT_BYTES", 20):
+        with patch("gemapi_webapp.readonly_sql.READONLY_SQL_MAX_RESULT_BYTES", 20):
             result = execute_readonly_query(
                 "SELECT text FROM t", connection_factory=factory_for(connection)
             )
@@ -518,9 +518,9 @@ class ReadonlySqlPostGISIntegrationTest(unittest.TestCase):
     def setUpClass(cls):
         from tests.postgres_safety import connect_test_database, require_test_dsn
 
-        dsn = require_test_dsn("DIGUES_READONLY_TEST_DSN")
+        dsn = require_test_dsn("GEMAPI_READONLY_TEST_DSN")
         try:
-            with connect_test_database("DIGUES_READONLY_TEST_DSN", autocommit=True) as connection:
+            with connect_test_database("GEMAPI_READONLY_TEST_DSN", autocommit=True) as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT PostGIS_Version()")
                     cursor.fetchone()
@@ -528,7 +528,7 @@ class ReadonlySqlPostGISIntegrationTest(unittest.TestCase):
             raise unittest.SkipTest(f"PostGIS local indisponible : {exc}")
         cls.database_env = patch.dict(os.environ, {
             "DATABASE_READONLY_URL": dsn,
-            "DATABASE_URL": "host=/tmp/digues-test-unavailable dbname=unavailable connect_timeout=1",
+            "DATABASE_URL": "host=/tmp/gemapi-test-unavailable dbname=unavailable connect_timeout=1",
             "PYTHON_DOTENV_DISABLED": "1",
         })
         cls.database_env.start()
@@ -622,7 +622,7 @@ class ReadonlySqlPostGISIntegrationTest(unittest.TestCase):
     def test_postgresql_read_only_barrier_rejects_mutation_after_validation(self):
         with (
             patch(
-                "digues_webapp.readonly_sql.validate_readonly_sql",
+                "gemapi_webapp.readonly_sql.validate_readonly_sql",
                 return_value="UPDATE public.systemes SET valid = valid",
             ),
             self.assertRaises(ReadonlySqlExecutionError) as raised,
@@ -643,7 +643,7 @@ class ReadonlySqlPostGISIntegrationTest(unittest.TestCase):
 
     def test_postgresql_statement_timeout_is_local_to_execution(self):
         with (
-            patch("digues_webapp.readonly_sql.READONLY_SQL_STATEMENT_TIMEOUT_MS", 10),
+            patch("gemapi_webapp.readonly_sql.READONLY_SQL_STATEMENT_TIMEOUT_MS", 10),
             self.assertRaises(ReadonlySqlExecutionError) as raised,
         ):
             execute_readonly_query("SELECT pg_sleep(0.1)")

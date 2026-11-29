@@ -34,7 +34,7 @@ async function metrics(page,name,target=dialog(page)){
 }
 for(const demo of [true,false])test(`connexion desktop, démonstration ${demo?'disponible':'absente'}`,async({context,page})=>{
  await page.setViewportSize({width:1440,height:900});const state=await fixture(context,demo);await page.goto('/base?login=1');
- await expect(page.getByRole('heading',{name:'Connexion à digues.app',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Connexion à gemapi.dev',exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Découvrir la démonstration'})).toHaveCount(demo?1:0);
  const m=await metrics(page,demo?'desktop-demo':'desktop-no-demo');
  expect(m.dialog.width).toBe(phase==='before'?512:420);expect(m.overflow).toBe(false);expect(m.actionDirection).toBe('row');
@@ -51,7 +51,7 @@ for(const demo of [true,false])test(`connexion desktop, démonstration ${demo?'d
  await expect(page.getByRole('heading',{name:'Choisir une base métier',exact:true})).toBeVisible();
  const bases=await metrics(page,demo?'base-selector-demo':'base-selector-no-demo');expect(bases.dialog.width).toBe(512);await expect(dialog(page)).not.toHaveClass(/identity-login-dialog/);
  expect(state.logins).toHaveLength(2);await page.getByRole('button',{name:'Se connecter avec un autre compte',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Connexion à digues.app',exact:true})).toBeVisible();expect(state.user).toBeNull();
+ await expect(page.getByRole('heading',{name:'Connexion à gemapi.dev',exact:true})).toBeVisible();expect(state.user).toBeNull();
 });
 test('connexion mobile, clavier et petit écran défilable',async({context,page})=>{
  await fixture(context,true);await page.setViewportSize({width:390,height:844});await page.goto('/base?login=1');

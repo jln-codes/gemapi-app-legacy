@@ -24,13 +24,13 @@ import psycopg
 from psycopg import sql
 import uvicorn
 
-from digues_app.migration.references import initialize_references
-from digues_app.target import PostgreSQLConfig
-from digues_webapp.app import create_app
+from gemapi_dev.migration.references import initialize_references
+from gemapi_dev.target import PostgreSQLConfig
+from gemapi_webapp.app import create_app
 from webapp.tests import test_browser_live_postgres as live
 
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN'), 'Disposable cluster required')
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN'), 'Disposable cluster required')
 class Int2BrowserPostgresTest(unittest.TestCase):
     cleanup_databases = classmethod(live.BrowserLivePostgresTest.cleanup_databases.__func__)
 
@@ -85,7 +85,7 @@ class Int2BrowserPostgresTest(unittest.TestCase):
             'login_reset_token': login_reset_token}))
         fixture.chmod(0o600)
         catalog = directory / 'basemaps.toml'
-        template = (Path(__file__).parents[1] / 'backend/digues_webapp/basemaps.toml').read_text()
+        template = (Path(__file__).parents[1] / 'backend/gemapi_webapp/basemaps.toml').read_text()
         epure = template.split('[[basemaps]]')[1]
         chunks = []
         for index, (identifier, minimum, maximum) in enumerate([
@@ -105,7 +105,7 @@ class Int2BrowserPostgresTest(unittest.TestCase):
         # Reuse the official product contract with these three synthetic IDs.
         products = directory / 'cartographic_caches.json'
         registry = json.loads((Path(__file__).parents[1] /
-            'backend/digues_webapp/cartographic_caches.json').read_text())
+            'backend/gemapi_webapp/cartographic_caches.json').read_text())
         epure_product = next(p for p in registry['products'] if p['id'] == 'ign-epure')
         registry['min_free_bytes'] = 1048576
         registry['products'] = [{**epure_product, 'id': identifier,
@@ -119,8 +119,8 @@ class Int2BrowserPostgresTest(unittest.TestCase):
             tiles[name] = out.getvalue()
         state = {'generation': 'v1', 'delay': 0, 'fail': False, 'requests': []}
         admin_token = secrets.token_urlsafe(32)
-        cache_error = (Path(os.environ['DIGUES_RC_ARTIFACT_DIR'])
-                       if os.environ.get('DIGUES_RC_ARTIFACT_DIR') else directory)
+        cache_error = (Path(os.environ['GEMAPI_RC_ARTIFACT_DIR'])
+                       if os.environ.get('GEMAPI_RC_ARTIFACT_DIR') else directory)
         cache_error.mkdir(parents=True, exist_ok=True)
         cache_error = cache_error / 'cache-owner.stderr.log'
         cache_error_stream = cache_error.open('w')
@@ -196,21 +196,21 @@ class Int2BrowserPostgresTest(unittest.TestCase):
                         break
                     time.sleep(.05)
                 self.assertTrue(server.started)
-                artifacts = (Path(os.environ['DIGUES_RC_ARTIFACT_DIR'])
-                             if os.environ.get('DIGUES_RC_ARTIFACT_DIR') else
+                artifacts = (Path(os.environ['GEMAPI_RC_ARTIFACT_DIR'])
+                             if os.environ.get('GEMAPI_RC_ARTIFACT_DIR') else
                              Path(__file__).resolve().parents[2] / 'audits' / 'int2' / uuid4().hex)
                 artifacts.mkdir(mode=0o700, parents=True, exist_ok=True)
                 command = ['node_modules/.bin/playwright', 'test', 'tests/e2e/int2-integrated.spec.js', 'tests/e2e/map-panel-layout.spec.js',
                            '--workers=1', '--output', str(artifacts / 'browser')]
-                if os.environ.get('DIGUES_RC_RUN_ID'):
+                if os.environ.get('GEMAPI_RC_RUN_ID'):
                     command += ['--reporter=line,./tests/rc_playwright_reporter.cjs']
-                if os.getenv('DIGUES_BROWSER_GREP'):
-                    command += ['--grep', os.environ['DIGUES_BROWSER_GREP']]
+                if os.getenv('GEMAPI_BROWSER_GREP'):
+                    command += ['--grep', os.environ['GEMAPI_BROWSER_GREP']]
                 log = artifacts / 'browser.log'
                 print(f'INT-2 browser artifacts: {artifacts}', flush=True)
                 with log.open('w') as stream:
-                    result = subprocess.run(command, env={**os.environ, 'DIGUES_E2E_BASE_URL': origin,
-                        'DIGUES_INT2_FIXTURE': str(fixture), 'DIGUES_E2E_GUARDED_HARNESS': 'true'},
+                    result = subprocess.run(command, env={**os.environ, 'GEMAPI_E2E_BASE_URL': origin,
+                        'GEMAPI_INT2_FIXTURE': str(fixture), 'GEMAPI_E2E_GUARDED_HARNESS': 'true'},
                         stdout=stream, stderr=subprocess.STDOUT, text=True, timeout=900)
                 output = log.read_text()
                 print(output, flush=True)

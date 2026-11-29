@@ -40,7 +40,7 @@ export function createEpureSource({ generation, version, style, metadata, resour
   const pending = new Set(), failures = [];
   function prepared() {
     if (current) return current;
-    const prefix = `digues-mvt://${generation}/${version}/r${revision}`;
+    const prefix = `gemapi-mvt://${generation}/${version}/r${revision}`;
     const id = `plan_ign_r${revision}`;
     const sourceStyle = structuredClone(style);
     sourceStyle.sources = { [id]: { ...sourceStyle.sources.plan_ign,
@@ -51,9 +51,9 @@ export function createEpureSource({ generation, version, style, metadata, resour
   }
   function get(value) {
     const task = (async () => {
-      if (value.startsWith('digues-mvt://')) {
+      if (value.startsWith('gemapi-mvt://')) {
         const source = prepared();
-        const match = /^(digues-mvt:\/\/[^?#]+)\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(value);
+        const match = /^(gemapi-mvt:\/\/[^?#]+)\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(value);
         if (!match || match[1] !== source.prefix) throw new Error('Unknown Native source revision');
         value = metadata.tiles[0].replace('{z}', match[2]).replace('{x}', match[3]).replace('{y}', match[4]);
         if (classify(value) !== 'mvt') throw new Error('Invalid MVT');

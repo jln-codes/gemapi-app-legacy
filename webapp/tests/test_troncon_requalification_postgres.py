@@ -11,10 +11,10 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from webapp.tests import test_troncons_c3_postgres as c3
-from digues_webapp import troncons
+from gemapi_webapp import troncons
 
 
-@unittest.skipUnless(os.getenv('DIGUES_OCC_TEST_DSN'), 'Official disposable runner required')
+@unittest.skipUnless(os.getenv('GEMAPI_OCC_TEST_DSN'), 'Official disposable runner required')
 class TronconRequalificationPostgresTest(unittest.TestCase):
     setUpClass = classmethod(c3.CanonicalTronconAPITest.setUpClass.__func__)
     setUp = c3.CanonicalTronconAPITest.setUp
@@ -159,9 +159,9 @@ class TronconRequalificationPostgresTest(unittest.TestCase):
             self.assertEqual(len(self.events(key)),1)
 
     def test_author_and_transactional_type_trace_rollback_with_journal(self):
-        from digues_webapp.resource_mutations import execute_mutation
-        from digues_webapp.models import TronconUpdate
-        from digues_webapp.queries import update_troncon
+        from gemapi_webapp.resource_mutations import execute_mutation
+        from gemapi_webapp.models import TronconUpdate
+        from gemapi_webapp.queries import update_troncon
         key=self.create(type_physique_id='BERGE')['id'];actor=uuid4()
         with self.db() as c:
             c.execute('INSERT INTO public.contacts(id,valid) VALUES(%s,true)', (actor,))
@@ -172,7 +172,7 @@ class TronconRequalificationPostgresTest(unittest.TestCase):
             self.assertEqual(result['mutation']['typeChange']['actorContactId'],str(actor))
             self.assertIsInstance(result['mutation']['occurredAt'],int)
             before=self.graph(key);events=self.events(key)
-            with patch('digues_webapp.resource_mutations.append_event',side_effect=RuntimeError('journal unavailable')):
+            with patch('gemapi_webapp.resource_mutations.append_event',side_effect=RuntimeError('journal unavailable')):
                 with self.assertRaisesRegex(RuntimeError,'journal unavailable'):
                     execute_mutation(c,'troncons','update',lambda:update_troncon(c,UUID(key),TronconUpdate(type_physique_id='TALUS')),
                                      identifier=key,if_match='"2"')

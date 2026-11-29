@@ -7,10 +7,10 @@ from unittest.mock import patch, MagicMock
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from digues_webapp import auth, database, business_context as bc
-from digues_webapp.app import create_app
-from digues_webapp.frontend_routes import POLICY
-from digues_app.control.auth import UserIdentity
+from gemapi_webapp import auth, database, business_context as bc
+from gemapi_webapp.app import create_app
+from gemapi_webapp.frontend_routes import POLICY
+from gemapi_dev.control.auth import UserIdentity
 from webapp.tests.test_business_context import context
 
 
@@ -82,7 +82,7 @@ const storage = {getItem:key=>values.get(key)??null,setItem:(key,value)=>values.
 const catalog = (instance,user,base,slug) => ({instance_id:id(instance),user_id:id(user),databases:[
   {business_database_id:id(base),slug,data_epoch:id(50),status:'active',permissions:['business.read']} ]});
 const runtime = (instance,user,base,slug) => createRuntime({
-  context:createContext(catalog(instance,user,base,slug),id(base)),origin:'https://digues.test',fetchImpl:fetch,storage});
+  context:createContext(catalog(instance,user,base,slug),id(base)),origin:'https://gemapi.test',fetchImpl:fetch,storage});
 const a=runtime(1,2,3,'cabbalr1');
 assert.equal(a.urlMode(),'position');
 a.setUrlMode('minimal');
@@ -112,10 +112,10 @@ for (const [slug, uuid] of [['cabbalr1',id(11)], ['cabbalr2',id(12)], ['symadrem
   const context = createContext(catalog,resolveDatabaseId(catalog,slug));
   assert.equal(context.business_database_id,uuid);
   assert.equal(context.slug,catalog.databases.find(base=>base.business_database_id===uuid).slug);
-  const runtime = createRuntime({context, origin:'https://digues.test', fetchImpl:fetch});
+  const runtime = createRuntime({context, origin:'https://gemapi.test', fetchImpl:fetch});
   assert.equal(runtime.pageUrl('/carte'),`/carte?base=${context.slug}`);
   assert.equal(runtime.pageUrl('/base?entity=vegetation&id='+id(80)),`/base?entity=vegetation&id=${id(80)}&base=${context.slug}`);
-  assert.equal(runtime.databaseName,`digues-app-field-projection:${id(1)}:${id(2)}:${uuid}:${id(90+Number(uuid.slice(-12)))}`);
+  assert.equal(runtime.databaseName,`gemapi-dev-field-projection:${id(1)}:${id(2)}:${uuid}:${id(90+Number(uuid.slice(-12)))}`);
 }
 for (const selection of ['foreign-base','Cabbalr1','', 'with space','école', 'a'.repeat(64),id(99)])
   assert.throws(()=>resolveDatabaseId(catalog,selection));
@@ -258,10 +258,10 @@ const context = createContext(catalog,id(3));
 assert(Object.isFrozen(context)); assert(Object.isFrozen(context.permissions));
 assert.throws(()=>createContext(catalog,id(9)));
 const calls=[];
-const a=createRuntime({context,origin:'https://digues.test',fetchImpl:async(...args)=>{calls.push(args);return new Response('{}');}});
-assert.equal(a.databaseName,`digues-app-field-projection:${id(1)}:${id(2)}:${id(3)}:${id(4)}`);
-assert.equal(a.coordinationKey('offline-replay'),`digues-app:offline-replay:${id(1)}:${id(2)}:${id(3)}:${id(4)}`);
-const b=createRuntime({context:createContext({...catalog,user_id:id(9)},id(3)),origin:'https://digues.test',fetchImpl:fetch});
+const a=createRuntime({context,origin:'https://gemapi.test',fetchImpl:async(...args)=>{calls.push(args);return new Response('{}');}});
+assert.equal(a.databaseName,`gemapi-dev-field-projection:${id(1)}:${id(2)}:${id(3)}:${id(4)}`);
+assert.equal(a.coordinationKey('offline-replay'),`gemapi-dev:offline-replay:${id(1)}:${id(2)}:${id(3)}:${id(4)}`);
+const b=createRuntime({context:createContext({...catalog,user_id:id(9)},id(3)),origin:'https://gemapi.test',fetchImpl:fetch});
 assert.notEqual(a.databaseName,b.databaseName);
 assert.equal(a.pageUrl('/carte'),'/carte?base=cabbalr1');
 assert.equal(a.pageUrl('/carte?lat=45.1&lon=2.2&zoom=12'),'/carte?lat=45.1&lon=2.2&zoom=12&base=cabbalr1');
@@ -271,25 +271,25 @@ assert.equal(a.apiUrl('/api/auth/me'),'/api/auth/me');
 (async()=>{
  await a.fetch('/api/observations',{method:'POST',body:'{}'});
  assert(calls[0][0].startsWith(`/api/bases/${id(3)}/observations?`));
- assert.equal(calls[0][1].headers.get('X-Digues-CSRF'),'1');
- assert.equal(new URL(calls[0][0],'https://digues.test').searchParams.get('context_user_id'),id(2));
+ assert.equal(calls[0][1].headers.get('X-Gemapi-CSRF'),'1');
+ assert.equal(new URL(calls[0][0],'https://gemapi.test').searchParams.get('context_user_id'),id(2));
  const References=require(ROOT + '/reference-data.js');
  globalThis.BusinessRuntime=a;
  assert.equal((await References.load('rives',async()=>({references:[{id:'r',libelle:'Alpha'}]})))[0].libelle,'Alpha');
  globalThis.BusinessRuntime=b;
  assert.equal((await References.load('rives',async()=>({references:[{id:'r',libelle:'Beta'}]})))[0].libelle,'Beta');
  let finish;
- const slow=createRuntime({context,origin:'https://digues.test',fetchImpl:()=>new Promise(resolve=>finish=resolve)});
+ const slow=createRuntime({context,origin:'https://gemapi.test',fetchImpl:()=>new Promise(resolve=>finish=resolve)});
  const pending=slow.fetch('/api/troncons'); slow.stop(); finish(new Response('{}'));
  await assert.rejects(pending,{name:'AbortError'});
  assert.throws(()=>slow.apiUrl('/api/troncons'),{name:'AbortError'});
  const legacy=createRuntime({legacy:true,origin:'http://localhost',fetchImpl:fetch});
- assert.equal(legacy.databaseName,'digues-app-field-projection');
+ assert.equal(legacy.databaseName,'gemapi-dev-field-projection');
  assert.equal(legacy.apiUrl('/api/troncons'),'/api/troncons');
  assert.throws(()=>legacy.apiUrl(`/api/bases/${id(3)}/troncons`));
  assert.throws(()=>createRuntime({legacy:true,context}));
  let revision='initial';
- const fenced=createRuntime({context,origin:'https://digues.test',fetchImpl:fetch,isCurrent:()=>revision==='initial'});
+ const fenced=createRuntime({context,origin:'https://gemapi.test',fetchImpl:fetch,isCurrent:()=>revision==='initial'});
  revision='logout';
  assert.equal(fenced.isActive(),false);
  assert.throws(()=>fenced.apiUrl('/api/troncons'),{name:'AbortError'});
@@ -314,7 +314,7 @@ const fetchImpl = async (_url, options) => {
   if (typeof next === 'function') return next(options);
   return new Response('{}', { status: next });
 };
-const runtime = createRuntime({ context, origin:'https://digues.test', fetchImpl,
+const runtime = createRuntime({ context, origin:'https://gemapi.test', fetchImpl,
   onUnauthorized: () => unauthorized++ });
 const starts = [], results = [];
 const detach = runtime.setConnectivityObserver({
@@ -364,7 +364,7 @@ const detach = runtime.setConnectivityObserver({
 
   let finish;
   const slowResults = [];
-  const slow = createRuntime({ context, origin:'https://digues.test',
+  const slow = createRuntime({ context, origin:'https://gemapi.test',
     fetchImpl: () => new Promise(resolve => { finish = resolve; }) });
   slow.setConnectivityObserver({ start: metadata => metadata,
     result: (_handle, observation) => slowResults.push(observation) });
@@ -374,7 +374,7 @@ const detach = runtime.setConnectivityObserver({
   assert.equal(slowResults.at(-1).outcome, 'abort');
   assert.equal(slowResults.at(-1).contextKey, context.key);
 
-  const resilient = createRuntime({ context, origin:'https://digues.test',
+  const resilient = createRuntime({ context, origin:'https://gemapi.test',
     fetchImpl: async () => new Response('{}') });
   resilient.setConnectivityObserver({ start() { throw new Error('diagnostic'); },
     result() { throw new Error('diagnostic'); } });

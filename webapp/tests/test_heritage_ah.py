@@ -11,7 +11,7 @@ import psycopg
 from webapp.tests import test_level_a_multitenancy_postgres as runtime
 
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN'), 'PostgreSQL jetable requis')
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN'), 'PostgreSQL jetable requis')
 class HeritageAHPostgresTest(unittest.TestCase):
     cleanup_databases = classmethod(runtime.LevelAMultitenancyPostgresTest.cleanup_databases.__func__)
     setUpClass = classmethod(runtime.LevelAMultitenancyPostgresTest.setUpClass.__func__)

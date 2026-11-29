@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import requests
 
-from digues_webapp import weather
+from gemapi_webapp import weather
 
 
 def utc(value):

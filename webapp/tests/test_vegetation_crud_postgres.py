@@ -5,20 +5,20 @@ from uuid import UUID, uuid4
 
 import psycopg
 
-from digues_app.target.database import PostgreSQLConfig, initialize_schema
+from gemapi_dev.target.database import PostgreSQLConfig, initialize_schema
 from tests.postgres_safety import require_test_dsn
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection, get_write_connection
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection, get_write_connection
 from fastapi.testclient import TestClient as http_client
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class VegetationPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.previous = os.environ.get("LEGACY_SINGLE_DATABASE_ENABLED")
         os.environ["LEGACY_SINGLE_DATABASE_ENABLED"] = "true"
-        cls.dsn = require_test_dsn("DIGUES_OCC_TEST_DSN")
+        cls.dsn = require_test_dsn("GEMAPI_OCC_TEST_DSN")
         initialize_schema(PostgreSQLConfig(dsn=cls.dsn), business_crs=3950)
         cls.troncon, cls.autre_troncon, cls.ah = uuid4(), uuid4(), uuid4()
         with psycopg.connect(cls.dsn, autocommit=True) as conn:

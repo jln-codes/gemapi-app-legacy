@@ -6,7 +6,7 @@ import test from 'node:test';
 import { parseCacheProducts, assertBasemapProductCompatibility } from './cache-products.mjs';
 import { parseCachePolicies } from './cache-policy.mjs';
 import { createCacheRegistry } from './cache-registry.mjs';
-const document = JSON.parse(await readFile(new URL('../../webapp/backend/digues_webapp/cartographic_caches.json', import.meta.url)));
+const document = JSON.parse(await readFile(new URL('../../webapp/backend/gemapi_webapp/cartographic_caches.json', import.meta.url)));
 export async function fixture(t, capacity = 12, freeBytes = async () => 1e12) {
   const root = await mkdtemp(path.resolve(import.meta.dirname, '../../audits/global-cache-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -15,7 +15,7 @@ export async function fixture(t, capacity = 12, freeBytes = async () => 1e12) {
 }
 test('four public products, disjoint roots, matching freshness declarations; no base identity in catalogue', async t => {
   const catalogue = parseCacheProducts(document);
-  const basemaps = parseCachePolicies(await readFile(new URL('../../webapp/backend/digues_webapp/basemaps.toml', import.meta.url), 'utf8'));
+  const basemaps = parseCachePolicies(await readFile(new URL('../../webapp/backend/gemapi_webapp/basemaps.toml', import.meta.url), 'utf8'));
   assertBasemapProductCompatibility(basemaps.basemaps, catalogue, basemaps.minFreeBytes);
   assert.equal(catalogue.products.size, 4); assert.equal(basemaps.definitions.size, 3);
   for (const scope of ['business_database', 'user']) assert.throws(() => parseCacheProducts({ ...document,

@@ -7,6 +7,7 @@ const { join } = require('node:path');
 
 async function loadForm(page, name) {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   await page.evaluate(dbName => {
     window.OfflineRuntime = { store: LocalProjection.createStore({ name: dbName }) };

@@ -13,8 +13,8 @@ from osgeo import ogr, osr
 
 from qualify_crs import Fixture, SCHEMA, GROUPS
 from model.install import install, permissions, transaction
-from digues_webapp.territoire import fetch_contour
-from digues_webapp.weather import fetch_territory_bbox
+from gemapi_webapp.territoire import fetch_contour
+from gemapi_webapp.weather import fetch_territory_bbox
 
 FILES = {"communes": "communes", "administratif": "territoire_administratif", "bassin": "bassin_versant"}
 

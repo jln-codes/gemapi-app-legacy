@@ -3,7 +3,7 @@ import os
 import unittest
 from unittest.mock import Mock, patch
 
-from digues_webapp.ai import (
+from gemapi_webapp.ai import (
     HYDROMETRIC_DATA_TOOL,
     HYDROMETRIC_DATA_TOOL_NAME,
     HYDROMETRIC_SITES_TOOL,
@@ -12,7 +12,7 @@ from digues_webapp.ai import (
     PRECIPITATION_TOOL_NAME,
     chat_with_mistral,
 )
-from digues_webapp.prompts import SYSTEM_PROMPT
+from gemapi_webapp.prompts import SYSTEM_PROMPT
 
 
 def mistral_response(message):
@@ -33,7 +33,7 @@ class AiEnvironmentToolsTest(unittest.TestCase):
     def chat_context(self, responses):
         return (
             patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
-            patch("digues_webapp.ai.requests.post", side_effect=responses),
+            patch("gemapi_webapp.ai.requests.post", side_effect=responses),
         )
 
     def test_tool_schemas_are_read_only_and_accept_no_url_or_secret(self):
@@ -105,7 +105,7 @@ class AiEnvironmentToolsTest(unittest.TestCase):
             environment,
             post as mocked_post,
             patch(
-                "digues_webapp.ai.get_hydrometric_data",
+                "gemapi_webapp.ai.get_hydrometric_data",
                 return_value=tool_result,
             ) as hydrometry,
         ):
@@ -153,11 +153,11 @@ class AiEnvironmentToolsTest(unittest.TestCase):
             environment,
             post as mocked_post,
             patch(
-                "digues_webapp.ai.get_hydrometric_sites",
+                "gemapi_webapp.ai.get_hydrometric_sites",
                 return_value=station_result,
             ) as stations,
             patch(
-                "digues_webapp.ai.get_precipitation_forecast",
+                "gemapi_webapp.ai.get_precipitation_forecast",
                 return_value=rain_result,
             ) as rain,
         ):
@@ -193,7 +193,7 @@ class AiEnvironmentToolsTest(unittest.TestCase):
             environment,
             post as mocked_post,
             patch(
-                "digues_webapp.ai.get_precipitation_forecast",
+                "gemapi_webapp.ai.get_precipitation_forecast",
                 side_effect=RuntimeError(secret),
             ),
         ):
@@ -224,7 +224,7 @@ class AiEnvironmentToolsTest(unittest.TestCase):
         with (
             environment,
             post as mocked_post,
-            patch("digues_webapp.ai.get_precipitation_forecast") as rain,
+            patch("gemapi_webapp.ai.get_precipitation_forecast") as rain,
         ):
             chat_with_mistral(
                 [],

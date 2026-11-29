@@ -12,7 +12,7 @@ const savedPoint = {
 
 async function setup(context, { existing = false, userPosition = false } = {}) {
   await context.addInitScript((showUserPosition) => {
-    if (showUserPosition) localStorage.setItem('digues:pwa-map-settings:v1', JSON.stringify({
+    if (showUserPosition) localStorage.setItem('gemapi:pwa-map-settings:v1', JSON.stringify({
       version: 1, showUserPosition: true,
       tracking: { distanceMeters: 5, intervalSeconds: 5, maxAccuracyMeters: 25 },
       proximity: { enabled: false, radiusKm: 5 },

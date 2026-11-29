@@ -16,7 +16,7 @@ OLD_SQL = re.compile(r'\b(?:FROM|JOIN|UPDATE|INTO|REFERENCES|TRUNCATE(?:\s+TABLE
 
 def obsolete_queries():
     result=[]
-    for folder in ('digues_app','webapp/backend','tests','webapp/tests'):
+    for folder in ('gemapi_dev','webapp/backend','tests','webapp/tests'):
         for file in sorted((ROOT/folder).rglob('*.py')):
             if 'build' in file.parts or file.name == Path(__file__).name:
                 continue

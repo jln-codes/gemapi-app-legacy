@@ -91,8 +91,8 @@ async function setup(context, family, options = {}) {
         content_url: `/api/photos/${body.id}/content`, mutation: {
           schemaVersion: 1, eventId: randomUUID(), resource: 'photos', action: 'create',
           ids: [body.id], versions: { [body.id]: 1 }, occurredAt: Date.now(),
-          originClientId: request.headers()['x-digues-app-client-id'],
-          originInstanceId: request.headers()['x-digues-app-instance-id'] } };
+          originClientId: request.headers()['x-gemapi-client-id'],
+          originInstanceId: request.headers()['x-gemapi-instance-id'] } };
       if (body.observation_id === O) observation.photos.push(saved);
       if (body.observation_id === created?.id) created.photos.push(saved);
       await route.fulfill({ status: 201, json: saved }); return;
@@ -182,7 +182,7 @@ async function setup(context, family, options = {}) {
       created = { ...body, version: 1, parent: body.parent || observation.parent, photos: [] };
       json = { ...created, mutation: { schemaVersion: 1, eventId: randomUUID(), resource: 'observations',
         action: 'create', ids: [body.id], versions: { [body.id]: 1 }, occurredAt: Date.now(),
-        originClientId: request.headers()['x-digues-app-client-id'], originInstanceId: request.headers()['x-digues-app-instance-id'] } };
+        originClientId: request.headers()['x-gemapi-client-id'], originInstanceId: request.headers()['x-gemapi-instance-id'] } };
     } else if (created && pathname === `/api/observations/${created.id}`) json = created;
     else if (pathname === `/api/observations/${O}`) {
       if (request.method() === 'PUT') {
@@ -193,7 +193,7 @@ async function setup(context, family, options = {}) {
         observation = { ...observation, ...request.postDataJSON(), version: observation.version + 1 };
         json = { ...observation, mutation: { schemaVersion: 1, eventId: randomUUID(), resource: 'observations',
           action: 'update', ids: [O], versions: { [O]: observation.version }, occurredAt: Date.now(),
-          originClientId: request.headers()['x-digues-app-client-id'], originInstanceId: request.headers()['x-digues-app-instance-id'] } };
+          originClientId: request.headers()['x-gemapi-client-id'], originInstanceId: request.headers()['x-gemapi-instance-id'] } };
       } else json = options.wrongParent
         ? { ...observation, parent: { ...observation.parent, id: randomUUID() } } : observation;
     } else if (pathname.endsWith('/relations/options')) json = { troncons: [], zones: [], desordres: [], amenagements_hydrauliques: [] };
@@ -610,7 +610,7 @@ test('le panneau Réseau efface son contexte entre deux objets et une fermeture 
   await expect(form.locator('[data-role=observations-tab]')).toBeEnabled();
   await page.evaluate(id => { void MapEntityNavigation.open('reseaux_techniques', id); }, P);
   await expect(form.locator('[data-role=status]')).toContainText('Chargement');
-  await page.evaluate(() => window.dispatchEvent(new Event('digues-app:context-closed')));
+  await page.evaluate(() => window.dispatchEvent(new Event('gemapi-dev:context-closed')));
   await expect(page.locator('#editor-panel')).toBeHidden();
   releaseParentRead();
   await expect(page.locator('#editor-panel')).toBeHidden();

@@ -4,7 +4,7 @@ from uuid import uuid4
 from unittest.mock import patch
 
 from webapp.tests import test_business_postgres as business
-from digues_webapp import database
+from gemapi_webapp import database
 
 
 class BrowserIdentityPostgresTest(business.BusinessPostgresTest):

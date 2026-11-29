@@ -267,7 +267,7 @@
       await renderPackages();
     }
     const swMessage = (event) => {
-      if (event.data?.type === "DIGUES_BASEMAP_CONTEXT" && event.ports?.[0]) {
+      if (event.data?.type === "GEMAPI_BASEMAP_CONTEXT" && event.ports?.[0]) {
         event.ports[0].postMessage({ contextKey: closed ? null : contextKey() || null });
       }
     };
@@ -280,7 +280,7 @@
       selector?.destroy();
       runtime.navigator.serviceWorker?.removeEventListener("message", swMessage);
       map.off("moveend", mapChanged); map.off("zoomend", mapChanged);
-      runtime.removeEventListener("digues-app:network-state", networkChanged);
+      runtime.removeEventListener("gemapi-dev:network-state", networkChanged);
       runtime.removeEventListener("online", networkChanged); runtime.removeEventListener("offline", networkChanged);
       if (ownerKey) void store.list(ownerKey).then((rows) => Promise.all(rows.filter((row) => dl.isRunning(row.id))
         .map((row) => dl.pause(row.id, ownerKey)))).catch((error) => logger.warn("Arrêt des fonds locaux impossible", error));
@@ -288,9 +288,9 @@
     function start() {
       runtime.navigator.serviceWorker?.addEventListener("message", swMessage);
       map.on("moveend", mapChanged); map.on("zoomend", mapChanged);
-      runtime.addEventListener("digues-app:network-state", networkChanged);
+      runtime.addEventListener("gemapi-dev:network-state", networkChanged);
       runtime.addEventListener("online", networkChanged); runtime.addEventListener("offline", networkChanged);
-      runtime.addEventListener("digues-app:context-closed", contextClosed, { once: true });
+      runtime.addEventListener("gemapi-dev:context-closed", contextClosed, { once: true });
       form.addEventListener("submit", (event) => { void prepare(event); });
       packageList.addEventListener("click", (event) => { void packageAction(event); });
       closeButton.addEventListener("click", close);

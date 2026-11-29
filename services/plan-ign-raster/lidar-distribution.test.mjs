@@ -7,7 +7,7 @@ import { createLidarDistribution } from './lidar-distribution.mjs';
 import { createRequestHandler, closeServer, listen } from './server.mjs';
 import { syntheticLidarGeoTiff } from './lidar-fixture.mjs';
 
-const products = await loadCacheProducts(new URL('../../webapp/backend/digues_webapp/cartographic_caches.json', import.meta.url));
+const products = await loadCacheProducts(new URL('../../webapp/backend/gemapi_webapp/cartographic_caches.json', import.meta.url));
 const product = products.products.get(LIDAR_PRODUCT_ID);
 const polygon = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 const mask = (status, polygons = []) => ({ type: 'SE', id: '44444444-4444-4444-8444-444444444444',

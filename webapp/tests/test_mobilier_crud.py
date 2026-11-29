@@ -8,8 +8,8 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
-from digues_webapp.app import create_app
-from digues_webapp.models import MobilierCreate, MobilierUpdate
+from gemapi_webapp.app import create_app
+from gemapi_webapp.models import MobilierCreate, MobilierUpdate
 
 
 PROJECT_DIRECTORY = Path(__file__).resolve().parents[2]

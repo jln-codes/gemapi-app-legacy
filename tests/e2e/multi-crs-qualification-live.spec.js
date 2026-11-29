@@ -1,12 +1,12 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 
-test.skip(!process.env.DIGUES_F3_BROWSER_FIXTURE, 'Cluster PostgreSQL F3 jetable requis');
+test.skip(!process.env.GEMAPI_F3_BROWSER_FIXTURE, 'Cluster PostgreSQL F3 jetable requis');
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(150000);
 
-const fixture = process.env.DIGUES_F3_BROWSER_FIXTURE
-  ? JSON.parse(fs.readFileSync(process.env.DIGUES_F3_BROWSER_FIXTURE, 'utf8')) : null;
+const fixture = process.env.GEMAPI_F3_BROWSER_FIXTURE
+  ? JSON.parse(fs.readFileSync(process.env.GEMAPI_F3_BROWSER_FIXTURE, 'utf8')) : null;
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAAFUlEQVR4nGNkYPjPQAgwEVQx7BUBAC5SAQ9y7SbzAAAAAElFTkSuQmCC', 'base64');
 
 test('une base administrativement provisionnée en 2154 reste isolée et rejoue une Photo locale', async ({ page, context }) => {

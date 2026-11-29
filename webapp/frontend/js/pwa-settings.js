@@ -4,8 +4,10 @@
   else root.PwaMapSettings = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
+  const storageNames = typeof module === "object" && module.exports
+    ? require("./storage-names.js") : globalThis.GemapiStorageNames;
 
-  const STORAGE_KEY = "digues:pwa-map-settings:v1";
+  const STORAGE_KEY = "gemapi:pwa-map-settings:v1";
   const VERSION = 1;
   const ANTI_DUPLICATE_METERS = 1.5;
   const LIMITS = Object.freeze({
@@ -75,7 +77,7 @@
 
   function loadSettings(storage = localStorageTarget()) {
     try {
-      const value = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "null");
+      const value = JSON.parse(storageNames.read(storage, STORAGE_KEY) ?? "null");
       return value?.version === VERSION
         ? normalizeSettings(value) : normalizeSettings(null);
     } catch (_error) {
@@ -92,7 +94,7 @@
 
   function resetSettings(storage = localStorageTarget()) {
     if (!storage) throw new Error("Stockage local indisponible.");
-    storage.removeItem(STORAGE_KEY);
+    storageNames.reset(storage, STORAGE_KEY);
     return normalizeSettings(null);
   }
 

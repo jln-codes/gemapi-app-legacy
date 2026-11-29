@@ -19,8 +19,8 @@ const I = require("./webapp/frontend/js/resource-invalidation.js");
   assert.equal(new Set(identities).size, 1);
   assert.match(identities[0], /^[0-9a-f-]{36}$/);
   assert.equal(await E.createClientIdentity(storage,locks).getId(), identities[0]);
-  assert.equal(E.CLIENT_KEY, 'digues-app:client-id');
-  assert.equal(persisted.get('digues-app:client-id'), identities[0]);
+  assert.equal(E.CLIENT_KEY, 'gemapi-dev:client-id');
+  assert.equal(persisted.get('gemapi-dev:client-id'), identities[0]);
   assert.equal(persisted.has('sirs:client-id'), false);
   const event = M.createMutationPayload({resource:"desordres",action:"update",ids:["D42"],versions:{D42:18}},
     {localClientId:identities[0],localInstanceId:"a"});

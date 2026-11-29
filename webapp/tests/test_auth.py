@@ -10,10 +10,10 @@ from uuid import uuid4
 from fastapi import Depends
 from fastapi.testclient import TestClient
 
-from digues_app.control.auth import UserIdentity
-from digues_app.control.database import ControlDatabaseError
-from digues_webapp.app import create_app
-from digues_webapp import auth
+from gemapi_dev.control.auth import UserIdentity
+from gemapi_dev.control.database import ControlDatabaseError
+from gemapi_webapp.app import create_app
+from gemapi_webapp import auth
 
 
 class AuthApiTest(unittest.TestCase):
@@ -27,7 +27,7 @@ class AuthApiTest(unittest.TestCase):
         self.token = secrets.token_urlsafe(32)
         self.password = secrets.token_urlsafe(24)
         self.client = self.enterContext(TestClient(self.app, base_url="https://testserver"))
-        self.headers = {"Origin": "https://testserver", "X-Digues-CSRF": "1"}
+        self.headers = {"Origin": "https://testserver", "X-Gemapi-CSRF": "1"}
 
     def login(self, **kwargs):
         return self.client.post("/api/auth/login", json={"login": "admin", "password": self.password},
@@ -41,16 +41,16 @@ class AuthApiTest(unittest.TestCase):
         for value in (self.token, self.password, "password_hash"):
             self.assertNotIn(value, response.text)
         cookie = response.headers["set-cookie"]
-        for flag in ("__Host-digues_session=", "HttpOnly", "Secure", "SameSite=strict", "Path=/", "Max-Age=28800"):
+        for flag in ("__Host-gemapi_session=", "HttpOnly", "Secure", "SameSite=strict", "Path=/", "Max-Age=28800"):
             self.assertIn(flag, cookie)
-        self.assertNotIn("digues_session_dev=", cookie)
+        self.assertNotIn("gemapi_session_dev=", cookie)
         self.assertNotIn("Domain=", cookie)
         self.assertEqual(response.headers["cache-control"], "no-store")
 
     def test_me_missing_invalid_and_valid_session(self):
         self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
         self.opened.assert_not_called()
-        self.client.cookies.set("digues_session_dev", "wrong-development-token")
+        self.client.cookies.set("gemapi_session_dev", "wrong-development-token")
         self.client.cookies.set(self.settings.cookie_name, self.token)
         with patch.object(auth, "current_user", return_value=None) as resolve:
             self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
@@ -62,7 +62,7 @@ class AuthApiTest(unittest.TestCase):
         self.assertEqual(response.headers["cache-control"], "no-store")
 
     def test_anonymous_only_login_never_replaces_an_existing_session(self):
-        self.headers['X-Digues-Anonymous-Only'] = '1'
+        self.headers['X-Gemapi-Anonymous-Only'] = '1'
         with patch.object(auth, 'current_user', return_value=self.user), \
              patch.object(auth, 'authenticate') as authenticate:
             response = self.login()
@@ -86,26 +86,26 @@ class AuthApiTest(unittest.TestCase):
 
     def test_csrf_missing_null_cross_origin_and_sibling_refused(self):
         for path in ("login", "logout"):
-            for headers in ({}, {"Origin": "null", "X-Digues-CSRF": "1"},
-                            {"Origin": "https://evil.test", "X-Digues-CSRF": "1"},
-                            {"Origin": "https://admin.testserver", "X-Digues-CSRF": "1"},
+            for headers in ({}, {"Origin": "null", "X-Gemapi-CSRF": "1"},
+                            {"Origin": "https://evil.test", "X-Gemapi-CSRF": "1"},
+                            {"Origin": "https://admin.testserver", "X-Gemapi-CSRF": "1"},
                             {"Origin": "https://testserver"}):
                 response = self.client.post(f"/api/auth/{path}", json={}, headers=headers)
                 self.assertEqual(response.status_code, 403)
         self.opened.assert_not_called()
 
     def test_logout_revokes_before_clearing_host_cookie(self):
-        self.client.cookies.set("digues_session_dev", "wrong-development-token")
+        self.client.cookies.set("gemapi_session_dev", "wrong-development-token")
         self.client.cookies.set(self.settings.cookie_name, self.token)
         with patch.object(auth, "logout") as revoke:
             response = self.client.post("/api/auth/logout", headers=self.headers)
         revoke.assert_called_once_with(self.conn, self.token)
         self.assertEqual(response.status_code, 204)
         cookie = response.headers["set-cookie"]
-        self.assertTrue(cookie.startswith("__Host-digues_session="), cookie)
+        self.assertTrue(cookie.startswith("__Host-gemapi_session="), cookie)
         for flag in ("Max-Age=0", "HttpOnly", "Secure", "SameSite=strict", "Path=/"):
             self.assertIn(flag, cookie)
-        self.assertNotIn("digues_session_dev=", cookie)
+        self.assertNotIn("gemapi_session_dev=", cookie)
         self.assertNotIn("Domain=", cookie)
 
     def test_superadmin_guard_uses_server_identity(self):
@@ -123,7 +123,7 @@ class AuthApiTest(unittest.TestCase):
 
     def test_control_unavailable_is_redacted_and_business_never_used(self):
         self.opened.side_effect = ControlDatabaseError("private detail")
-        with patch("digues_webapp.database.open_read_connection", side_effect=AssertionError("business")):
+        with patch("gemapi_webapp.database.open_read_connection", side_effect=AssertionError("business")):
             response = self.login()
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("private detail", response.text)
@@ -165,10 +165,10 @@ class AuthApiTest(unittest.TestCase):
         with TestClient(application, base_url=self.settings.origin) as client:
             with patch.object(auth, "authenticate", return_value=(self.user, self.token)):
                 response = client.post("/api/auth/login", json={"login": "admin", "password": self.password},
-                                       headers={"Origin": self.settings.origin, "X-Digues-CSRF": "1"})
+                                       headers={"Origin": self.settings.origin, "X-Gemapi-CSRF": "1"})
             self.assertEqual(response.status_code, 200)
             cookie = response.headers["set-cookie"]
-            self.assertTrue(cookie.startswith("digues_session_dev="), cookie)
+            self.assertTrue(cookie.startswith("gemapi_session_dev="), cookie)
             for flag in ("HttpOnly", "SameSite=strict", "Path=/", "Max-Age=28800"):
                 self.assertIn(flag, cookie)
             self.assertNotIn("__Host-", cookie)
@@ -180,8 +180,8 @@ class AuthApiTest(unittest.TestCase):
         application = create_app()
         application.dependency_overrides[auth.get_auth_settings] = lambda: self.settings
         with TestClient(application, base_url=self.settings.origin) as client:
-            client.cookies.set("__Host-digues_session", "wrong-production-token")
-            client.cookies.set("digues_session_dev", self.token)
+            client.cookies.set("__Host-gemapi_session", "wrong-production-token")
+            client.cookies.set("gemapi_session_dev", self.token)
             with patch.object(auth, "current_user", return_value=self.user) as resolve:
                 response = client.get("/api/auth/me")
             self.assertEqual(response.status_code, 200)
@@ -190,12 +190,12 @@ class AuthApiTest(unittest.TestCase):
             with patch.object(auth, "logout") as revoke:
                 response = client.post(
                     "/api/auth/logout",
-                    headers={"Origin": self.settings.origin, "X-Digues-CSRF": "1"},
+                    headers={"Origin": self.settings.origin, "X-Gemapi-CSRF": "1"},
                 )
             revoke.assert_called_once_with(self.conn, self.token)
             self.assertEqual(response.status_code, 204)
             cookie = response.headers["set-cookie"]
-            self.assertTrue(cookie.startswith("digues_session_dev="), cookie)
+            self.assertTrue(cookie.startswith("gemapi_session_dev="), cookie)
             for flag in ("Max-Age=0", "HttpOnly", "SameSite=strict", "Path=/"):
                 self.assertIn(flag, cookie)
             self.assertNotIn("__Host-", cookie)
@@ -216,7 +216,7 @@ class AuthSettingsTest(unittest.TestCase):
         with patch.dict(os.environ, {"AUTH_ORIGIN": "http://localhost:8000", "AUTH_ALLOW_INSECURE_LOCALHOST": "true"}, clear=True):
             settings = auth.AuthSettings.from_env()
             self.assertFalse(settings.secure)
-            self.assertEqual(settings.cookie_name, "digues_session_dev")
+            self.assertEqual(settings.cookie_name, "gemapi_session_dev")
         for origin, insecure in (("", "false"), ("http://localhost:8000", "false"),
                                  ("http://example.test", "true"), ("https://example.test/path", "false"),
                                  ("https://example.test", "typo")):
@@ -228,7 +228,7 @@ class AuthSettingsTest(unittest.TestCase):
         for origin in (
             "http://example.test",
             "https://example.test",
-            "http://admin.digues-app.fr",
+            "http://admin.gemapi.dev",
             "http://localhost.example.test",
         ):
             with self.subTest(origin=origin), self.assertRaises(ControlDatabaseError):
@@ -236,7 +236,7 @@ class AuthSettingsTest(unittest.TestCase):
         for origin in ("http://localhost:8000", "http://127.0.0.1:8000", "http://[::1]:8000"):
             with self.subTest(origin=origin):
                 settings = auth.AuthSettings(origin, False)
-                self.assertEqual(settings.cookie_name, "digues_session_dev")
+                self.assertEqual(settings.cookie_name, "gemapi_session_dev")
 
     def test_limiter_global_bound_and_expiry(self):
         limiter = auth.LoginLimiter()

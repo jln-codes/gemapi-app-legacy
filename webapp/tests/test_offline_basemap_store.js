@@ -142,14 +142,14 @@ test("recovery marks abandoned downloads interrupted and cleans targeted deletio
 test("recovery removes only orphan basemap caches, not shell or another context", async () => {
   const h = harness(), store = h.create();
   const other = await store.create(spec({ contextKey: "other:user:base:epoch" }));
-  const orphan = "digues-basemap-package-33333333-3333-4333-8333-333333333333";
+  const orphan = "gemapi-basemap-package-33333333-3333-4333-8333-333333333333";
   await h.cacheStorage.open(storeModule.cacheName(other.id));
   await h.cacheStorage.open(orphan);
-  await h.cacheStorage.open("digues-shell-v1");
+  await h.cacheStorage.open("gemapi-shell-v1");
   await store.recover(CONTEXT_KEY);
   assert.equal(h.cacheStorage.all.has(orphan), false);
   assert.equal(h.cacheStorage.all.has(storeModule.cacheName(other.id)), true);
-  assert.equal(h.cacheStorage.all.has("digues-shell-v1"), true);
+  assert.equal(h.cacheStorage.all.has("gemapi-shell-v1"), true);
 });
 
 test("a new generation never displaces the ready pointer before verification", async () => {

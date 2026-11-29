@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  const publishNetwork = () => window.dispatchEvent(new CustomEvent("digues-app:network-state", {
+  const publishNetwork = () => window.dispatchEvent(new CustomEvent("gemapi-dev:network-state", {
     detail: { status: navigator.onLine ? "online" : "offline" },
   }));
   addEventListener("online", publishNetwork);

@@ -23,9 +23,9 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 from osgeo import ogr
-from digues_app.crs import QUALIFIED_BUSINESS_CRS
-from digues_webapp.database import BusinessCRSMetadataError, MODEL_SIGNATURE, read_business_crs
-from digues_webapp.editing import path as mutation_path
+from gemapi_dev.crs import QUALIFIED_BUSINESS_CRS
+from gemapi_webapp.database import BusinessCRSMetadataError, MODEL_SIGNATURE, read_business_crs
+from gemapi_webapp.editing import path as mutation_path
 from test_map_consultation import DisposableDemo, GROUPS, ROOT
 
 SCHEMA = "Secteur d'essai"
@@ -46,7 +46,7 @@ def browser(env, folder):
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "digues_webapp.app:app",
+                "gemapi_webapp.app:app",
                 "--fd",
                 str(listener.fileno()),
                 "--no-access-log",

@@ -9,8 +9,8 @@ import unittest
 from webapp.tests import test_troncons_c5_browser_postgres as c5
 
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN'), 'Official disposable runner required')
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN'), 'Official disposable runner required')
 class TronconRequalificationBrowserTest(c5.CanonicalTronconBrowserTest):
-    browser_environment = {'DIGUES_ENTITY_TYPE_02': '1'}
+    browser_environment = {'GEMAPI_ENTITY_TYPE_02': '1'}
     # The complete C5 journey plus both subtype hosts and a real extra conflict.
     browser_timeout = 600

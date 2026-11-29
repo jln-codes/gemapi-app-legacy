@@ -17,18 +17,18 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
 from contextlib import nullcontext
-from digues_app.target import PostgreSQLConfig, initialize_schema
-from digues_webapp import media_storage as media
-from digues_webapp.database import open_read_connection, open_write_connection
-from digues_webapp.desordre_pdf import BusinessPhotoLoader
-from digues_webapp.media_target import resolve_media_maintenance_target
-from digues_app.reports.disorder_sheet import DisorderPhoto
+from gemapi_dev.target import PostgreSQLConfig, initialize_schema
+from gemapi_webapp import media_storage as media
+from gemapi_webapp.database import open_read_connection, open_write_connection
+from gemapi_webapp.desordre_pdf import BusinessPhotoLoader
+from gemapi_webapp.media_target import resolve_media_maintenance_target
+from gemapi_dev.reports.disorder_sheet import DisorderPhoto
 from tests.geometry_fixtures import LINE_SQL, POINT_SQL
 from webapp.tests import test_business_postgres as business
 from webapp.tests.test_media_tenancy import prepare, snapshot
 
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster local jetable non configuré')
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster local jetable non configuré')
 class MediaPostgresTest(unittest.TestCase):
     cleanup_databases = classmethod(business.BusinessPostgresTest.cleanup_databases.__func__)
     client = business.BusinessPostgresTest.client
@@ -38,7 +38,7 @@ class MediaPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         business.BusinessPostgresTest.setUpClass.__func__(cls)
-        cls.params = conninfo_to_dict(os.environ['DIGUES_MULTIBASE_TEST_ADMIN_DSN'])
+        cls.params = conninfo_to_dict(os.environ['GEMAPI_MULTIBASE_TEST_ADMIN_DSN'])
         # Replace the isolated multibase fixture with the current canonical DDL.
         for index, name in enumerate(cls.dbnames):
             with psycopg.connect(**{**cls.params, 'dbname': name}, autocommit=True) as conn:
@@ -98,7 +98,7 @@ class MediaPostgresTest(unittest.TestCase):
             self.assertEqual(observation.status_code, 200, observation.text)
             self.assertEqual(observation.json()['photos'][0]['content_url'], photo.json()['content_url'])
             other = 2 if index == 0 else 0
-            with patch('digues_webapp.media_target.open_read_connection') as opened:
+            with patch('gemapi_webapp.media_target.open_read_connection') as opened:
                 self.assertEqual(client.get(self.url(other, f'photos/{self.photo}/content')).status_code, 403)
                 opened.assert_not_called()
         client = self.client('superadmin')
@@ -110,7 +110,7 @@ class MediaPostgresTest(unittest.TestCase):
         beta_only = uuid4()
         with psycopg.connect(**{**self.params,'dbname':self.dbnames[2]}) as conn:
             conn.execute('INSERT INTO photos(id,observation_id,storage_key,valid) VALUES (%s,%s,%s,true)', (beta_only,self.observation,uuid4()))
-        with patch('digues_webapp.photos.get_media_storage') as storage:
+        with patch('gemapi_webapp.photos.get_media_storage') as storage:
             self.assertEqual(self.client('reader_alpha').get(self.url(0, f'photos/{beta_only}/content')).status_code, 404)
             storage.assert_not_called()
 

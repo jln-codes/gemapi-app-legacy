@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "digues-webapp"
+name = "gemapi-webapp"
 version = "0.1.0"
 description = "Socle web gemapi.dev"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "digues-app==0.1.0",
+    "gemapi-dev==0.1.0",
     "fastapi>=0.121,<1",
     "httpx==0.28.1",
     "matplotlib>=3.8,<4",
@@ -28,5 +28,5 @@ dependencies = [
 test = ["setuptools>=68", "wheel>=0.42,<1"]
 
 [tool.setuptools.package-data]
-digues_webapp = ["basemaps.toml", "cartographic_caches.json", "lidar_prototype.html"]
-"digues_webapp.frontend_assets" = ["**/*"]
+gemapi_webapp = ["basemaps.toml", "cartographic_caches.json", "lidar_prototype.html"]
+"gemapi_webapp.frontend_assets" = ["**/*"]

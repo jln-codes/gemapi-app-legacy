@@ -9,9 +9,9 @@ from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
-from digues_app.target.database import PostgreSQLConfig, initialize_schema
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection, get_write_connection
+from gemapi_dev.target.database import PostgreSQLConfig, initialize_schema
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection, get_write_connection
 from tests.postgres_safety import connect_test_database
 
 
@@ -20,18 +20,18 @@ POLYGON = {"type": "Polygon", "coordinates": [
 ]}
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class AmenagementHydrauliquePostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.previous = os.environ.get("LEGACY_SINGLE_DATABASE_ENABLED")
         os.environ["LEGACY_SINGLE_DATABASE_ENABLED"] = "true"
-        cls.dsn = os.environ["DIGUES_OCC_TEST_DSN"]
+        cls.dsn = os.environ["GEMAPI_OCC_TEST_DSN"]
         initialize_schema(PostgreSQLConfig(dsn=cls.dsn), business_crs=3950)
         cls.app = create_app()
 
         def override():
-            with connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=True) as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=True) as db:
                 yield db
 
         cls.app.dependency_overrides[get_connection] = override
@@ -61,7 +61,7 @@ class AmenagementHydrauliquePostgresTest(unittest.TestCase):
             zone = zone_response.json()["properties"]["id"]
             self.assertIsNone(zone_response.json()["properties"]["amenagement_hydraulique_id"])
             troncon = uuid4()
-            with connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=True) as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=True) as db:
                 db.execute("INSERT INTO public.troncons "
                            "(id,type_physique_id,designation,valid) "
                            "VALUES (%s,'INDETERMINE','Trait explicite',false)", (troncon,))
@@ -85,7 +85,7 @@ class AmenagementHydrauliquePostgresTest(unittest.TestCase):
             self.assertEqual(p["zones_stockage"][0]["id"], zone)
             self.assertEqual(p["troncons"][0]["id"], str(troncon))
             self.assertNotIn("troncon_ids", zone_response.json()["properties"])
-            with connect_test_database("DIGUES_OCC_TEST_DSN") as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN") as db:
                 self.assertEqual(db.execute(
                     "SELECT amenagement_hydraulique_id FROM public.zones_stockage WHERE id=%s",
                     (zone,)).fetchone()[0], UUID(ah))
@@ -113,18 +113,18 @@ class AmenagementHydrauliquePostgresTest(unittest.TestCase):
                 "geometry": POLYGON, "designation": "Zone", "superficie": 20.0})
             self.assertEqual(created.status_code, 201, created.text)
             zone = created.json()["properties"]["id"]
-            with connect_test_database("DIGUES_OCC_TEST_DSN") as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN") as db:
                 before = db.execute("SELECT ST_AsEWKB(geometry) FROM public.zones_stockage WHERE id=%s",
                                     (zone,)).fetchone()[0]
             updated = client.put(f"/api/zones-stockage/{zone}", json={"superficie": 21.0},
                                  headers={"If-Match": '"1"', "Operation-Id": str(uuid4())})
             self.assertEqual(updated.status_code, 200, updated.text)
-            with connect_test_database("DIGUES_OCC_TEST_DSN") as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN") as db:
                 after = db.execute("SELECT ST_AsEWKB(geometry) FROM public.zones_stockage WHERE id=%s",
                                    (zone,)).fetchone()[0]
             self.assertEqual(before, after)
             historical = uuid4()
-            with connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=True) as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=True) as db:
                 db.execute("INSERT INTO public.zones_stockage(id,designation,geometry,valid) "
                            "VALUES (%s,'Historique',ST_GeomFromText('LINESTRING(0 0,1 1)',3950),false)",
                            (historical,))
@@ -141,7 +141,7 @@ class AmenagementHydrauliquePostgresTest(unittest.TestCase):
             self.assertEqual(premature.status_code, 422, premature.text)
             self.assertIn("Corrigez explicitement", premature.text)
             untransformable = uuid4()
-            with connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=True) as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=True) as db:
                 db.execute("INSERT INTO public.zones_stockage(id,designation,geometry,valid) "
                            "VALUES (%s,'SRID historique',ST_GeomFromText('POINT(2 48)',999999),false)",
                            (untransformable,))
@@ -153,7 +153,7 @@ class AmenagementHydrauliquePostgresTest(unittest.TestCase):
 
     def test_zone_network_observations_and_photos_remain_on_zone(self):
         reseau, ah = uuid4(), uuid4()
-        with connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=True) as db:
+        with connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=True) as db:
             db.execute("INSERT INTO public.reseaux_hydrauliques(id,nature,designation,valid) "
                        "VALUES (%s,'OUVERT','Fossé',true)", (reseau,))
             db.execute("INSERT INTO public.amenagements_hydrauliques(id,designation,valid) "
@@ -166,7 +166,7 @@ class AmenagementHydrauliquePostgresTest(unittest.TestCase):
             zone = created.json()["properties"]["id"]
             self.assertEqual(created.json()["properties"]["reseau_hydraulique_ids"], [str(reseau)])
             observation, photo = uuid4(), uuid4()
-            with connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=True) as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=True) as db:
                 db.execute("INSERT INTO public.observations(id,zone_stockage_id,designation,valid) "
                            "VALUES (%s,%s,'Observation Zone',true)", (observation, zone))
                 db.execute("INSERT INTO public.photos(id,observation_id,designation,valid) "
@@ -195,6 +195,6 @@ class AmenagementHydrauliquePostgresTest(unittest.TestCase):
             zone = client.post("/api/zones-stockage", json={
                 "geometry": POLYGON, "reseau_hydraulique_ids": [str(uuid4())]})
             self.assertEqual(zone.status_code, 422, zone.text)
-            with connect_test_database("DIGUES_OCC_TEST_DSN") as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN") as db:
                 self.assertEqual(db.execute("SELECT version FROM public.amenagements_hydrauliques "
                     "WHERE id=%s", (ah_id,)).fetchone()[0], 1)

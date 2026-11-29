@@ -6,8 +6,10 @@
   else root.ResourceEvents = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (Invalidation) {
   "use strict";
+  const storageNames = typeof module === "object" && module.exports
+    ? require("./storage-names.js") : globalThis.GemapiStorageNames;
 
-  const CLIENT_KEY = "digues-app:client-id";
+  const CLIENT_KEY = "gemapi-dev:client-id";
   const DEDUP_TTL_MS = 24 * 60 * 60 * 1000;
   const DEDUP_MAX_SIZE = 10_000;
   function createId() {
@@ -24,11 +26,11 @@
     let fallback;
     function readOrCreate() {
       try {
-        const existing = storage?.getItem(CLIENT_KEY);
+        const existing = storageNames.read(storage, CLIENT_KEY);
         if (existing && existing.trim() === existing && existing.length <= 200) return existing;
         fallback ||= createId();
         storage?.setItem(CLIENT_KEY, fallback);
-        return storage?.getItem(CLIENT_KEY) || fallback;
+        return storageNames.read(storage, CLIENT_KEY) || fallback;
       } catch (_error) {
         return fallback ||= createId();
       }

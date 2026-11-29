@@ -16,9 +16,9 @@
           || event.detail?.generation !== runtime.generation())) return;
       root.ResourceEventTransport.wake();
     };
-    root.addEventListener("digues-app:backend-reconnected", reconnect);
-    root.addEventListener("digues-app:context-closed", () => {
-      root.removeEventListener("digues-app:backend-reconnected", reconnect);
+    root.addEventListener("gemapi-dev:backend-reconnected", reconnect);
+    root.addEventListener("gemapi-dev:context-closed", () => {
+      root.removeEventListener("gemapi-dev:backend-reconnected", reconnect);
     }, { once: true });
     root.addEventListener("pagehide", () => root.ResourceEventTransport.stop());
     root.addEventListener("pageshow", (event) => {

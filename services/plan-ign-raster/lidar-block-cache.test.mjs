@@ -10,7 +10,7 @@ import { cacheStats, createCacheRegistry } from './cache-registry.mjs';
 import { CacheSettings } from './cache-settings.mjs';
 
 const auditRoot = path.resolve(import.meta.dirname, '../../audits');
-const productFile = new URL('../../webapp/backend/digues_webapp/cartographic_caches.json', import.meta.url);
+const productFile = new URL('../../webapp/backend/gemapi_webapp/cartographic_caches.json', import.meta.url);
 const baseA = { instance_id: '11111111-1111-4111-8111-111111111111',
   structure_id: '22222222-2222-4222-8222-222222222222',
   business_database_id: '33333333-3333-4333-8333-333333333333' };

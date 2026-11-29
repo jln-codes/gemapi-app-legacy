@@ -98,7 +98,7 @@
     const retry = host.querySelector("[data-synchronize-now]");
     retry.onclick = async () => { retry.disabled = true; try { await engine.synchronize(true); } finally { await render(); retry.disabled = false; } };
   }
-  root.addEventListener("digues-app:offline-dialog-open", () => { void render(); });
+  root.addEventListener("gemapi-dev:offline-dialog-open", () => { void render(); });
   root.addEventListener("online", () => { clearTimeout(timer); void tick(); });
   root.addEventListener("pagehide", () => clearTimeout(timer));
   root.addEventListener("pageshow", event => { if (event.persisted) void tick(); });

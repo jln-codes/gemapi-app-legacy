@@ -1,7 +1,7 @@
 from copy import deepcopy
 import unittest
 
-from digues_webapp.hydrometry import (
+from gemapi_webapp.hydrometry import (
     HydrometryDataError,
     _finalize_territory_relations,
     normalize_territory_relations,

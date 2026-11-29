@@ -20,6 +20,8 @@
   });
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
+  const storageNames = typeof module === "object" && module.exports
+    ? require("./storage-names.js") : globalThis.GemapiStorageNames;
 
   const INTERFACES = new Set(["map", "data"]);
   const NETWORK_STATUSES = new Set(["unknown", "checking", "online", "offline"]);
@@ -171,10 +173,10 @@ ${technical ? "" : `
     const newTab = document.querySelector("#open-interface-in-new-tab");
     const urlMode = document.querySelector("#url-content-mode");
     const status = document.querySelector("#url-content-status");
-    const tabKey = "digues-app:interface-open-new-tab-enabled";
+    const tabKey = "gemapi-dev:interface-open-new-tab-enabled";
     const urlKey = () => getAccount() && "gemapi:base:vues:" + encodeURIComponent(getAccount().login) + ":url";
     function read(key) {
-      try { return key && localStorage.getItem(key); } catch { return null; }
+      try { return key && storageNames.read(localStorage, key); } catch { return null; }
     }
     function save(key, value) {
       if (!key) return;
@@ -389,7 +391,7 @@ ${technical ? "" : `
         svg.toggleAttribute("hidden", svg.dataset.networkIcon !== selected);
       });
     }
-    windowTarget.addEventListener("digues-app:network-state", event => showNetworkState(event.detail));
+    windowTarget.addEventListener("gemapi-dev:network-state", event => showNetworkState(event.detail));
     showNetworkState(windowTarget.OfflineRuntime?.getNetworkState?.() || { status: "unknown", offline: null });
 
     function applyCapabilities() {
@@ -424,7 +426,7 @@ ${technical ? "" : `
         redirected = true;
         windowTarget.location.replace(windowTarget.BusinessRuntime?.pageUrl("/carte") || "/carte");
       }
-      documentTarget.dispatchEvent(new windowTarget.CustomEvent("digues-app:header-capabilities", {
+      documentTarget.dispatchEvent(new windowTarget.CustomEvent("gemapi-dev:header-capabilities", {
         detail: current,
       }));
       return current;

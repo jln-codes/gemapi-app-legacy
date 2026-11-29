@@ -13,9 +13,9 @@ import psycopg
 from psycopg import sql
 
 from tests.postgres_safety import require_test_dsn
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection, get_write_connection
-from digues_webapp.geometry_capabilities import load_geometry_model
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection, get_write_connection
+from gemapi_webapp.geometry_capabilities import load_geometry_model
 from webapp.tests.test_equipement_mesure_postgres import http_client
 
 POINT = {"type": "Point", "coordinates": [2, 48]}
@@ -23,11 +23,11 @@ LINE = {"type": "LineString", "coordinates": [[2, 48], [2.01, 48.01]]}
 POLYGON = {"type": "Polygon", "coordinates": [[[2,48],[2.01,48],[2.01,48.01],[2,48]]]}
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class LitCrudPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.dsn = require_test_dsn("DIGUES_OCC_TEST_DSN")
+        cls.dsn = require_test_dsn("GEMAPI_OCC_TEST_DSN")
         cls.previous_legacy = os.environ.get("LEGACY_SINGLE_DATABASE_ENABLED")
         os.environ["LEGACY_SINGLE_DATABASE_ENABLED"] = "true"
         cls.addClassCleanup(cls.restore_environment)
@@ -240,7 +240,7 @@ class LitCrudPostgresTest(unittest.TestCase):
         candidate=deepcopy(load_geometry_model())
         target=next(item for item in candidate["registry"]["targets"] if item["id"]=="da:concept:troncon-lit")
         target["geometry"]["target_shapes"]=["POLYGON"]
-        with patch("digues_webapp.geometry_capabilities.load_geometry_model",return_value=candidate):
+        with patch("gemapi_webapp.geometry_capabilities.load_geometry_model",return_value=candidate):
             contract=self.request("GET","geometry-capabilities/troncons-lit")
             self.assertEqual(contract["allowedTypes"],["Polygon"])
             self.request("PUT",f"troncons-lit/{identifier}",{"designation":"Non conforme"},422,1)

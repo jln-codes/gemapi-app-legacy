@@ -26,8 +26,8 @@ function mount(api) {
     createElement: (tag) => new Element(tag) };
   global.window = { confirm: () => false };
   global.Option = class { constructor(text, value) { this.text = text; this.value = value; } };
-  delete require.cache[require.resolve('../backend/digues_webapp/admin_assets/basemap-caches.js')];
-  require('../backend/digues_webapp/admin_assets/basemap-caches.js');
+  delete require.cache[require.resolve('../backend/gemapi_webapp/admin_assets/basemap-caches.js')];
+  require('../backend/gemapi_webapp/admin_assets/basemap-caches.js');
   const controller = window.AdminBasemapCaches({ api });
   return { elements, controller };
 }

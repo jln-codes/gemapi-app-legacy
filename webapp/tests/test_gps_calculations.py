@@ -5,9 +5,9 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from digues_app.crs import qualified_business_crs
-from digues_webapp.app import app
-from digues_webapp.queries import (
+from gemapi_dev.crs import qualified_business_crs
+from gemapi_webapp.app import app
+from gemapi_webapp.queries import (
     _endpoint_source_srid,
     position_vers_reperage,
     transform_position,

@@ -15,9 +15,9 @@ from uuid import UUID, uuid4
 import psycopg
 from fastapi import HTTPException
 
-from digues_webapp.media_storage import FilesystemMediaStorage, validate_image, clean_prepared, PREPARED_TTL
-from digues_webapp.photos import PhotoCreate, create_photo
-from digues_webapp.resource_mutations import execute_mutation
+from gemapi_webapp.media_storage import FilesystemMediaStorage, validate_image, clean_prepared, PREPARED_TTL
+from gemapi_webapp.photos import PhotoCreate, create_photo
+from gemapi_webapp.resource_mutations import execute_mutation
 from webapp.tests import test_observation_detail as parents
 from webapp.tests import test_resource_versions as fixtures
 
@@ -25,12 +25,12 @@ from webapp.tests import test_resource_versions as fixtures
 from webapp.tests.test_media_binary import picture
 
 
-@unittest.skipUnless(os.getenv('DIGUES_OCC_TEST_DSN'), 'PostGIS jetable non configuré')
+@unittest.skipUnless(os.getenv('GEMAPI_OCC_TEST_DSN'), 'PostGIS jetable non configuré')
 class PhotoPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         fixtures.ResourceVersionsPostgresTest.setUpClass()
-        cls.dsn = os.environ['DIGUES_OCC_TEST_DSN']
+        cls.dsn = os.environ['GEMAPI_OCC_TEST_DSN']
 
     def setUp(self):
         parents.ObservationDetailPostgresTest.setUp(self)
@@ -89,7 +89,7 @@ class PhotoPostgresTest(unittest.TestCase):
         payload=self.prepare(); operation=str(uuid4())
         first=create_photo(self.connection,PhotoCreate(**payload),operation)
         # Simulated response lost after commit; no storage reads needed to replay receipt.
-        with patch('digues_webapp.photos.get_media_storage',side_effect=OSError('offline storage')):
+        with patch('gemapi_webapp.photos.get_media_storage',side_effect=OSError('offline storage')):
             self.assertEqual(create_photo(self.connection,PhotoCreate(**payload),operation),first)
             # upload_ref is transport only, including when the first reply was lost.
             self.assertEqual(create_photo(self.connection,PhotoCreate(**(payload | {'upload_ref': str(uuid4())})),operation),first)
@@ -109,7 +109,7 @@ class PhotoPostgresTest(unittest.TestCase):
         params = {'observation_id': str(self.observations['desordres']), 'filename': 'terrain.png'}
         url = f'/api/photo-uploads/{identifier}/{digest}'
         with fixtures.http_client(self.app) as client:
-            with patch('digues_webapp.media_storage.time.time', return_value=time.time() - 90000):
+            with patch('gemapi_webapp.media_storage.time.time', return_value=time.time() - 90000):
                 first = client.put(url, params=params, data=data, headers={'Content-Type':'image/png'}).json()
             self.assertEqual(client.get(url, params=params).status_code, 410)
             wrong_parent = client.put(url, params=params | {'observation_id': str(self.observations['troncons'])},
@@ -129,7 +129,7 @@ class PhotoPostgresTest(unittest.TestCase):
             operation = str(uuid4())
             created = client.post('/api/photos', json=payload, headers={'Operation-Id':operation})
             self.assertEqual(created.status_code, 201, created.text)
-            with patch('digues_webapp.photos.time.time', return_value=time.time() + 90000):
+            with patch('gemapi_webapp.photos.time.time', return_value=time.time() + 90000):
                 same = client.put(url, params=params, data=data, headers={'Content-Type':'image/png'})
             self.assertEqual(same.json()['upload_ref'], descriptor['upload_ref'])
             self.assertEqual(client.post('/api/photos', json=payload | {'upload_ref': first['upload_ref']},
@@ -149,12 +149,12 @@ class PhotoPostgresTest(unittest.TestCase):
 
     def test_sql_failure_cleans_file_and_storage_failure_creates_no_row(self):
         payload=self.prepare()
-        with patch('digues_webapp.resource_mutations.append_event',side_effect=RuntimeError('SQL failure')):
+        with patch('gemapi_webapp.resource_mutations.append_event',side_effect=RuntimeError('SQL failure')):
             with self.assertRaises(RuntimeError): create_photo(self.connection,PhotoCreate(**payload),str(uuid4()))
         self.assertEqual(self.counts(payload['id']),(0,0,0))
         self.assertIsNone(self.storage.inspect(payload['upload_ref']))
         payload=self.prepare()
-        with patch('digues_webapp.media_storage.FilesystemMediaStorage.inspect',side_effect=OSError('disk failure')):
+        with patch('gemapi_webapp.media_storage.FilesystemMediaStorage.inspect',side_effect=OSError('disk failure')):
             with self.assertRaises(OSError): create_photo(self.connection,PhotoCreate(**payload),str(uuid4()))
         self.assertEqual(self.counts(payload['id']),(0,0,0))
 
@@ -163,7 +163,7 @@ class PhotoPostgresTest(unittest.TestCase):
         def commit_then_fail(*args,**kwargs):
             execute_mutation(*args,**kwargs)
             raise RuntimeError('response lost')
-        with patch('digues_webapp.photos.execute_mutation',side_effect=commit_then_fail):
+        with patch('gemapi_webapp.photos.execute_mutation',side_effect=commit_then_fail):
             with self.assertRaises(RuntimeError): create_photo(self.connection,PhotoCreate(**payload),operation)
         self.assertIsNotNone(self.storage.inspect(payload['upload_ref']))
         self.assertEqual(create_photo(self.connection,PhotoCreate(**payload),operation)['id'],payload['id'])
@@ -183,7 +183,7 @@ class PhotoPostgresTest(unittest.TestCase):
                         if committed:
                             execute_mutation(connection, *args, **kwargs)
                         else:
-                            with patch('digues_webapp.resource_mutations.append_event',
+                            with patch('gemapi_webapp.resource_mutations.append_event',
                                        side_effect=RuntimeError('SQL failure')):
                                 execute_mutation(connection, *args, **kwargs)
                     finally:
@@ -191,8 +191,8 @@ class PhotoPostgresTest(unittest.TestCase):
                     raise RuntimeError('COMMIT response unavailable')
 
                 with psycopg.connect(self.dsn, autocommit=True) as connection:
-                    with patch('digues_webapp.photos.execute_mutation', side_effect=lose_connection):
-                        with self.assertLogs('digues_webapp.photos', level='WARNING'):
+                    with patch('gemapi_webapp.photos.execute_mutation', side_effect=lose_connection):
+                        with self.assertLogs('gemapi_webapp.photos', level='WARNING'):
                             with self.assertRaises(RuntimeError):
                                 create_photo(connection, PhotoCreate(**payload), operation)
                 self.assertIsNotNone(self.storage.inspect(payload['upload_ref']))
@@ -205,7 +205,7 @@ class PhotoPostgresTest(unittest.TestCase):
     def test_expiry_cleanup_preserves_finalized_original_forever(self):
         abandoned=self.prepare(); kept=self.prepare()
         create_photo(self.connection,PhotoCreate(**kept),str(uuid4()))
-        with patch('digues_webapp.photos.time.time',return_value=time.time()+PREPARED_TTL+1):
+        with patch('gemapi_webapp.photos.time.time',return_value=time.time()+PREPARED_TTL+1):
             with self.assertRaises(HTTPException) as error:
                 create_photo(self.connection,PhotoCreate(**abandoned),str(uuid4()))
             self.assertEqual(error.exception.status_code,410)
@@ -246,7 +246,7 @@ class PhotoPostgresTest(unittest.TestCase):
                 self.assertEqual(updated.status_code, 200, updated.text)
                 photo = updated.json()
                 assert_contact(photo, contact)
-                with patch('digues_webapp.photos.validate_references', side_effect=AssertionError('must replay receipt')):
+                with patch('gemapi_webapp.photos.validate_references', side_effect=AssertionError('must replay receipt')):
                     self.assertEqual(client.put(url, json=payload, headers=headers).json(), photo)
                 conflict = client.put(url, json={'photographe_id': str(second)},
                                       headers=headers | {'Operation-Id': str(uuid4())})
@@ -269,10 +269,10 @@ class PhotoPostgresTest(unittest.TestCase):
         from tests.historical_projection_evidence import NativeHistoricalImport
         from tests.test_migration_core import source_fixture
         from tests.postgres_safety import connect_test_database
-        from digues_webapp.database import get_connection, get_write_connection
-        from digues_app.migration.native_report import iter_comparisons
-        from digues_app.migration.source_inventory import canonical_json
-        from digues_webapp.sirs_report_export import read_authenticated_bilan
+        from gemapi_webapp.database import get_connection, get_write_connection
+        from gemapi_dev.migration.native_report import iter_comparisons
+        from gemapi_dev.migration.source_inventory import canonical_json
+        from gemapi_webapp.sirs_report_export import read_authenticated_bilan
         documents = source_fixture()
         contact = uuid4()
         documents.setdefault('Contact', []).append({'_id':contact.hex, 'nom':'Photographe historique', 'valid':True})
@@ -288,7 +288,7 @@ class PhotoPostgresTest(unittest.TestCase):
         self.assertEqual(verified['provenance']['assurance'],'authenticated_historical_execution')
         self.assertEqual(historical['comparisons'],job.report['comparisons'])
         def database():
-            with connect_test_database('DIGUES_DIRECT_TEST_DSN', autocommit=True) as connection:
+            with connect_test_database('GEMAPI_DIRECT_TEST_DSN', autocommit=True) as connection:
                 yield connection
         self.app.dependency_overrides[get_connection] = database
         self.app.dependency_overrides[get_write_connection] = database

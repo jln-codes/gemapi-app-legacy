@@ -6,7 +6,7 @@ these cases target malformed/ambiguous commands before SQL is opened.
 import unittest
 from uuid import uuid4
 from pydantic import ValidationError
-from digues_webapp.reperage import ReperageUpdate,Calculation,Axis
+from gemapi_webapp.reperage import ReperageUpdate,Calculation,Axis
 
 
 class ReperageContractTest(unittest.TestCase):

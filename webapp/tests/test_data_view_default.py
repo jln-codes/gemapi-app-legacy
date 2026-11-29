@@ -22,7 +22,7 @@ const {Builder, Default, createHarness, settle} = require('./webapp/tests/view-b
         self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
 
     def test_default_metadata_matches_server_and_rejects_changed_definitions(self):
-        from digues_webapp.data_views import view_catalog, HOME_VIEW_FIELDS, _columns, _selected_fields
+        from gemapi_webapp.data_views import view_catalog, HOME_VIEW_FIELDS, _columns, _selected_fields
         output = subprocess.check_output(['node', '-e', """
 const D=require('./webapp/frontend/js/data-view-default.js');
 process.stdout.write(JSON.stringify({catalog:D.catalog(),columns:D.columns()}));
@@ -175,7 +175,7 @@ const fields=h.datasets.at(-1).fields;
 h.controller.setOpen(false);
 const server=Default.catalog();server.local_only=false;
 server.tables.at(-1).fields.push({id:'type',label:'Type'});h.setCatalog(server);
-handlers.get('digues-app:backend-reconnected')();
+handlers.get('gemapi-dev:backend-reconnected')();
 const count=h.requests.length;
 await h.controller.setOpen(true);await settle();
 assert.equal(h.requests.length,count+2);

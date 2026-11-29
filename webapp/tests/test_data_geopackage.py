@@ -8,11 +8,11 @@ from fastapi import FastAPI
 
 from pydantic import ValidationError
 
-from digues_app.crs import EPSG_3950
-from digues_webapp.base_reads import ViewRequest
-from digues_webapp.base_routes import register_base_routes
-from digues_webapp.geopackage import DataGeoPackageError, build_geopackage
-from digues_webapp.models import DataGeoPackageExportRequest
+from gemapi_dev.crs import EPSG_3950
+from gemapi_webapp.base_reads import ViewRequest
+from gemapi_webapp.base_routes import register_base_routes
+from gemapi_webapp.geopackage import DataGeoPackageError, build_geopackage
+from gemapi_webapp.models import DataGeoPackageExportRequest
 
 
 class DataGeoPackageTest(unittest.TestCase):
@@ -192,8 +192,8 @@ class DataGeoPackageTest(unittest.TestCase):
                         if route.path == "/api/data/export-gpkg")
         complete_result = self.result([])
         with (
-            patch("digues_webapp.base_reads.view", return_value=complete_result) as execute,
-            patch("digues_webapp.base_routes.build_geopackage", return_value=b"gpkg") as build,
+            patch("gemapi_webapp.base_reads.view", return_value=complete_result) as execute,
+            patch("gemapi_webapp.base_routes.build_geopackage", return_value=b"gpkg") as build,
         ):
             response = endpoint(request, object())
         execute.assert_called_once_with(database, request, export=True, spatial=True)

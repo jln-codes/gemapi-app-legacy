@@ -34,7 +34,7 @@ test("changement de compte, navigation et déconnexion depuis Base", async ({pag
   await page.bringToFront();
   const response = await page.request.get("/api/auth/me");
   expect((await response.json()).login).toBe("gestion");
-  await page.evaluate(() => localStorage.setItem("digues-app:interface-open-new-tab-enabled","false"));
+  await page.evaluate(() => localStorage.setItem("gemapi-dev:interface-open-new-tab-enabled","false"));
   const admission = page.waitForResponse(r => new URL(r.url()).pathname === "/api/auth/me" && r.status() === 200);
   await page.getByRole("link", {name: "Base", exact: true}).click();
   await admission;

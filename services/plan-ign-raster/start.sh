@@ -1,7 +1,7 @@
 #!/bin/sh
 set -u
 
-auth_dir=$(mktemp -d -t digues-xvfb.XXXXXX)
+auth_dir=$(mktemp -d -t gemapi-xvfb.XXXXXX)
 export XAUTHORITY="$auth_dir/Xauthority"
 touch "$XAUTHORITY"
 xvfb_pid=

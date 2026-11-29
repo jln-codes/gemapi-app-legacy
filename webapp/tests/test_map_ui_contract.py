@@ -106,7 +106,7 @@ class MapUiContractTest(unittest.TestCase):
         self.assertNotIn("Désordres polygonaux", self.page)
 
     def test_troncon_and_disorder_creation_explain_and_enforce_geometry(self):
-        from digues_webapp.editing import fields, FIXED_TYPES
+        from gemapi_webapp.editing import fields, FIXED_TYPES
 
         for family in ("troncons", "desordres"):
             self.assertIn("geometry", fields(family))

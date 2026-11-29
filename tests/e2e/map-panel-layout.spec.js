@@ -1,8 +1,8 @@
 const { expect, test } = require("@playwright/test");
 
 const POSITION_TOLERANCE = 2;
-const integratedFixture = process.env.DIGUES_INT2_FIXTURE
-  ? JSON.parse(require('node:fs').readFileSync(process.env.DIGUES_INT2_FIXTURE, 'utf8')) : null;
+const integratedFixture = process.env.GEMAPI_INT2_FIXTURE
+  ? JSON.parse(require('node:fs').readFileSync(process.env.GEMAPI_INT2_FIXTURE, 'utf8')) : null;
 const contextUrl = path => integratedFixture ? `${path}?base=base_0` : path;
 
 test.beforeEach(async ({ context, page }) => {

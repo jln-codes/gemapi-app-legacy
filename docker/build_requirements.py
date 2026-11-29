@@ -8,7 +8,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parent
 projects = [
     tomllib.loads((ROOT / f"{name}.toml").read_text(encoding="utf-8"))["project"]
-    for name in ("digues-app", "digues-webapp")
+    for name in ("gemapi-dev", "gemapi-webapp")
 ]
 
 

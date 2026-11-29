@@ -9,7 +9,7 @@ module.exports=async({page,context,api,open,ready,f,expect,origin})=>{
  async function downloadApi(path,body,name){
   const download=page.waitForEvent('download');
   const status=await page.evaluate(async({path,body,name})=>{
-   const response=await BusinessRuntime.fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Digues-CSRF':'1'},body:JSON.stringify(body)});
+   const response=await BusinessRuntime.fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Gemapi-CSRF':'1'},body:JSON.stringify(body)});
    if(!response.ok)throw new Error('Export '+response.status+': '+await response.text());
    const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),0);
    return response.status;

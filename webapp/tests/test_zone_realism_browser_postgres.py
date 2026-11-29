@@ -16,15 +16,15 @@ from uuid import uuid4
 
 import psycopg
 import uvicorn
-from digues_app.demo.seed import seed_demo_cursor, _extended_id
-from digues_app.demo.target import DemoTarget
-from digues_app.media_ingestion import FilesystemMediaStorage
-from digues_app.target import PostgreSQLConfig
-from digues_webapp.app import create_app
+from gemapi_dev.demo.seed import seed_demo_cursor, _extended_id
+from gemapi_dev.demo.target import DemoTarget
+from gemapi_dev.media_ingestion import FilesystemMediaStorage
+from gemapi_dev.target import PostgreSQLConfig
+from gemapi_webapp.app import create_app
 from webapp.tests import test_level_a_multitenancy_postgres as harness
 
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN'), 'Runner PostgreSQL jetable requis')
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN'), 'Runner PostgreSQL jetable requis')
 class ZoneRealismBrowserTest(unittest.TestCase):
     cleanup_databases = classmethod(harness.LevelAMultitenancyPostgresTest.cleanup_databases.__func__)
     setUpClass = classmethod(harness.LevelAMultitenancyPostgresTest.setUpClass.__func__)

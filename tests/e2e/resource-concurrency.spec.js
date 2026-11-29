@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 
 // Deliberately opt-in: these tests create data in a disposable, versioned PostGIS.
-test.skip(process.env.DIGUES_E2E_OCC !== "1", "Requires an explicitly disposable PostgreSQL backend");
+test.skip(process.env.GEMAPI_E2E_OCC !== "1", "Requires an explicitly disposable PostgreSQL backend");
 
 test("événement serveur unique, multicast et vrai conflit Carte/Base avec brouillons conservés", async ({ context, request }) => {
   test.setTimeout(60_000);
@@ -16,7 +16,7 @@ test("événement serveur unique, multicast et vrai conflit Carte/Base avec brou
     page.on("pageerror", error=>events.push(error.message));
   }
   await context.addInitScript(() => {
-    localStorage.setItem("digues-app:heritage-selection-sync-enabled","false");
+    localStorage.setItem("gemapi-dev:heritage-selection-sync-enabled","false");
     window.__sent=[];
     const original=BroadcastChannel.prototype.postMessage;
     BroadcastChannel.prototype.postMessage=function(e) {
@@ -28,7 +28,7 @@ test("événement serveur unique, multicast et vrai conflit Carte/Base avec brou
   await map.waitForFunction(id=>typeof desordreLayersById!=="undefined" && desordreLayersById.has(id),id);
   await map.evaluate(async id=>openPointEditor(id,desordreLayersById.get(id)),id);
   for(const page of [base,manual]) {
-    await page.evaluate(id=>document.querySelector("main").dispatchEvent(new CustomEvent("digues-app:open-entity",{
+    await page.evaluate(id=>document.querySelector("main").dispatchEvent(new CustomEvent("gemapi-dev:open-entity",{
       detail:{entityClass:"desordres",entityId:id,source:"home",entities:[]},
     })),id);
     await expect(page.locator("#data-entity-detail-edit")).toBeVisible();

@@ -32,7 +32,7 @@ services:
       BASEMAP_ADMIN_TOKEN: ${BASEMAP_ADMIN_TOKEN:-}
       LIDAR_INTERNAL_TOKEN: ${LIDAR_INTERNAL_TOKEN:-}
       LIDAR_PROTOTYPE_ENABLED: ${LIDAR_PROTOTYPE_ENABLED:-0}
-      DIGUES_ENVIRONMENT: ${DIGUES_ENVIRONMENT:-}
+      GEMAPI_ENVIRONMENT: ${GEMAPI_ENVIRONMENT:-}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       ARPEGE_API_KEY: ${ARPEGE_API_KEY:-}
       AROME_API_KEY: ${AROME_API_KEY:-}
@@ -45,16 +45,16 @@ services:
   basemap:
     build: ./services/plan-ign-raster
     environment:
-      CACHE_ROOT: /var/cache/digues-app/basemaps
+      CACHE_ROOT: /var/cache/gemapi/basemaps
       BASEMAP_CATALOG_FILE: /srv/plan-ign-raster/basemaps.toml
       CARTOGRAPHIC_CACHE_PRODUCTS_FILE: /srv/plan-ign-raster/cartographic_caches.json
       CACHE_GENERATION: ${BASEMAP_CACHE_GENERATION:-2026-09}
       BASEMAP_ADMIN_TOKEN: ${BASEMAP_ADMIN_TOKEN:-}
       LIDAR_INTERNAL_TOKEN: ${LIDAR_INTERNAL_TOKEN:-}
     volumes:
-      - basemap-cache:/var/cache/digues-app/basemaps
-      - ./webapp/backend/digues_webapp/basemaps.toml:/srv/plan-ign-raster/basemaps.toml:ro
-      - ./webapp/backend/digues_webapp/cartographic_caches.json:/srv/plan-ign-raster/cartographic_caches.json:ro
+      - basemap-cache:/var/cache/gemapi/basemaps
+      - ./webapp/backend/gemapi_webapp/basemaps.toml:/srv/plan-ign-raster/basemaps.toml:ro
+      - ./webapp/backend/gemapi_webapp/cartographic_caches.json:/srv/plan-ign-raster/cartographic_caches.json:ro
     stop_grace_period: 90s
 
   caddy:

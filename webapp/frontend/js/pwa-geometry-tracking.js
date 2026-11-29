@@ -189,9 +189,9 @@
     let storageWarning = store ? null : "Relevé non sauvegardé localement dans ce contexte.";
     function context() {
       const target = draftContext();
-      if (!store || !runtime?.isActive() || !target || typeof root.DiguesGpsTerritoryKey !== "string") return null;
+      if (!store || !runtime?.isActive() || !target || typeof root.GemapiGpsTerritoryKey !== "string") return null;
       const result = { ...target, type: geometryType(), contextKey: runtime.context.key,
-        territoryKey: root.DiguesGpsTerritoryKey };
+        territoryKey: root.GemapiGpsTerritoryKey };
       result.key = drafts.draftKey(result);
       return result.key ? result : null;
     }
@@ -480,7 +480,7 @@
     button("cancel").addEventListener("click", cancel);
     const suspend = () => controller.suspend();
     const territoryChanged = () => {
-      if (activeContext && activeContext.territoryKey !== root.DiguesGpsTerritoryKey) controller.suspend();
+      if (activeContext && activeContext.territoryKey !== root.GemapiGpsTerritoryKey) controller.suspend();
       loadDraft();
     };
     const resize = () => render();
@@ -489,8 +489,8 @@
       render();
     };
     root.addEventListener?.("pagehide", suspend);
-    root.addEventListener?.("digues-app:context-closed", suspend);
-    root.addEventListener?.("digues-app:gps-territory-changed", territoryChanged);
+    root.addEventListener?.("gemapi-dev:context-closed", suspend);
+    root.addEventListener?.("gemapi-dev:gps-territory-changed", territoryChanged);
     root.addEventListener?.("resize", resize);
     const editorPanel = container.closest?.("#editor-panel");
     let observer = null;
@@ -500,7 +500,7 @@
       });
       observer.observe(editorPanel, { attributes: true, attributeFilter: ["hidden"] });
     }
-    document.addEventListener?.("digues-app:header-capabilities", headerCapabilities);
+    document.addEventListener?.("gemapi-dev:header-capabilities", headerCapabilities);
     render();
     loadDraft();
     return {
@@ -522,10 +522,10 @@
         destroyed = true;
         ++loadGeneration;
         root.removeEventListener?.("pagehide", suspend);
-        root.removeEventListener?.("digues-app:context-closed", suspend);
-        root.removeEventListener?.("digues-app:gps-territory-changed", territoryChanged);
+        root.removeEventListener?.("gemapi-dev:context-closed", suspend);
+        root.removeEventListener?.("gemapi-dev:gps-territory-changed", territoryChanged);
         root.removeEventListener?.("resize", resize);
-        document.removeEventListener?.("digues-app:header-capabilities", headerCapabilities);
+        document.removeEventListener?.("gemapi-dev:header-capabilities", headerCapabilities);
         observer?.disconnect();
         clearLayers();
         lockForm(false);

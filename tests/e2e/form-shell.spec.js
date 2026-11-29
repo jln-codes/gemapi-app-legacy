@@ -7,8 +7,8 @@ const fs=require('node:fs');
 const families=[['systemes',3],['digues',2],['troncons',1],['desordres',10],['mobilier',40],['equipements_mesure',41],
  ['reseaux_techniques',42],['ouvrages_particuliers',43],['cheminements',44],['vegetation',45],['prestations',47],
  ['zones_stockage',48],['amenagements_hydrauliques',90],['troncons_lit',20],['elements_morphologiques_lit',30],['observations',99]];
-const phase=process.env.DIGUES_FORM_SHELL_PHASE||'after';
-const artifacts=`audits/digues-form-shell-02/${phase}`;
+const phase=process.env.GEMAPI_FORM_SHELL_PHASE||'after';
+const artifacts=`audits/gemapi-form-shell-02/${phase}`;
 test.use({serviceWorkers:'block'});
 for(const width of [1440,390])for(const surface of ['base','carte'])
 for(const [batchIndex,batch] of (surface==='base'&&width===390?[[]]:[families.slice(0,8),families.slice(8)]).entries())
@@ -60,7 +60,7 @@ test(`enveloppe 16 familles ${surface} ${width} groupe ${batchIndex+1}`,async({c
  for(const [family,n]of batch){
   let view;
   if(surface==='base'){
-   await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',{detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id:fakeId(n)});
+   await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',{detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id:fakeId(n)});
    await expect(page.locator('#data-entity-detail-read')).toBeVisible();
    await capture(family,'read',page.locator('#data-entity-detail'));
    await page.locator('#data-entity-detail-edit').click();view=page.locator('#base-detail-editor > .entity-form');
@@ -104,11 +104,11 @@ test('footer commun, validation native et composants enfants indépendants',asyn
 
 test('les actions empruntées à Base reviennent à leur propriétaire à la fermeture du contexte',async({context,page})=>{
  await fixture(context);await page.goto('/base');await expect(page.locator('main')).toHaveJSProperty('inert',false);
- async function open(){await page.evaluate(id=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',{detail:{entityClass:'systemes',entityId:id,source:'home',entities:[]}})),fakeId(3));await expect(page.locator('#data-entity-detail-edit')).toBeVisible();}
+ async function open(){await page.evaluate(id=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',{detail:{entityClass:'systemes',entityId:id,source:'home',entities:[]}})),fakeId(3));await expect(page.locator('#data-entity-detail-edit')).toBeVisible();}
  await open();await page.locator('#data-entity-detail-edit').click();await expect(page.locator('#base-detail-editor > .entity-form')).toBeVisible();
  // Exercise DOM disposal only. Real authorization/isolation is tested by the
  // disposable PostgreSQL browser harness, not by this synthetic signal.
- await page.evaluate(()=>dispatchEvent(new Event('digues-app:context-closed')));
+ await page.evaluate(()=>dispatchEvent(new Event('gemapi-dev:context-closed')));
  await expect(page.locator('#data-entity-detail')).toBeHidden();
  await expect(page.locator('.base-detail__actions > #data-entity-detail-back')).toHaveCount(1);
  await expect(page.locator('.base-detail__actions > #data-entity-detail-map')).toHaveCount(1);

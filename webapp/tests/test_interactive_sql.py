@@ -8,19 +8,19 @@ import unittest
 from unittest.mock import patch
 import uuid
 
-from digues_webapp.interactive_sql import (
+from gemapi_webapp.interactive_sql import (
     INTERACTIVE_SQL_MAX_CHARS,
     InteractiveSqlExecutionError,
     InteractiveSqlValidationError,
     execute_interactive_query,
     validate_interactive_sql,
 )
-from digues_webapp.database import get_sql_connection
-from digues_webapp.models import InteractiveSqlRequest
-from digues_webapp.sql_presets import SQL_PRESETS, list_sql_presets
+from gemapi_webapp.database import get_sql_connection
+from gemapi_webapp.models import InteractiveSqlRequest
+from gemapi_webapp.sql_presets import SQL_PRESETS, list_sql_presets
 
 try:
-    from digues_webapp.app import app
+    from gemapi_webapp.app import app
 except ModuleNotFoundError as exc:
     if exc.name != "fastapi":
         raise
@@ -205,7 +205,7 @@ class InteractiveSqlExecutionTest(unittest.TestCase):
 
     def test_row_and_size_limits_report_truncation(self):
         rows = [(index,) for index in range(4)]
-        with patch("digues_webapp.interactive_sql.READONLY_SQL_MAX_ROWS", 2):
+        with patch("gemapi_webapp.interactive_sql.READONLY_SQL_MAX_ROWS", 2):
             times = iter((1.0, 1.001))
             result = execute_interactive_query(
                 FakeConnection(["id"], rows),
@@ -216,7 +216,7 @@ class InteractiveSqlExecutionTest(unittest.TestCase):
         self.assertEqual(result["rowCount"], 2)
         self.assertTrue(result["truncated"])
 
-        with patch("digues_webapp.interactive_sql.READONLY_SQL_MAX_RESULT_BYTES", 12):
+        with patch("gemapi_webapp.interactive_sql.READONLY_SQL_MAX_RESULT_BYTES", 12):
             times = iter((2.0, 2.001))
             oversized = execute_interactive_query(
                 FakeConnection(["text"], [("long value",)]),
@@ -283,8 +283,8 @@ class InteractiveSqlEndpointTest(unittest.TestCase):
         }
         connection = object()
         with (
-            patch("digues_webapp.app.execute_interactive_query", return_value=expected) as execute,
-            patch("digues_webapp.app.chat_with_mistral") as mistral,
+            patch("gemapi_webapp.app.execute_interactive_query", return_value=expected) as execute,
+            patch("gemapi_webapp.app.chat_with_mistral") as mistral,
         ):
             result = self.endpoint()(InteractiveSqlRequest(sql="SELECT 1"), connection)
         self.assertEqual(result, expected)
@@ -297,7 +297,7 @@ class InteractiveSqlEndpointTest(unittest.TestCase):
         self.assertIs(route.dependant.dependencies[0].call, get_sql_connection)
 
     def test_presets_endpoint_returns_catalog_without_calling_mistral(self):
-        with patch("digues_webapp.app.chat_with_mistral") as mistral:
+        with patch("gemapi_webapp.app.chat_with_mistral") as mistral:
             result = self.presets_endpoint()()
         self.assertEqual(result, SQL_PRESETS)
         mistral.assert_not_called()

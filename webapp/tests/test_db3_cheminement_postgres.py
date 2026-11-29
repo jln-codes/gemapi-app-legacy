@@ -6,8 +6,8 @@ from uuid import uuid4
 
 import psycopg
 
-from digues_webapp.models import CheminementCreate, CheminementUpdate
-from digues_webapp.queries import (
+from gemapi_webapp.models import CheminementCreate, CheminementUpdate
+from gemapi_webapp.queries import (
     CheminementValidationError,
     create_cheminement,
     fetch_cheminement_collection,
@@ -17,11 +17,11 @@ from digues_webapp.queries import (
 from tests.postgres_safety import require_test_dsn
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable requis")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable requis")
 class CanonicalCheminementPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.dsn = require_test_dsn("DIGUES_OCC_TEST_DSN")
+        cls.dsn = require_test_dsn("GEMAPI_OCC_TEST_DSN")
 
     def setUp(self):
         self.connection = psycopg.connect(self.dsn)

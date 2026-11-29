@@ -7,11 +7,11 @@ from dataclasses import replace
 import unittest
 from uuid import UUID,uuid4
 from tests import test_native_migration_prototype as harness
-from digues_app.migration import native
-from digues_app.migration.crs import CRSInfo
-from digues_app.migration.core import prepare_core_migration
-from digues_app.migration.source_inventory import digest
-from digues_app.migration.fidelity import compare_projection_fields
+from gemapi_dev.migration import native
+from gemapi_dev.migration.crs import CRSInfo
+from gemapi_dev.migration.core import prepare_core_migration
+from gemapi_dev.migration.source_inventory import digest
+from gemapi_dev.migration.fidelity import compare_projection_fields
 
 
 class NativeBergeReperagePostgresTest(unittest.TestCase):
@@ -23,13 +23,13 @@ class NativeBergeReperagePostgresTest(unittest.TestCase):
         from psycopg.conninfo import conninfo_to_dict,make_conninfo
         from tests.postgres_safety import connect_test_database,require_test_dsn
         from scripts.prototype_native_migration import initialize
-        from digues_app.target.import_proof import ReceiptContext
-        self.admin=self.enterContext(connect_test_database('DIGUES_MULTIBASE_TEST_ADMIN_DSN',kind='admin',autocommit=True))
-        name='digues_occ_test_c4_native_'+uuid4().hex[:8]
+        from gemapi_dev.target.import_proof import ReceiptContext
+        self.admin=self.enterContext(connect_test_database('GEMAPI_MULTIBASE_TEST_ADMIN_DSN',kind='admin',autocommit=True))
+        name='gemapi_occ_test_c4_native_'+uuid4().hex[:8]
         self.admin.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(name)))
         self.addCleanup(lambda:self.admin.execute(sql.SQL('DROP DATABASE {} WITH (FORCE)').format(sql.Identifier(name))))
-        dsn=make_conninfo(**{**conninfo_to_dict(require_test_dsn('DIGUES_OCC_TEST_DSN')),'dbname':name})
-        self.enterContext(patch.dict(os.environ,DIGUES_DIRECT_TEST_DSN=dsn))
+        dsn=make_conninfo(**{**conninfo_to_dict(require_test_dsn('GEMAPI_OCC_TEST_DSN')),'dbname':name})
+        self.enterContext(patch.dict(os.environ,GEMAPI_DIRECT_TEST_DSN=dsn))
         folder=self.enterContext(tempfile.TemporaryDirectory(dir=Path('audits/troncons-c4')))
         self.data=harness.fixture()
         self.context=ReceiptContext(uuid4(),uuid4(),uuid4(),digest(self.data))
@@ -40,7 +40,7 @@ class NativeBergeReperagePostgresTest(unittest.TestCase):
 
     def connect(self):
         from tests.postgres_safety import connect_test_database
-        return connect_test_database('DIGUES_DIRECT_TEST_DSN',autocommit=True)
+        return connect_test_database('GEMAPI_DIRECT_TEST_DSN',autocommit=True)
 
     def test_explicit_bank_membership_native_counts_and_equal_count_substitution(self):
         a,b,system,b0,b1,b2=(uuid4() for _ in range(6))

@@ -6,10 +6,10 @@ from unittest.mock import Mock, patch
 
 from fastapi import FastAPI, HTTPException
 
-from digues_app.crs import EPSG_3946
-from digues_webapp.base_reads import EXPORT_LIMIT, ViewRequest
-from digues_webapp.base_routes import register_base_routes
-from digues_webapp.map_reads import MapReader
+from gemapi_dev.crs import EPSG_3946
+from gemapi_webapp.base_reads import EXPORT_LIMIT, ViewRequest
+from gemapi_webapp.base_routes import register_base_routes
+from gemapi_webapp.map_reads import MapReader
 
 
 class DataCsvExportTest(unittest.TestCase):
@@ -72,7 +72,7 @@ class DataCsvExportTest(unittest.TestCase):
                     }],
                 }
                 with patch(
-                    "digues_webapp.base_reads.view", return_value=result
+                    "gemapi_webapp.base_reads.view", return_value=result
                 ):
                     response = endpoint(request, object())
 
@@ -105,7 +105,7 @@ class DataCsvExportTest(unittest.TestCase):
         }
         connection = object()
         with patch(
-            "digues_webapp.base_reads.view", return_value=result
+            "gemapi_webapp.base_reads.view", return_value=result
         ) as execute:
             response = endpoint(request, connection)
 
@@ -151,8 +151,8 @@ class DataCsvExportTest(unittest.TestCase):
         }
         connection = object()
         with (
-            patch("digues_webapp.base_reads.view", return_value=result),
-            patch("digues_webapp.base_routes.build_geopackage", return_value=b"gpkg") as build,
+            patch("gemapi_webapp.base_reads.view", return_value=result),
+            patch("gemapi_webapp.base_routes.build_geopackage", return_value=b"gpkg") as build,
         ):
             response = endpoint(request, connection)
         build.assert_called_once_with(result, ["desordres"], srid=3946, include_unlocated=True)
@@ -161,8 +161,8 @@ class DataCsvExportTest(unittest.TestCase):
 
 class DisorderPdfPaginationTest(unittest.TestCase):
     def test_long_observation_history_keeps_last_entry_on_page(self):
-        from digues_app.reports.disorder_sheet import build_disorder_sheet
-        from digues_app.reports.pdf import render_disorder_sheet_pdf
+        from gemapi_dev.reports.disorder_sheet import build_disorder_sheet
+        from gemapi_dev.reports.pdf import render_disorder_sheet_pdf
         from pypdf import PdfReader
 
         notes = [{"date": "2026-01-10", "author": "Agent fictif",

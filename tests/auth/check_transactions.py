@@ -4,8 +4,8 @@ import os
 import psycopg
 from psycopg.pq import TransactionStatus
 
-from digues_webapp.sessions import Sessions
-from digues_webapp.session_database import DatabaseUnavailable, open_individual
+from gemapi_webapp.sessions import Sessions
+from gemapi_webapp.session_database import DatabaseUnavailable, open_individual
 from unittest.mock import patch
 from psycopg.conninfo import make_conninfo
 

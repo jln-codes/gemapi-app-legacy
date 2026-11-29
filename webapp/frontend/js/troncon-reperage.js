@@ -257,7 +257,7 @@
     void instance.load().finally(()=>{loading=false;if(management?.instance===instance)sync();});
     return true;
   }
-  root.addEventListener?.('digues-app:context-closed',()=>closeManagement({force:true}));
+  root.addEventListener?.('gemapi-dev:context-closed',()=>closeManagement({force:true}));
   root.addEventListener?.('beforeunload',event=>{
     if(management?.instance.hasDraft()||management?.instance.isPending()){event.preventDefault();event.returnValue='';}
   });

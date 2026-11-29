@@ -4,14 +4,14 @@ import unittest
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection
-from digues_webapp.models import DesordreAssociatedObjectsResponse
-from digues_webapp.object_disorder_relations import (
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection
+from gemapi_webapp.models import DesordreAssociatedObjectsResponse
+from gemapi_webapp.object_disorder_relations import (
     inverse_object_disorder_relations,
     registered_object_disorder_relations,
 )
-from digues_webapp.queries import (
+from gemapi_webapp.queries import (
     DesordreAssociatedObjectsCursorError,
     _decode_desordre_associated_objects_cursor,
     _encode_desordre_associated_objects_cursor,

@@ -12,8 +12,8 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 from pypdf import PdfReader
 
-from digues_webapp.app import create_app
-from digues_webapp.base_reports import SCOPES
+from gemapi_webapp.app import create_app
+from gemapi_webapp.base_reports import SCOPES
 from test_map_consultation import DisposableDemo, ORIGIN
 
 
@@ -100,7 +100,7 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
             self.assertIn("FICHE DE SUIVI",PdfReader(io.BytesIO(pdf.content)).pages[0].extract_text())
             # Le rendu CPU/média ne doit pas immobiliser la transaction de la session.
             from unittest.mock import patch
-            from digues_webapp import base_reports
+            from gemapi_webapp import base_reports
             render = base_reports.render
             def observe(sheets):
                 states = self.admin.execute("SELECT state FROM pg_stat_activity WHERE usename='lecture'").fetchall()

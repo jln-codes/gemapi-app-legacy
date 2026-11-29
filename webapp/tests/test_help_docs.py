@@ -6,7 +6,7 @@ import unittest
 from fastapi import FastAPI
 import httpx
 
-from digues_webapp.help_docs import build_help_inventory, register_routes
+from gemapi_webapp.help_docs import build_help_inventory, register_routes
 
 
 class HelpDocumentsApiTest(unittest.TestCase):
@@ -20,7 +20,7 @@ class HelpDocumentsApiTest(unittest.TestCase):
             "# Déploiement serveur\n\nGuide public déplacé.", encoding="utf-8",
         )
         (self.root / "private").mkdir()
-        (self.root / "README.md").write_text("# Digues App\n\nPrésentation.", encoding="utf-8")
+        (self.root / "README.md").write_text("# gemapi.dev\n\nPrésentation.", encoding="utf-8")
         (self.root / "docs" / "public-guide.md").write_text(
             "# Guide public\n\nContenu public.", encoding="utf-8",
         )

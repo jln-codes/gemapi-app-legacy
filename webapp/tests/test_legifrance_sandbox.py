@@ -3,7 +3,7 @@
 import os
 import unittest
 
-from digues_webapp.external_sources.legifrance import LegifranceAdapter
+from gemapi_webapp.external_sources.legifrance import LegifranceAdapter
 
 
 HAS_SANDBOX_CREDENTIALS = (

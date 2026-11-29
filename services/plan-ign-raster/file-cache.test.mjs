@@ -8,7 +8,7 @@ import { cacheStats, createCacheRegistry } from './cache-registry.mjs';
 import { CacheCapacityError, FileCache } from './file-cache.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const catalogue = path.resolve(here, '../../webapp/backend/digues_webapp/cartographic_caches.json');
+const catalogue = path.resolve(here, '../../webapp/backend/gemapi_webapp/cartographic_caches.json');
 const auditRoot = path.resolve(here, '../../audits');
 
 async function temporaryRoot() {

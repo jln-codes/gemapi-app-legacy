@@ -38,7 +38,7 @@
       if (!urlModeKey || !storage) throw new Error("Préférence indisponible dans ce mode.");
       storage.setItem(urlModeKey, mode);
       if (typeof globalThis.dispatchEvent === "function" && typeof globalThis.CustomEvent === "function") {
-        globalThis.dispatchEvent(new CustomEvent("digues-app:url-mode-changed", { detail: { mode } }));
+        globalThis.dispatchEvent(new CustomEvent("gemapi-dev:url-mode-changed", { detail: { mode } }));
       }
     }
     function observeStart(observer, metadata) {
@@ -72,7 +72,7 @@
       const headers = new Headers(options.headers);
       const target = new URL(url, origin);
       const sameOrigin = target.origin === origin;
-      if (sameOrigin && !["GET", "HEAD"].includes((options.method || "GET").toUpperCase())) headers.set("X-Digues-CSRF", "1");
+      if (sameOrigin && !["GET", "HEAD"].includes((options.method || "GET").toUpperCase())) headers.set("X-Gemapi-CSRF", "1");
       const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
       const requestOptions = { ...options, headers, signal, credentials: "same-origin", cache: "no-store" };
       delete requestOptions.connectivityObservation;

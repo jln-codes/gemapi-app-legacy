@@ -15,13 +15,13 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import httpx
-from digues_app.control.auth import UserIdentity
-from digues_webapp import auth, business_context as bc, database, schema_context, ai
-from digues_webapp.app import create_app
-from digues_webapp.connection_profiles import resolve_profile
-from digues_webapp.resource_journal import stream_events
-from digues_webapp.business_routes import BusinessRoutingMiddleware
-from digues_webapp.help_docs import register_routes as register_help_routes
+from gemapi_dev.control.auth import UserIdentity
+from gemapi_webapp import auth, business_context as bc, database, schema_context, ai
+from gemapi_webapp.app import create_app
+from gemapi_webapp.connection_profiles import resolve_profile
+from gemapi_webapp.resource_journal import stream_events
+from gemapi_webapp.business_routes import BusinessRoutingMiddleware
+from gemapi_webapp.help_docs import register_routes as register_help_routes
 
 
 def context():
@@ -204,7 +204,7 @@ class BusinessContextTest(unittest.TestCase):
         conn = MagicMock()
         conn.cursor.return_value.__enter__.return_value.fetchone.return_value = ('beta', 'runtime', 'runtime')
         with patch.object(database, '_check_context_available'), \
-                patch('digues_webapp.connection_profiles.resolve_profile', return_value={'user': 'runtime'}), \
+                patch('gemapi_webapp.connection_profiles.resolve_profile', return_value={'user': 'runtime'}), \
                 patch('psycopg.connect', return_value=conn):
             with self.assertRaises(database.WebDatabaseError) as error:
                 with database.open_read_connection(context()):

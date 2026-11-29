@@ -3,7 +3,7 @@ import unittest
 from uuid import uuid4
 from fastapi import HTTPException
 
-from digues_webapp.reperage_references import system_graph, check_revision
+from gemapi_webapp.reperage_references import system_graph, check_revision
 
 
 class Result:

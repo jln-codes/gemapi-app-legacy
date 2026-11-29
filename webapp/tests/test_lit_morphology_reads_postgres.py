@@ -12,14 +12,14 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 
-from digues_app.target import PostgreSQLConfig, initialize_schema
-from digues_webapp.database import read_business_crs
+from gemapi_dev.target import PostgreSQLConfig, initialize_schema
+from gemapi_webapp.database import read_business_crs
 from webapp.tests import test_business_postgres as business
 from webapp.tests.test_resource_versions import http_client
 from webapp.tests import test_troncon_lit_reads_postgres as lit_reads
 
 
-@unittest.skipUnless(os.getenv('DIGUES_OCC_TEST_DSN'), 'PostGIS jetable non configuré')
+@unittest.skipUnless(os.getenv('GEMAPI_OCC_TEST_DSN'), 'PostGIS jetable non configuré')
 class MorphologyReadsPostgresTest(unittest.TestCase):
     setUp = lit_reads.TronconLitReadsPostgresTest.setUp
 
@@ -62,7 +62,7 @@ class MorphologyReadsPostgresTest(unittest.TestCase):
             self.assertEqual(client.post(f'/api/elements-morphologiques-lit/{identifiers[0]}',json={}).status_code,405)
 
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster jetable non configuré')
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster jetable non configuré')
 class MorphologyTenancyPostgresTest(unittest.TestCase):
     cleanup_databases=classmethod(business.BusinessPostgresTest.cleanup_databases.__func__)
     client=business.BusinessPostgresTest.client

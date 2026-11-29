@@ -11,10 +11,10 @@ from uuid import uuid4
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from webapp.tests import test_troncons_c3_postgres as c3
-from digues_webapp import queries
+from gemapi_webapp import queries
 
 
-@unittest.skipUnless(os.getenv('DIGUES_OCC_TEST_DSN'), 'Official disposable runner required')
+@unittest.skipUnless(os.getenv('GEMAPI_OCC_TEST_DSN'), 'Official disposable runner required')
 class HistoricalClassificationsPostgresTest(unittest.TestCase):
     setUpClass=classmethod(c3.CanonicalTronconAPITest.setUpClass.__func__)
     setUp=c3.CanonicalTronconAPITest.setUp

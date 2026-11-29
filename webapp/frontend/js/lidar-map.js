@@ -339,7 +339,7 @@
     map.on("movestart zoomstart", cancel);
     map.on("moveend zoomend resize", schedule);
     const onNetwork = () => { if (state.enabled) invalidatePatrimoine(); };
-    globalThis.addEventListener("digues-app:network-state", onNetwork);
+    globalThis.addEventListener("gemapi-dev:network-state", onNetwork);
     globalThis.addEventListener("online", onNetwork);
     globalThis.addEventListener("offline", onNetwork);
     function dispose() {
@@ -347,11 +347,11 @@
       deactivate(); state.disposed = true;
       map.off("movestart zoomstart", cancel);
       map.off("moveend zoomend resize", schedule);
-      globalThis.removeEventListener("digues-app:network-state", onNetwork);
+      globalThis.removeEventListener("gemapi-dev:network-state", onNetwork);
       globalThis.removeEventListener("online", onNetwork);
       globalThis.removeEventListener("offline", onNetwork);
     }
-    globalThis.addEventListener("digues-app:context-closed", dispose, { once: true });
+    globalThis.addEventListener("gemapi-dev:context-closed", dispose, { once: true });
     globalThis.addEventListener("pagehide", dispose, { once: true });
     widget.hidden = false;
     return { state, invalidatePatrimoine, schedule, dispose };

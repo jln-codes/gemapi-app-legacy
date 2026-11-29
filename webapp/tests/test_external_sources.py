@@ -3,7 +3,7 @@ import socket
 import unittest
 from unittest.mock import Mock, patch
 
-from digues_webapp.external_sources.registry import (
+from gemapi_webapp.external_sources.registry import (
     EXTERNAL_SOURCE_REGISTRY,
     LEGAL_PRIMARY,
     LOCAL,
@@ -12,11 +12,11 @@ from digues_webapp.external_sources.registry import (
     TECHNICAL_PUBLIC,
     get_source,
 )
-from digues_webapp.external_sources.search import (
+from gemapi_webapp.external_sources.search import (
     ExternalSourceSearchError,
     search_external_sources,
 )
-from digues_webapp.external_sources.security import (
+from gemapi_webapp.external_sources.security import (
     ExternalHttpResponse,
     ExternalHttpTimeout,
     ExternalResponseTooLarge,
@@ -144,7 +144,7 @@ class ExternalUrlSecurityTest(unittest.TestCase):
         )
         with (
             patch(
-                "digues_webapp.external_sources.security._PinnedHttpsConnection",
+                "gemapi_webapp.external_sources.security._PinnedHttpsConnection",
                 return_value=connection,
             ),
             self.assertRaises(ExternalResponseTooLarge),

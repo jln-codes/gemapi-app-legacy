@@ -1,7 +1,7 @@
 const { expect, test } = require("@playwright/test");
 
 test("le seed PostgreSQL réel est visible sur la Carte et dans une fiche", async ({ page }) => {
-  test.skip(process.env.DIGUES_E2E_USE_TEST_DATABASE !== "true",
+  test.skip(process.env.GEMAPI_E2E_USE_TEST_DATABASE !== "true",
     "À lancer avec tests.run_postgres --browser sur une base jetable seedée.");
 
   const collectionResponse = page.waitForResponse((response) =>
@@ -45,7 +45,7 @@ test("le seed PostgreSQL réel est visible sur la Carte et dans une fiche", asyn
 });
 
 test("le contour versionné du seed est affiché sur la carte", async ({ page }) => {
-  test.skip(process.env.DIGUES_E2E_USE_TEST_DATABASE !== "true",
+  test.skip(process.env.GEMAPI_E2E_USE_TEST_DATABASE !== "true",
     "À lancer avec tests.run_postgres --browser sur une base jetable seedée.");
 
   const territoryResponse = page.waitForResponse((response) =>
@@ -69,7 +69,7 @@ test("le contour versionné du seed est affiché sur la carte", async ({ page })
 // Niveau B (~20 s hors préparation du cluster) : vraie API et SQL jetable.
 // Chaque scénario crée ses propres parents/Tronçon ; aucun objet seed n'est modifié.
 test("clic Tronçon : édition attributaire réellement persistée après rechargement", async ({ page, request }) => {
-  test.skip(process.env.DIGUES_E2E_USE_TEST_DATABASE !== "true",
+  test.skip(process.env.GEMAPI_E2E_USE_TEST_DATABASE !== "true",
     "À lancer avec tests.run_postgres --browser sur PostgreSQL jetable.");
   const label = `Édition Carte ${require('node:crypto').randomUUID()}`;
   const se = await request.post('/api/systemes-endiguement', { data: { libelle: label } });
@@ -122,7 +122,7 @@ test("clic Tronçon : édition attributaire réellement persistée après rechar
 for (const [type, resource] of [['systeme','systemes-endiguement'], ['digue','digues'],
   ['troncon','troncons'], ['desordre','desordres']]) {
   test(`UX04 ${type} : création Carte puis PUT sur l'identité confirmée et relecture SQL`, async ({page,request}) => {
-    test.skip(process.env.DIGUES_E2E_USE_TEST_DATABASE !== 'true',
+    test.skip(process.env.GEMAPI_E2E_USE_TEST_DATABASE !== 'true',
       'À lancer avec tests.run_postgres --browser sur PostgreSQL jetable.');
     const label = `UX04 ${require('node:crypto').randomUUID()}`;
     const seResponse = await request.post('/api/systemes-endiguement', {data:{libelle:label}});
@@ -170,7 +170,7 @@ for (const [type, resource] of [['systeme','systemes-endiguement'], ['digue','di
 // Navigation Patrimoine AH sur les véritables relations et API R6. Ressources
 // propres au scénario, aucune géométrie ajoutée à l'AH et aucun objet seed modifié.
 test('Patrimoine AH réel : parent non spatial, Zone et Tronçon depuis Carte puis Base',async ({page,request})=>{
-  test.skip(process.env.DIGUES_E2E_USE_TEST_DATABASE!=='true','PostGIS jetable via tests.run_postgres --browser requis.');
+  test.skip(process.env.GEMAPI_E2E_USE_TEST_DATABASE!=='true','PostGIS jetable via tests.run_postgres --browser requis.');
   const label=`Patrimoine ${require('node:crypto').randomUUID()}`;
   const se=await (await request.post('/api/systemes-endiguement',{data:{libelle:label}})).json();
   const di=await (await request.post('/api/digues',{data:{libelle:label,systeme_endiguement_id:se.id}})).json();

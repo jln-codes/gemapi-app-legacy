@@ -19,8 +19,8 @@ import psycopg
 from psycopg import sql
 from fastapi.testclient import TestClient
 
-from digues_webapp.app import create_app
-from digues_webapp.queries import fetch_desordre, fetch_desordres_batch
+from gemapi_webapp.app import create_app
+from gemapi_webapp.queries import fetch_desordre, fetch_desordres_batch
 from tests.geometry_fixtures import LINE_SQL, POINT_SQL
 from webapp.tests import test_business_postgres as business
 from webapp.tests import test_media_tenancy_postgres as canonical
@@ -46,7 +46,7 @@ DESORDRES = tuple((UUID(d), UUID(z) if z else None) for d, z in (
 POLYGON_SQL = "ST_GeomFromText('POLYGON((1660000 9250000,1660010 9250000,1660010 9250010,1660000 9250000))',3950)"
 
 
-@unittest.skipUnless(os.getenv('DIGUES_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster jetable requis')
+@unittest.skipUnless(os.getenv('GEMAPI_MULTIBASE_TEST_ADMIN_DSN'), 'Cluster jetable requis')
 class OptionalReadPostgresTest(unittest.TestCase):
     cleanup_databases = classmethod(business.BusinessPostgresTest.cleanup_databases.__func__)
     client = business.BusinessPostgresTest.client
@@ -170,7 +170,7 @@ class OptionalReadPostgresTest(unittest.TestCase):
             'troncons': [str(t) for t, _ in TRONCONS], 'desordres': [str(d) for d, _ in DESORDRES]}))
         fixture.chmod(0o600)
         from unittest.mock import patch
-        artifacts = Path(os.getenv('DIGUES_RC_ARTIFACT_DIR', 'audits/API-READ-01')) / 'browser'; artifacts.mkdir(parents=True, exist_ok=True)
+        artifacts = Path(os.getenv('GEMAPI_RC_ARTIFACT_DIR', 'audits/API-READ-01')) / 'browser'; artifacts.mkdir(parents=True, exist_ok=True)
         with patch.dict(os.environ, AUTH_ORIGIN=origin, AUTH_ALLOW_INSECURE_LOCALHOST='true'):
             server = uvicorn.Server(uvicorn.Config(create_app(), host='127.0.0.1', port=port, log_level='warning'))
             thread = Thread(target=server.run, daemon=True); thread.start()
@@ -180,8 +180,8 @@ class OptionalReadPostgresTest(unittest.TestCase):
                 self.assertTrue(server.started)
                 completed = subprocess.run(['node_modules/.bin/playwright', 'test', 'tests/e2e/api-read-live.spec.js',
                     '--workers=1', '--output', str(artifacts)], env={**os.environ,
-                    'DIGUES_E2E_BASE_URL': origin, 'DIGUES_E2E_GUARDED_HARNESS': 'true',
-                    'DIGUES_API_READ_FIXTURE': str(fixture), 'DIGUES_PLAYWRIGHT_TRACE': 'off'}, capture_output=True, text=True, timeout=120)
+                    'GEMAPI_E2E_BASE_URL': origin, 'GEMAPI_E2E_GUARDED_HARNESS': 'true',
+                    'GEMAPI_API_READ_FIXTURE': str(fixture), 'GEMAPI_PLAYWRIGHT_TRACE': 'off'}, capture_output=True, text=True, timeout=120)
                 (artifacts/'runner.log').write_text(completed.stdout + completed.stderr)
                 self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
             finally:

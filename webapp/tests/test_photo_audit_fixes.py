@@ -12,23 +12,23 @@ from uuid import uuid4
 
 import psycopg
 
-from digues_webapp import media_storage
-from digues_webapp.data_views import execute_view_query, execute_view_export
-from digues_webapp.geopackage import build_geopackage
-from digues_webapp.models import DataViewFieldSelection
-from digues_webapp.photos import PhotoCreate, create_photo
+from gemapi_webapp import media_storage
+from gemapi_webapp.data_views import execute_view_query, execute_view_export
+from gemapi_webapp.geopackage import build_geopackage
+from gemapi_webapp.models import DataViewFieldSelection
+from gemapi_webapp.photos import PhotoCreate, create_photo
 from webapp.tests import test_photos as photo_fixtures
 from webapp.tests import test_resource_versions as version_fixtures
 from webapp.tests.test_photos import picture
 from webapp.tests.test_resource_versions import http_client
 
 
-@unittest.skipUnless(os.getenv('DIGUES_OCC_TEST_DSN'), 'PostGIS jetable non configuré')
+@unittest.skipUnless(os.getenv('GEMAPI_OCC_TEST_DSN'), 'PostGIS jetable non configuré')
 class PhotoAuditFixesPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         version_fixtures.ResourceVersionsPostgresTest.setUpClass()
-        cls.dsn = os.environ['DIGUES_OCC_TEST_DSN']
+        cls.dsn = os.environ['GEMAPI_OCC_TEST_DSN']
 
     setUp = photo_fixtures.PhotoPostgresTest.setUp
     prepare = photo_fixtures.PhotoPostgresTest.prepare
@@ -210,7 +210,7 @@ class PhotoAuditFixesPostgresTest(unittest.TestCase):
 
     def test_cleanup_winning_lock_prevents_finalization_of_removed_media(self):
         from fastapi import HTTPException
-        from digues_webapp import photos
+        from gemapi_webapp import photos
         payload = self.prepare()
         quarantining, release, finalizing = Event(), Event(), Event()
         real_rename, real_lock = os.rename, photos.lock_photo

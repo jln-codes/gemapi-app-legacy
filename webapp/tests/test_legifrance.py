@@ -6,13 +6,13 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from digues_webapp.external_sources.legifrance import (
+from gemapi_webapp.external_sources.legifrance import (
     LEGIFRANCE_PUBLIC_BASE_URL,
     LegifranceAdapter,
     LegifranceResponseError,
     _search_payload,
 )
-from digues_webapp.external_sources.piste import (
+from gemapi_webapp.external_sources.piste import (
     PISTE_ENDPOINTS,
     PisteAuthenticationError,
     PisteConfig,
@@ -26,8 +26,8 @@ from digues_webapp.external_sources.piste import (
     PisteUnavailableError,
     PisteUnauthorizedError,
 )
-from digues_webapp.external_sources.registry import LEGAL_PRIMARY
-from digues_webapp.external_sources.search import search_external_sources
+from gemapi_webapp.external_sources.registry import LEGAL_PRIMARY
+from gemapi_webapp.external_sources.search import search_external_sources
 
 
 class FakeTokenTransport:
@@ -507,7 +507,7 @@ class LegifranceAdapterTest(unittest.TestCase):
 
         class EmptyHtmlClient:
             def get(self, url, _source):
-                from digues_webapp.external_sources.security import ExternalHttpResponse
+                from gemapi_webapp.external_sources.security import ExternalHttpResponse
                 return ExternalHttpResponse(
                     url, 200, {"content-type": "text/html"}, b"<html></html>"
                 )
@@ -527,7 +527,7 @@ class LegifranceAdapterTest(unittest.TestCase):
 
         class CeremaClient:
             def get(self, url, source):
-                from digues_webapp.external_sources.security import ExternalHttpResponse
+                from gemapi_webapp.external_sources.security import ExternalHttpResponse
                 if source.source_id == "cerema" and "/fr/recherche?" in url:
                     body = b'<article class="search-result"><a class="title-link" href="/fr/guide">Guide</a></article>'
                 elif source.source_id == "cerema":

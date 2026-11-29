@@ -10,24 +10,24 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from digues_app.target.database import PostgreSQLConfig, initialize_schema
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection
+from gemapi_dev.target.database import PostgreSQLConfig, initialize_schema
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection
 from tests.postgres_safety import connect_test_database
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class TronconUnifieParentReadsPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.previous = os.environ.get("LEGACY_SINGLE_DATABASE_ENABLED")
         os.environ["LEGACY_SINGLE_DATABASE_ENABLED"] = "true"
-        cls.dsn = os.environ["DIGUES_OCC_TEST_DSN"]
+        cls.dsn = os.environ["GEMAPI_OCC_TEST_DSN"]
         initialize_schema(PostgreSQLConfig(dsn=cls.dsn), business_crs=3950)
         cls.app = create_app()
 
         def override():
-            with connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=True) as db:
+            with connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=True) as db:
                 yield db
 
         cls.app.dependency_overrides[get_connection] = override
@@ -53,7 +53,7 @@ class TronconUnifieParentReadsPostgresTest(unittest.TestCase):
             (uuid4(), "INDETERMINE", None, amenagement, "Tronçon non qualifié", False),
             (uuid4(), "FRANC_BORD", digue, None, "Franc-bord lié", True),
         ]
-        with connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=True) as db:
+        with connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=True) as db:
             with db.transaction():
                 db.execute("INSERT INTO public.systemes(id,libelle,valid) VALUES(%s,'Système',true)",
                            (systeme,))

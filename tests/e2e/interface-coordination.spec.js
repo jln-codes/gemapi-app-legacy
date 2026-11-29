@@ -41,8 +41,8 @@ test("le mode nouvel onglet réutilise les contextes Carte et Base nommés", asy
   await expect(mapPage).toHaveURL(/\/carte(?:\?|$)/);
   await expect(basePage).toHaveURL(/\/base$/);
   await expect(basePage.locator('.view-toggle [aria-current="page"]')).toHaveAttribute("aria-label", "Base");
-  expect(await mapPage.evaluate(() => window.name)).toBe("digues-app-map");
-  expect(await basePage.evaluate(() => window.name)).toBe("digues-app-data");
+  expect(await mapPage.evaluate(() => window.name)).toBe("gemapi-dev-map");
+  expect(await basePage.evaluate(() => window.name)).toBe("gemapi-dev-data");
   expect(livePages(context)).toHaveLength(2);
 
   await chooseOtherInterface(basePage);
@@ -90,7 +90,7 @@ test("un onglet Base manuel reste synchronisé sans devenir la cible nommée", a
   const manualBase = await context.newPage();
   await manualBase.goto(manualURL);
   await manualBase.waitForFunction(() => Boolean(window.InterfaceCoordination));
-  expect(await namedBase.evaluate(() => window.name)).toBe("digues-app-data");
+  expect(await namedBase.evaluate(() => window.name)).toBe("gemapi-dev-data");
   expect(await manualBase.evaluate(() => window.name)).toBe("");
   expect(livePages(context)).toHaveLength(3);
 
@@ -116,7 +116,7 @@ test("un onglet Base manuel reste synchronisé sans devenir la cible nommée", a
 
   await chooseOtherInterface(mapPage);
   await expect(namedBase).toHaveURL(/\/base$/);
-  expect(await namedBase.evaluate(() => window.name)).toBe("digues-app-data");
+  expect(await namedBase.evaluate(() => window.name)).toBe("gemapi-dev-data");
   expect(await manualBase.evaluate(() => window.name)).toBe("");
   expect(livePages(context)).toHaveLength(3);
 });

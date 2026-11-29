@@ -8,9 +8,11 @@
   root.HeritageSelectionSync = heritageSelectionSync;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (HeritagePanel) {
   "use strict";
+  const storageNames = typeof module === "object" && module.exports
+    ? require("./storage-names.js") : globalThis.GemapiStorageNames;
 
   const EVENT_TYPE = "heritage-selection-changed";
-  const PREFERENCE_KEY = "digues-app:heritage-selection-sync-enabled";
+  const PREFERENCE_KEY = "gemapi-dev:heritage-selection-sync-enabled";
 
   function browserStorage() {
     try {
@@ -22,7 +24,7 @@
 
   function readPreference(storage = browserStorage()) {
     try {
-      return storage?.getItem(PREFERENCE_KEY) !== "false";
+      return storageNames.read(storage, PREFERENCE_KEY) !== "false";
     } catch (_error) {
       return true;
     }
@@ -53,7 +55,7 @@
     function refreshPreference() {
       if (storage) {
         try {
-          enabled = storage.getItem(PREFERENCE_KEY) !== "false";
+          enabled = storageNames.read(storage, PREFERENCE_KEY) !== "false";
         } catch (_error) {
           // Conserver l’état en mémoire lorsque le stockage devient indisponible.
         }

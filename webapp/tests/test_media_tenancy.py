@@ -15,10 +15,10 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
-from digues_app.reports.disorder_sheet import DisorderPhoto
-from digues_webapp import media_storage as media
-from digues_webapp.desordre_pdf import BusinessPhotoLoader
-from digues_webapp.media_target import MediaMaintenanceTarget
+from gemapi_dev.reports.disorder_sheet import DisorderPhoto
+from gemapi_webapp import media_storage as media
+from gemapi_webapp.desordre_pdf import BusinessPhotoLoader
+from gemapi_webapp.media_target import MediaMaintenanceTarget
 from webapp.tests.test_business_context import context
 from PIL import Image
 
@@ -34,7 +34,7 @@ def prepare(storage, data, *, key=None, photo=None, observation=None):
     variant = media.validate_image(io.BytesIO(data), 'synthetic.png', 'image/png', hashlib.sha256(data).hexdigest())
     if key is None:
         return storage.prepare(io.BytesIO(data), photo, observation, 'synthetic.png', variant)
-    with patch('digues_app.media_ingestion.uuid4', return_value=key):
+    with patch('gemapi_dev.media_ingestion.uuid4', return_value=key):
         return storage.prepare(io.BytesIO(data), photo, observation, 'synthetic.png', variant)
 
 
@@ -64,7 +64,7 @@ class MediaTenancyTest(unittest.TestCase):
         for store, content in ((self.a, picture()), (self.b, out.getvalue())):
             with store.open_variant(key) as stream:
                 self.assertEqual(stream.read(), content)
-        from digues_webapp.photos import check_prepared
+        from gemapi_webapp.photos import check_prepared
         conn = Mock()
         with self.assertRaises(HTTPException) as denied:
             check_prepared(conn, self.b.inspect(key), photo, observation, a['variants']['original']['sha256'])
@@ -191,7 +191,7 @@ class MediaTenancyTest(unittest.TestCase):
         entry = DisorderPhoto(identifier=str(photo), storage_key=value['storage_key'])
         conn = Mock(); conn.execute.return_value.fetchone.return_value = None
         loader = BusinessPhotoLoader(conn, self.alpha)
-        with patch('digues_webapp.desordre_pdf.get_media_storage') as storage:
+        with patch('gemapi_webapp.desordre_pdf.get_media_storage') as storage:
             self.assertIsNone(loader(entry)); storage.assert_not_called()
         conn.execute.return_value.fetchone.return_value = (value['storage_key'], observation)
         self.assertEqual(loader(entry), picture()); loader.check()
@@ -203,27 +203,27 @@ class MediaTenancyTest(unittest.TestCase):
             loader.check()
 
     def test_cli_requires_explicit_target_and_never_opens_legacy_by_default(self):
-        with patch('sys.argv', ['digues-webapp-clean-media']), patch('digues_webapp.database.open_write_connection') as opened:
+        with patch('sys.argv', ['gemapi-webapp-clean-media']), patch('gemapi_webapp.database.open_write_connection') as opened:
             with self.assertRaises(SystemExit):
                 media.main()
             opened.assert_not_called()
         with patch.dict(os.environ, LEGACY_SINGLE_DATABASE_ENABLED='true'), \
-                patch('sys.argv', ['digues-webapp-clean-media', '--business-database-id', str(uuid4())]), \
-                patch('digues_webapp.database.open_write_connection') as opened:
+                patch('sys.argv', ['gemapi-webapp-clean-media', '--business-database-id', str(uuid4())]), \
+                patch('gemapi_webapp.database.open_write_connection') as opened:
             with self.assertRaises(SystemExit):
                 media.main()
             opened.assert_not_called()
 
     def test_cli_propagates_resolved_target_without_global_connection(self):
-        from digues_webapp import media_target
+        from gemapi_webapp import media_target
         target = MediaMaintenanceTarget(self.alpha.business_database_id, self.alpha.media_namespace,
                                         self.alpha.database_name, self.alpha.cluster_ref,
                                         self.alpha.connection_profile_ref,
                                         self.alpha.schema_version, self.alpha.data_epoch)
         conn = Mock()
-        with patch('sys.argv', ['digues-webapp-clean-media', '--business-database-id', str(target.business_database_id)]), \
+        with patch('sys.argv', ['gemapi-webapp-clean-media', '--business-database-id', str(target.business_database_id)]), \
                 patch.object(media_target, 'resolve_media_maintenance_target', return_value=target) as resolve, \
-                patch('digues_webapp.database.open_write_connection', return_value=nullcontext(conn)) as opened, \
+                patch('gemapi_webapp.database.open_write_connection', return_value=nullcontext(conn)) as opened, \
                 patch.object(media, 'clean_prepared', return_value={}) as clean, patch('builtins.print'):
             media.main()
             resolve.assert_called_once_with(target.business_database_id)

@@ -1,6 +1,6 @@
 const { expect, test } = require('@playwright/test');
 
-test.skip(process.env.DIGUES_E2E_OCC !== '1',
+test.skip(process.env.GEMAPI_E2E_OCC !== '1',
   'PostgreSQL/PostGIS et stockage média locaux jetables requis.');
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(300000);

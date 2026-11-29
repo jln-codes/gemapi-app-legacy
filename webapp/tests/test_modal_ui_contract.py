@@ -5,7 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
-ADMIN = ROOT / "backend" / "digues_webapp" / "admin_assets"
+ADMIN = ROOT / "backend" / "gemapi_webapp" / "admin_assets"
 
 
 class ModalUiContractTest(unittest.TestCase):

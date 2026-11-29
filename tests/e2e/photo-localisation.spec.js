@@ -12,7 +12,7 @@ async function setup(context,opts={}) {
     const req=route.request(),url=new URL(req.url()),path=url.pathname;
     if(path===`/api/photos/${P}/localisation`){
       writes.push({body:req.postDataJSON(),operation:req.headers()['operation-id'],version:req.headers()['if-match']});
-      const response={...photo,version:4,mutation:{schemaVersion:1,eventId:randomUUID(),resource:'photos',action:'update',ids:[P],versions:{[P]:4},occurredAt:Date.now(),originClientId:req.headers()['x-digues-app-client-id'],originInstanceId:req.headers()['x-digues-app-instance-id']}};
+      const response={...photo,version:4,mutation:{schemaVersion:1,eventId:randomUUID(),resource:'photos',action:'update',ids:[P],versions:{[P]:4},occurredAt:Date.now(),originClientId:req.headers()['x-gemapi-client-id'],originInstanceId:req.headers()['x-gemapi-instance-id']}};
       if(opts.put)return opts.put(route,response,writes);
       photo=response;return route.fulfill({json:response});
     }

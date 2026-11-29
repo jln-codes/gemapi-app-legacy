@@ -39,3 +39,5 @@ Le produit partage le modèle patrimonial v0.7.0 entre la webapp et le plugin QG
 ## Licences
 
 Le socle web dérivé de Digues App relève de la licence Apache 2.0. L’extension QGIS GEMAPI-App est diffusée sous GPL-2.0-or-later pour ses apports originaux. Les composants tiers conservent leurs licences et attributions. [Licence du socle](LICENSE) · [Mentions](NOTICE) · [Licence incluse dans le ZIP du plugin](plugin/gemapi_app/LICENSE)
+
+[Packages Python, stockages et mise à jour d’une installation](docs/GEMAPI-NOMENCLATURE.md)

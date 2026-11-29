@@ -34,7 +34,7 @@ const endpoints={systemes:'systemes-endiguement',digues:'digues',troncons:'tronc
   await page.evaluate(()=>ResourceEventTransport.synchronize());
  }
  async function select(page,resource,id=f.ids[resource],source='views'){
-  await page.evaluate(({resource,id,source})=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',
+  await page.evaluate(({resource,id,source})=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',
    {detail:{entityClass:resource,entityId:id,source,entities:[]}})),{resource,id,source});
   await expect(page.locator('#data-entity-detail')).toHaveAttribute('aria-busy','false');
   await expect(page.locator('#data-entity-detail-read')).toBeVisible();
@@ -133,7 +133,7 @@ const endpoints={systemes:'systemes-endiguement',digues:'digues',troncons:'tronc
   console.log('PASS lecteur/éditeur et même UUID Alpha/Beta, refus serveur réel');
   // Supported map destination and existing independent editor.
   await select(page,'digues');await page.locator('#data-entity-detail-map').click();await expect(page).toHaveURL(/\/carte\?/);
-  await expect(page.locator('#editor-panel')).toBeVisible();await expect(page.locator('#data-digues-editor-form')).toBeVisible();
+  await expect(page.locator('#editor-panel')).toBeVisible();await expect(page.locator('#data-gemapi-editor-form')).toBeVisible();
   await expect(page.locator('#editor-panel .base-detail__header')).toHaveCount(0);
   console.log('PASS lien Carte et éditeur patrimonial inchangé');
   expect(errors).toEqual([]);

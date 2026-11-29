@@ -28,7 +28,7 @@ test("browser default runtime initializes and never returns an expired service w
   const fixture = controllerFixture();
   fixture.controller.start();
   const responses = [];
-  const request = () => fixture.events.get("message")({ data: { type: "DIGUES_BASEMAP_CONTEXT" },
+  const request = () => fixture.events.get("message")({ data: { type: "GEMAPI_BASEMAP_CONTEXT" },
     ports: [{ postMessage: value => responses.push(value.contextKey) }] });
   request();
   fixture.expire();

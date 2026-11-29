@@ -10,15 +10,15 @@ from uuid import uuid4
 import psycopg
 from fastapi import HTTPException
 
-from digues_webapp.photo_localisation import options, read_localisation
-from digues_webapp.photos import PhotoMetadata, read_photo, update_photo
-from digues_webapp.queries import fetch_observation
+from gemapi_webapp.photo_localisation import options, read_localisation
+from gemapi_webapp.photos import PhotoMetadata, read_photo, update_photo
+from gemapi_webapp.queries import fetch_observation
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable requis")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable requis")
 class CanonicalPhotoPostgresTest(unittest.TestCase):
     def setUp(self):
-        self.connection = psycopg.connect(os.environ["DIGUES_OCC_TEST_DSN"])
+        self.connection = psycopg.connect(os.environ["GEMAPI_OCC_TEST_DSN"])
         self.addCleanup(self.connection.close)
         self.addCleanup(self.connection.rollback)
         self.system, self.digue, self.troncon = uuid4(), uuid4(), uuid4()

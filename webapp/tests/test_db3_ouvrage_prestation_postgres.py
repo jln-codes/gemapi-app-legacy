@@ -10,11 +10,11 @@ from uuid import uuid4
 
 import psycopg
 
-from digues_webapp.models import (
+from gemapi_webapp.models import (
     OuvrageParticulierCreate, OuvrageParticulierUpdate,
     PrestationCreate, PrestationUpdate,
 )
-from digues_webapp.queries import (
+from gemapi_webapp.queries import (
     OuvrageParticulierValidationError, PrestationValidationError,
     create_ouvrage_particulier, create_prestation,
     fetch_ouvrage_particulier_collection, fetch_prestation_collection,
@@ -22,10 +22,10 @@ from digues_webapp.queries import (
 )
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable requis")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable requis")
 class CanonicalBusinessPostgresTest(unittest.TestCase):
     def setUp(self):
-        self.connection = psycopg.connect(os.environ["DIGUES_OCC_TEST_DSN"])
+        self.connection = psycopg.connect(os.environ["GEMAPI_OCC_TEST_DSN"])
         self.addCleanup(self.connection.close)
         self.addCleanup(self.connection.rollback)
 

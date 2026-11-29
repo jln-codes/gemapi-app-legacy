@@ -13,16 +13,16 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection, read_business_crs
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection, read_business_crs
 from tests.postgres_safety import connect_test_database
 from webapp.tests.test_resource_versions import http_client
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class TronconLitReadsPostgresTest(unittest.TestCase):
     def setUp(self):
-        self.connection = connect_test_database("DIGUES_OCC_TEST_DSN")
+        self.connection = connect_test_database("GEMAPI_OCC_TEST_DSN")
         self.addCleanup(self.connection.close)
         self.addCleanup(self.connection.rollback)
         with patch.dict(os.environ, {"LEGACY_SINGLE_DATABASE_ENABLED": "true"}):

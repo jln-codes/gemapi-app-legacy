@@ -13,12 +13,12 @@
   const source = root.document?.currentScript?.dataset.source;
   root.InterPageBus = api.createBus(source, {
     BroadcastChannelClass: root.BroadcastChannel,
-    channelName: root.BusinessRuntime?.coordinationKey("inter-page") || "digues-app:inter-page",
+    channelName: root.BusinessRuntime?.coordinationKey("inter-page") || "gemapi-dev:inter-page",
   });
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  const CHANNEL_NAME = "digues-app:inter-page";
+  const CHANNEL_NAME = "gemapi-dev:inter-page";
   const SOURCES = new Set(["map", "data"]);
 
   function isValidType(type) {

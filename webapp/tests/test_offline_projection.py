@@ -7,13 +7,13 @@ from uuid import uuid4
 import psycopg
 from fastapi import HTTPException
 
-from digues_webapp.offline_projection import read_scope, read_pinned
-from digues_webapp import queries
-from digues_webapp.resource_mutations import execute_mutation
+from gemapi_webapp.offline_projection import read_scope, read_pinned
+from gemapi_webapp import queries
+from gemapi_webapp.resource_mutations import execute_mutation
 from webapp.tests import test_resource_versions
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class OfflineScopeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -434,7 +434,7 @@
       requestController?.abort();
       clearTimeout(debounce);
       observer?.disconnect();
-      globalThis.removeEventListener?.("digues-app:context-closed", destroy);
+      globalThis.removeEventListener?.("gemapi-dev:context-closed", destroy);
       container.remove();
       select.hidden = false;
       select.removeAttribute("aria-hidden");
@@ -451,7 +451,7 @@
       clearTimeout(debounce);
       debounce = setTimeout(() => search(), 300);
     });
-    globalThis.addEventListener?.("digues-app:context-closed", destroy, { once: true });
+    globalThis.addEventListener?.("gemapi-dev:context-closed", destroy, { once: true });
     syncSelect();
     renderSelected();
     setDisabled(select.disabled || readOnly);

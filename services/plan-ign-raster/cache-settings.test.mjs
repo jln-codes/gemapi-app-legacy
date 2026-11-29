@@ -9,7 +9,7 @@ import { CacheSettings } from './cache-settings.mjs';
 test('global descriptive diagnostics preserve legacy files and never invent physical bytes', async t => {
   const root = await mkdtemp(path.resolve(import.meta.dirname,'../../audits/cache-description-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
-  const catalogue=await loadCacheProducts(new URL('../../webapp/backend/digues_webapp/cartographic_caches.json',import.meta.url));
+  const catalogue=await loadCacheProducts(new URL('../../webapp/backend/gemapi_webapp/cartographic_caches.json',import.meta.url));
   const registry=createCacheRegistry(root,catalogue,{freeBytes:async()=>1e12});
   const legacy='{"old_operator_settings":true}'; await writeFile(path.join(root,'cache-settings.json'),legacy);
   const settings=new CacheSettings({cacheRoot:root,catalogue,registry});

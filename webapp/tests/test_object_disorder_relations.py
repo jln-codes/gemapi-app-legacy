@@ -5,12 +5,12 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
-from digues_app.target.schema import (
+from gemapi_dev.target.schema import (
     EXPECTED_TABLES,
     IMPORT_PROOF_TRACKED_TABLES,
     MIGRATION_TABLES,
 )
-from digues_webapp.models import (
+from gemapi_webapp.models import (
     AmenagementHydrauliqueCreate,
     AmenagementHydrauliqueUpdate,
     EquipementMesureCreate,
@@ -23,7 +23,7 @@ from digues_webapp.models import (
     VegetationUpdate,
 )
 
-from digues_webapp.object_disorder_relations import (
+from gemapi_webapp.object_disorder_relations import (
     RELATION_UNSET,
     ObjectDisorderRelationConfig,
     ObjectDisorderRelationConfigurationError,

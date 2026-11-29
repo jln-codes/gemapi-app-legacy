@@ -5,12 +5,12 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
-from digues_webapp.models import (
+from gemapi_webapp.models import (
     TronconLitCreate, TronconLitUpdate, ElementMorphologiqueLitCreate,
     ElementMorphologiqueLitUpdate, LitCharacteristicCreate, LitCharacteristicUpdate,
 )
-from digues_webapp.geometry_capabilities import backend_geometry_capabilities, build_geometry_capabilities
-from digues_app.master_model.engine import DEFAULT_MODEL_PATH, load_model
+from gemapi_webapp.geometry_capabilities import backend_geometry_capabilities, build_geometry_capabilities
+from gemapi_dev.master_model.engine import DEFAULT_MODEL_PATH, load_model
 
 
 class LitCrudContractTest(unittest.TestCase):

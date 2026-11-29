@@ -3,7 +3,7 @@
 const {test,expect}=require('@playwright/test');
 const {randomUUID}=require('node:crypto');
 test.use({serviceWorkers:'block',actionTimeout:10000});
-test.skip(process.env.DIGUES_E2E_USE_TEST_DATABASE!=='true','À lancer avec tests.run_postgres --browser sur PostgreSQL jetable.');
+test.skip(process.env.GEMAPI_E2E_USE_TEST_DATABASE!=='true','À lancer avec tests.run_postgres --browser sur PostgreSQL jetable.');
 async function ready(page){await page.goto('/carte');await expect(page.locator('#map')).toBeVisible();await expect(page.locator('#toggle-create-menu')).toBeEnabled();await page.waitForFunction(()=>typeof mobilierEditor!=='undefined' && mobilierEditor);}
 async function createEntry(page,type){await page.locator('#toggle-create-menu').click();await page.locator(`[data-create-type="${type}"]`).click();return page.locator('#editor-panel .entity-form:visible').first();}
 async function clickMap(page,positions){const box=await page.locator('#map').boundingBox();for(const [x,y]of positions)await page.locator('#map').click({position:{x:box.width*x,y:box.height*y}});}
@@ -422,7 +422,7 @@ async function childrenLit(page,view,request,id){
 async function baseEdit(page,request,family,resource,id,label){
  const before=await(await request.get(`/api/${resource}/${id}`)).json();
  await page.goto('/base');await expect(page.locator('main')).toHaveJSProperty('inert',false);
- await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',{detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id});
+ await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',{detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id});
  await page.locator('#data-entity-detail-edit').click();const view=page.locator('#data-entity-detail > .entity-form');
  await expect(field(view,'designation')).toBeEditable();await field(view,'designation').fill(label+' Base');
  const result=await saveRequest(page,view,resource,'PUT',id);expect(result.sent).not.toHaveProperty('geometry');

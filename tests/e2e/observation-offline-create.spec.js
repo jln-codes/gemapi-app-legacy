@@ -7,6 +7,7 @@ const { join } = require('node:path');
 
 test('schéma v5 courant : create sans version, édition, claim atomique, épinglage et abandon', async ({ page }) => {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   const result = await page.evaluate(async () => {
     const name = crypto.randomUUID(), parent = crypto.randomUUID(), id = crypto.randomUUID();
@@ -66,7 +67,7 @@ async function ready(page) { await page.waitForFunction(() => window.OfflineOper
 async function intentions(page) { return page.evaluate(() => OfflineRuntime.store.listOperations()); }
 
 test.describe('création durable réelle PostgreSQL / Chromium', () => {
-  test.skip(process.env.DIGUES_E2E_OCC !== '1', 'Requires disposable PostGIS');
+  test.skip(process.env.GEMAPI_E2E_OCC !== '1', 'Requires disposable PostGIS');
   for (const resource of ['desordres', 'troncons']) {
     test(`${resource} : formulaire, édition jamais envoyée, arrêt navigateur, consultation offline puis replay`, async ({ request, baseURL }) => {
       test.setTimeout(120000);

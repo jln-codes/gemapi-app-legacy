@@ -4,6 +4,9 @@
   else root.LocalProjection = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
+  const storageNames = typeof module === "object" && module.exports
+    ? require("./storage-names.js") : globalThis.GemapiStorageNames;
+
   const BUSINESS_SRIDS = Object.freeze([2154, 3942, 3943, 3944, 3945, 3946, 3947, 3948, 3949, 3950]);
   const RESOURCES = Object.freeze(["systemes", "digues", "troncons", "desordres", "observations"]);
   // Version 5 is the current development schema. New databases are created
@@ -23,7 +26,7 @@
     } },
   });
   function incompatibleSchemaError() {
-    const error = new Error("Schéma IndexedDB incompatible avec cette version de digues-app ; réinitialisation explicite de la démonstration requise.");
+    const error = new Error("Schéma IndexedDB incompatible avec cette version de gemapi-dev ; réinitialisation explicite de la démonstration requise.");
     error.name = "VersionError";
     return error;
   }
@@ -261,7 +264,7 @@
       throw new TypeError("Projection autoritaire invalide");
     }
   }
-  function createStore({ indexedDB: suppliedIndexedDB, name = globalThis.BusinessRuntime?.databaseName || "digues-app-field-projection" } = {}) {
+  function createStore({ indexedDB: suppliedIndexedDB, name = globalThis.BusinessRuntime?.databaseName || "gemapi-dev-field-projection" } = {}) {
     const runtime = globalThis.BusinessRuntime;
     if (runtime && name !== runtime.databaseName) throw new Error('Stockage étranger au contexte navigateur.');
     const contextKey = runtime?.context?.key || null;
@@ -277,12 +280,17 @@
     function open() {
       runtime?.assertActive();
       if (opening) return opening;
-      opening = new Promise((resolve, reject) => {
-        // Some privacy/security policies throw on property access itself.
-        // Resolve that access inside the promise so the caller can stay online-only.
+      opening = Promise.resolve().then(async () => {
         const indexedDB = suppliedIndexedDB === undefined ? globalThis.indexedDB : suppliedIndexedDB;
-        if (!indexedDB) { reject(new Error("IndexedDB indisponible")); return; }
-        const request = indexedDB.open(name, SCHEMA_VERSION);
+        if (!indexedDB) throw new Error("IndexedDB indisponible");
+        const physicalName = await storageNames.databaseName(indexedDB, name);
+        return openDatabase(indexedDB, physicalName);
+      }).catch(error => { opening = null; throw error; });
+      return opening;
+    }
+    function openDatabase(indexedDB, physicalName) {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(physicalName, SCHEMA_VERSION);
         let blocked = false, incompatibleUpgrade = false;
         request.onupgradeneeded = event => {
           if (event.oldVersion !== 0) {
@@ -317,7 +325,6 @@
           resolve(db);
         };
       });
-      return opening;
     }
     async function transaction(mode, run) {
       const db = await open();

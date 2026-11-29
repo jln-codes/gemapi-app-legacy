@@ -15,9 +15,9 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection, get_write_connection
-from digues_webapp import geometry_capabilities as capabilities
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection, get_write_connection
+from gemapi_webapp import geometry_capabilities as capabilities
 from webapp.tests.test_equipement_mesure_postgres import http_client
 
 
@@ -178,8 +178,8 @@ class GeometryCapabilitiesTest(unittest.TestCase):
         checker.assert_called_once_with(model, check_source_hashes=False)
 
     def test_stale_package_prevents_application_construction(self):
-        with patch("digues_webapp.app.load_geometry_model", side_effect=ValueError("stale")), \
-             patch("digues_webapp.app.FastAPI") as factory:
+        with patch("gemapi_webapp.app.load_geometry_model", side_effect=ValueError("stale")), \
+             patch("gemapi_webapp.app.FastAPI") as factory:
             with self.assertRaisesRegex(ValueError, "stale"):
                 create_app()
         factory.assert_not_called()
@@ -203,7 +203,7 @@ class GeometryCapabilitiesRouteTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/geometry-capabilities/unknown").status_code, 404)
 
     def test_contextual_route_uses_existing_read_permission_adapter(self):
-        from digues_webapp.frontend_routes import POLICY
+        from gemapi_webapp.frontend_routes import POLICY
         self.assertEqual(POLICY[("GET", "/geometry-capabilities/{resource}")], "business.read")
         self.assertIn("/api/bases/{business_database_id}/geometry-capabilities/{resource}",
                       [route.path for route in self.app.routes])
@@ -214,8 +214,8 @@ class GeometryCapabilitiesRouteTest(unittest.TestCase):
     def test_new_mutation_rejects_stale_contract_inside_callback(self):
         def mutation(connection, resource, action, callback, **kwargs):
             return callback()
-        with patch("digues_webapp.app.execute_mutation", side_effect=mutation), \
-             patch("digues_webapp.app.create_ouvrage_particulier") as writer:
+        with patch("gemapi_webapp.app.execute_mutation", side_effect=mutation), \
+             patch("gemapi_webapp.app.create_ouvrage_particulier") as writer:
             response = self.client.post("/api/ouvrages-particuliers", json={
                 "geometry": {"type": "Point", "coordinates": [2, 48]},
             }, headers={"Geometry-Contract-Version": "stale"})
@@ -227,8 +227,8 @@ class GeometryCapabilitiesRouteTest(unittest.TestCase):
 
     def test_existing_receipt_does_not_revalidate_contract(self):
         receipt = {"type": "Feature", "geometry": None, "properties": {"id": str(uuid4())}}
-        with patch("digues_webapp.app.execute_mutation", return_value=receipt), \
-             patch("digues_webapp.app.require_geometry_contract_version") as check:
+        with patch("gemapi_webapp.app.execute_mutation", return_value=receipt), \
+             patch("gemapi_webapp.app.require_geometry_contract_version") as check:
             response = self.client.put(f"/api/ouvrages-particuliers/{uuid4()}",
                 json={"commentaire": "replay"}, headers={"Geometry-Contract-Version": "stale"})
         self.assertEqual(response.status_code, 200)

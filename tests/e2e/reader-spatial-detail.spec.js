@@ -10,7 +10,7 @@ async function role(page,code){
  },code);
 }
 async function open(page,family,id){
- await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',
+ await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',
   {detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id});
 }
 for(const code of ['reader','editor','database_admin']) {

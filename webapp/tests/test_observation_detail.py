@@ -13,15 +13,15 @@ from uuid import uuid4
 import psycopg
 
 from tests.geometry_fixtures import LINE_SQL, POINT_SQL
-from digues_app.migration.media import OWNER_FIELDS
-from digues_app.migration.canonical_media_writes import _PARENT_COLUMNS, _RECLASSIFIED_PARENT
-from digues_app.target.schema import TABLE_DEFINITIONS
-from digues_webapp.app import create_app
-from digues_webapp.database import WebDatabaseError, get_connection, get_write_connection
-from digues_webapp.data_views import execute_view_query
-from digues_webapp.models import DataViewFieldSelection
-from digues_webapp.offline_projection import read_pinned, read_scope
-from digues_webapp.queries import (
+from gemapi_dev.migration.media import OWNER_FIELDS
+from gemapi_dev.migration.canonical_media_writes import _PARENT_COLUMNS, _RECLASSIFIED_PARENT
+from gemapi_dev.target.schema import TABLE_DEFINITIONS
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import WebDatabaseError, get_connection, get_write_connection
+from gemapi_webapp.data_views import execute_view_query
+from gemapi_webapp.models import DataViewFieldSelection
+from gemapi_webapp.offline_projection import read_pinned, read_scope
+from gemapi_webapp.queries import (
     OBSERVATION_PARENTS, OBSERVATION_READ_ONLY_PARENTS,
     OBSERVATION_READ_PARENTS, OBSERVATION_PARENT_SQL_TABLES,
     OBSERVATION_DETAIL_SQL, fetch_observation,
@@ -74,7 +74,7 @@ class ObservationParentTest(unittest.TestCase):
         self.assertTrue({row[1] for row in OBSERVATION_PARENTS}.isdisjoint(
             {row[1] for row in OBSERVATION_READ_ONLY_PARENTS}
         ))
-        from digues_webapp.models import ObservationParent
+        from gemapi_webapp.models import ObservationParent
         for _, resource, labels in OBSERVATION_READ_PARENTS:
             ObservationParent(resource=resource, id=uuid4(), designation="Parent")
             table = OBSERVATION_PARENT_SQL_TABLES.get(resource, f"public.{resource}")
@@ -84,7 +84,7 @@ class ObservationParentTest(unittest.TestCase):
 
     def test_new_historical_parents_are_readable_without_becoming_creation_parents(self):
         from pydantic import ValidationError
-        from digues_webapp.models import ObservationParentInput
+        from gemapi_webapp.models import ObservationParentInput
 
         for fk, resource, _ in OBSERVATION_READ_ONLY_PARENTS:
             with self.subTest(resource=resource):
@@ -92,7 +92,7 @@ class ObservationParentTest(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     ObservationParentInput(resource=resource, id=uuid4())
                 parent_id = str(uuid4())
-                with patch("digues_webapp.queries._json_object", return_value={
+                with patch("gemapi_webapp.queries._json_object", return_value={
                     "id": str(uuid4()), "photos": [],
                     "_parent_candidates": [{"resource": resource, "id": parent_id,
                                             "matched_id": parent_id, "designation": "Parent"}],
@@ -102,7 +102,7 @@ class ObservationParentTest(unittest.TestCase):
     def test_ouvrage_particulier_parent_is_resolved_by_read_api(self):
         parent_id = str(uuid4())
         observation_id = uuid4()
-        with patch("digues_webapp.queries._json_object", return_value={
+        with patch("gemapi_webapp.queries._json_object", return_value={
             "id": str(observation_id), "photos": [],
             "_parent_candidates": [{
                 "resource": "ouvrages_particuliers", "id": parent_id,
@@ -117,11 +117,11 @@ class ObservationParentTest(unittest.TestCase):
 
     def test_unified_structure_parent_exposes_only_activated_subtypes(self):
         from pydantic import ValidationError
-        from digues_webapp.models import ObservationParent
+        from gemapi_webapp.models import ObservationParent
 
         parent_id = str(uuid4())
         for subtype in ("CRETE", "TALUS", "TALUS_RISBERME"):
-            with self.subTest(subtype=subtype), patch("digues_webapp.queries._json_object", return_value={
+            with self.subTest(subtype=subtype), patch("gemapi_webapp.queries._json_object", return_value={
                 "id": str(uuid4()), "photos": [], "_parent_candidates": [{
                     "resource": "structures_digue", "id": parent_id,
                     "matched_id": parent_id, "designation": "Structure",
@@ -142,19 +142,19 @@ class ObservationParentTest(unittest.TestCase):
         for candidates in (None, [], [parent, parent], [{**parent, "matched_id": None}],
                            [{**parent, "resource": "unknown"}], [{**parent, "designation": ""}]):
             with self.subTest(candidates=candidates), patch(
-                "digues_webapp.queries._json_object",
+                "gemapi_webapp.queries._json_object",
                 return_value={"id": str(uuid4()),
                               "_parent_candidates": deepcopy(candidates)},
             ), self.assertRaises(WebDatabaseError):
                 fetch_observation(None, uuid4())
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class ObservationDetailPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from tests.postgres_safety import require_test_dsn
-        cls.dsn = require_test_dsn("DIGUES_OCC_TEST_DSN")
+        cls.dsn = require_test_dsn("GEMAPI_OCC_TEST_DSN")
 
     def setUp(self):
         self.connection = psycopg.connect(self.dsn, autocommit=True)
@@ -390,7 +390,7 @@ class ObservationDetailPostgresTest(unittest.TestCase):
 
     def test_inconsistent_database_result_returns_controlled_http_error(self):
         with http_client(self.app) as client, patch(
-            'digues_webapp.queries._json_object',
+            'gemapi_webapp.queries._json_object',
             return_value={'id': str(self.observations['troncons']), '_parent_candidates': []},
         ):
             response = client.get(f"/api/observations/{self.observations['troncons']}")

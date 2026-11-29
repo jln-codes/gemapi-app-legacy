@@ -10,7 +10,7 @@ import os
 import unittest
 from uuid import UUID
 
-from digues_app.migration.source_inventory import digest
+from gemapi_dev.migration.source_inventory import digest
 from tests.test_missing_geometry import fixture
 from tests.runtime_image_harness import RuntimeImageEnvironment
 
@@ -18,18 +18,18 @@ from tests.runtime_image_harness import RuntimeImageEnvironment
 RUNNER = r'''
 import json,sys
 def mark_phase(name):
-    print('DIGUES_IMAGE_PHASE '+name,file=sys.stderr,flush=True)
+    print('GEMAPI_IMAGE_PHASE '+name,file=sys.stderr,flush=True)
 mark_phase('startup')
 from pathlib import Path
 from uuid import UUID
 import psycopg
-from digues_app.migration.runtime_check import check
-from digues_app.migration import native
-from digues_app.migration.native_entry import migrate_core,report_directory
-from digues_app.migration.import_worker import FrozenSIRSClient
-from digues_app.source import CouchDBDatabaseInfo
-from digues_app.target import PostgreSQLConfig
-from digues_app.target.import_proof import ReceiptContext,read_import_receipt
+from gemapi_dev.migration.runtime_check import check
+from gemapi_dev.migration import native
+from gemapi_dev.migration.native_entry import migrate_core,report_directory
+from gemapi_dev.migration.import_worker import FrozenSIRSClient
+from gemapi_dev.source import CouchDBDatabaseInfo
+from gemapi_dev.target import PostgreSQLConfig
+from gemapi_dev.target.import_proof import ReceiptContext,read_import_receipt
 p=json.load(sys.stdin)
 ctx=ReceiptContext(UUID(p['database']),UUID(p['epoch']),UUID(p['job']),p['source_sha256'])
 assert check()=='RUNTIME_MIGRATION_CONTRACTS_PASS'
@@ -52,16 +52,16 @@ with psycopg.connect(p['dsn'],autocommit=True) as c:
 '''
 
 
-@unittest.skipUnless(os.environ.get('DIGUES_TEST_RUNTIME_IMAGE'), 'explicit local production image required')
+@unittest.skipUnless(os.environ.get('GEMAPI_TEST_RUNTIME_IMAGE'), 'explicit local production image required')
 class ProductionImageTest(unittest.TestCase):
     def test_final_image_smoke_negative_and_native_commit_cold_recovery(self):
-        with RuntimeImageEnvironment(os.environ['DIGUES_TEST_RUNTIME_IMAGE']) as environment:
+        with RuntimeImageEnvironment(os.environ['GEMAPI_TEST_RUNTIME_IMAGE']) as environment:
             self.check_image(environment)
 
     def check_image(self, environment):
-        smoke=environment.docker(script='from digues_app.migration.runtime_check import check; print(check())')
+        smoke=environment.docker(script='from gemapi_dev.migration.runtime_check import check; print(check())')
         self.assertEqual(smoke.returncode,0,smoke.stderr)
-        absent=environment.docker(script="import sys; sys.modules['jsonschema']=None; from digues_app.migration.runtime_check import check; check()")
+        absent=environment.docker(script="import sys; sys.modules['jsonschema']=None; from gemapi_dev.migration.runtime_check import check; check()")
         self.assertNotEqual(absent.returncode,0)
         self.assertIn('jsonschema',absent.stderr)
         deps=environment.docker(script='import subprocess,sys; subprocess.run([sys.executable,"-m","pip","check"],check=True)')

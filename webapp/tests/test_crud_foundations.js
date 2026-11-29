@@ -178,7 +178,7 @@ test("selected disorders are resolved in bounded batches and input order", async
   const ids = Array.from({ length: 205 }, (_, index) => `id-${index}`);
   const calls = [];
   const result = await RelationSelector.loadSelected(async (url) => {
-    const parsed = new URL(url, "https://digues.test");
+    const parsed = new URL(url, "https://gemapi.test");
     const batch = parsed.searchParams.getAll("ids");
     calls.push(batch);
     return {

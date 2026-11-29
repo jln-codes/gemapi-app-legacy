@@ -24,7 +24,7 @@ for (const { name, viewport, standalone } of [
     await expect(modal).toBeVisible();
     await expect(page.locator("#help-document-list button", { hasText: "Présentation générale" })).toBeVisible();
     await page.locator("#help-document-list button", { hasText: "Présentation générale" }).click();
-    await expect(page.locator("#help-markdown h1").first()).toHaveText("Digues App");
+    await expect(page.locator("#help-markdown h1").first()).toHaveText("gemapi.dev");
 
     await page.locator("#help-back").click();
     await expect(page.locator("#help-document-list")).toBeVisible();

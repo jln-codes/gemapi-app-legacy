@@ -19,7 +19,7 @@ function receipt(payload, request) {
     designation: payload.parent.resource === 'desordres' ? 'Affouillement rive gauche' : 'Tronçon amont' },
     version: 1, photos: [], mutation: { schemaVersion: 1, eventId: randomUUID(), resource: 'observations',
       action: 'create', ids: [id], versions: { [id]: 1 }, occurredAt: Date.now(),
-      originClientId: request.headers()['x-digues-app-client-id'], originInstanceId: request.headers()['x-digues-app-instance-id'] } };
+      originClientId: request.headers()['x-gemapi-client-id'], originInstanceId: request.headers()['x-gemapi-instance-id'] } };
 }
 
 async function mock(context, post) {
@@ -69,7 +69,7 @@ async function openFromMap(page) {
 async function openFromBase(page, resource) {
   await page.goto('/base');
   await expect(page.locator('main')).toHaveAttribute('data-layout', /.+/);
-  await page.evaluate(({ resource, id }) => document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity', {
+  await page.evaluate(({ resource, id }) => document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity', {
     detail: { entityClass: resource, entityId: id, source: 'home', entities: [] },
   })), { resource, id: resource === 'troncons' ? T : D });
   await page.getByRole('button', { name: '+ Observation', exact: true }).click();
@@ -279,7 +279,7 @@ test('parent non préparé : panne réelle, saisie conservée sans intention dur
 });
 
 test('création réelle : réponse perdue, retry, SSE vers une autre Carte et un seul événement', async ({ browser, request, baseURL }) => {
-  test.skip(process.env.DIGUES_E2E_OCC !== '1', 'PostgreSQL jetable requis');
+  test.skip(process.env.GEMAPI_E2E_OCC !== '1', 'PostgreSQL jetable requis');
   test.setTimeout(90000);
   const systeme = await (await request.post('/api/systemes-endiguement', { data: { libelle: 'LOT2 SE' } })).json();
   const digue = await (await request.post('/api/digues', { data: { libelle: 'LOT2 Digue', systeme_endiguement_id: systeme.id } })).json();
@@ -297,7 +297,7 @@ test('création réelle : réponse perdue, retry, SSE vers une autre Carte et un
     await reader.evaluate(id => openPointEditor(id, desordreLayersById.get(id)), id);
     await reader.locator('#editor-panel .entity-form:visible > .entity-form__tabs [data-role=observations-tab]').click();
     await expect(reader.locator('#observations-message')).toContainText('Aucune observation');
-    await author.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity', {
+    await author.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity', {
       detail: { entityClass: 'desordres', entityId: id, source: 'home', entities: [] },
     })), id);
     await author.getByRole('button', { name: '+ Observation', exact: true }).click();

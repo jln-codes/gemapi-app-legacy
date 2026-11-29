@@ -8,18 +8,18 @@ from uuid import uuid4
 
 import psycopg
 
-from digues_webapp.data_views import VIEW_FIELDS_BY_KEY, build_view_query
-from digues_webapp.models import VegetationCreate, VegetationUpdate
-from digues_webapp.queries import (
+from gemapi_webapp.data_views import VIEW_FIELDS_BY_KEY, build_view_query
+from gemapi_webapp.models import VegetationCreate, VegetationUpdate
+from gemapi_webapp.queries import (
     VegetationValidationError, create_vegetation, fetch_vegetation_collection,
     update_vegetation,
 )
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable requis")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable requis")
 class CanonicalVegetationPostgresTest(unittest.TestCase):
     def setUp(self):
-        self.connection = psycopg.connect(os.environ["DIGUES_OCC_TEST_DSN"])
+        self.connection = psycopg.connect(os.environ["GEMAPI_OCC_TEST_DSN"])
         self.addCleanup(self.connection.close)
         self.addCleanup(self.connection.rollback)
 

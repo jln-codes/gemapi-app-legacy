@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 
-from digues_webapp.app import app, create_app
-from digues_webapp.basemap_catalog import (
+from gemapi_webapp.app import app, create_app
+from gemapi_webapp.basemap_catalog import (
     BasemapCatalogError,
     load_basemap_catalog,
     parse_basemap_catalog,

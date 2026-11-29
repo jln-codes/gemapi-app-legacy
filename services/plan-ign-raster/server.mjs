@@ -309,9 +309,9 @@ async function main() {
     path.join(here, '.cache'));
   const generation = validateGeneration(process.env.CACHE_GENERATION || DEFAULT_CACHE_GENERATION);
   const catalogueFile = process.env.BASEMAP_CATALOG_FILE ||
-    path.resolve(here, '../../webapp/backend/digues_webapp/basemaps.toml');
+    path.resolve(here, '../../webapp/backend/gemapi_webapp/basemaps.toml');
   const productsFile = process.env.CARTOGRAPHIC_CACHE_PRODUCTS_FILE ||
-    path.resolve(here, '../../webapp/backend/digues_webapp/cartographic_caches.json');
+    path.resolve(here, '../../webapp/backend/gemapi_webapp/cartographic_caches.json');
   const basemaps = await loadCachePolicies(catalogueFile);
   const policies = await loadCacheProducts(productsFile);
   assertBasemapProductCompatibility(basemaps.basemaps, policies, basemaps.minFreeBytes);

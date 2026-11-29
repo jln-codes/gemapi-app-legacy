@@ -9,7 +9,7 @@ ENV NODE_ENV=production \
     MESA_GL_VERSION_OVERRIDE=4.5 \
     HOST=0.0.0.0 \
     PORT=8788 \
-    CACHE_ROOT=/var/cache/digues-app/basemaps
+    CACHE_ROOT=/var/cache/gemapi/basemaps
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -19,8 +19,8 @@ RUN apt-get update \
        libfontconfig1 libfreetype6 tini xauth xvfb \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 10001 --create-home --shell /usr/sbin/nologin renderer \
-    && mkdir -p /var/cache/digues-app/basemaps \
-    && chown -R renderer:renderer /var/cache/digues-app
+    && mkdir -p /var/cache/gemapi/basemaps \
+    && chown -R renderer:renderer /var/cache/gemapi
 
 RUN mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
 

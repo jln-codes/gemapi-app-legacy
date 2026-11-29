@@ -131,7 +131,7 @@
       id:"observation-modal",onSubmit:submit,onCancel:close,onClose:close});
     formView.sync({loading:true}); dialog.replaceChildren(formView.element); document.body.append(dialog);
     dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
-    root.addEventListener("digues-app:context-closed", () => {
+    root.addEventListener("gemapi-dev:context-closed", () => {
       state = null;
       if (dialog.open) dialog.close();
     });

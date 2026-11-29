@@ -551,12 +551,12 @@ test("headers Web desktop : ordre fonctionnel commun et variantes Carte/Base", a
   await expect(page.locator(".app-brand")).toBeVisible();
   await expect(page.locator("#status")).toBeVisible();
   await expectHeaderActionStructure(page);
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("digues-app:network-state", {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("gemapi-dev:network-state", {
     detail: { status: "offline", offline: true },
   })));
   await expect(page.locator("#network-status")).toHaveAttribute("aria-label", "Serveur inaccessible — mode local");
   await expect(page.locator('#network-status [data-network-icon="network-off"]')).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("digues-app:network-state", {
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("gemapi-dev:network-state", {
     detail: { status: "online", offline: false },
   })));
   await expect(page.locator('#network-status [data-network-icon="network"]')).toBeVisible();
@@ -1011,7 +1011,7 @@ test("capacités PWA : Carte seule, Outils terrain et densité pilotée par l'es
     await expect(page.locator(".app-brand")).toBeHidden();
     await expectHeaderActionStructure(page);
     expectActionsReserved(await headerActionGeometry(page));
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent("digues-app:network-state", {
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("gemapi-dev:network-state", {
       detail: { status: "offline", offline: true },
     })));
     await expect(page.locator("#network-status")).toHaveAttribute("aria-label", "Serveur inaccessible — mode local");
@@ -1249,7 +1249,7 @@ test("état serveur : mêmes transitions réelles en Web et PWA, notice fermable
         ["unknown", "État du serveur non déterminé"],
         ["checking", "Vérification de l’accès au serveur"],
       ]) {
-        await page.evaluate(value => window.dispatchEvent(new CustomEvent("digues-app:network-state", {
+        await page.evaluate(value => window.dispatchEvent(new CustomEvent("gemapi-dev:network-state", {
           detail: { status: value, offline: null, checkedAt: null, reason: "test" },
         })), status);
         await expect(button).toHaveAttribute("aria-label", label);
@@ -1257,7 +1257,7 @@ test("état serveur : mêmes transitions réelles en Web et PWA, notice fermable
         await expect(button.locator(`[data-network-icon="${connectedIcon}"]`)).toBeVisible();
         await expect(button.locator(`[data-network-icon="${offlineIcon}"]`)).toBeHidden();
       }
-      await page.evaluate(() => window.dispatchEvent(new CustomEvent("digues-app:network-state", {
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("gemapi-dev:network-state", {
         detail: OfflineRuntime.getNetworkState(),
       })));
       await assertNetwork(false);
@@ -1267,7 +1267,7 @@ test("état serveur : mêmes transitions réelles en Web et PWA, notice fermable
       await page.evaluate(() => {
         Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
         window.__networkTransitions = [];
-        window.addEventListener("digues-app:network-state", event => window.__networkTransitions.push(event.detail.offline));
+        window.addEventListener("gemapi-dev:network-state", event => window.__networkTransitions.push(event.detail.offline));
       });
       state.offline = true;
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
@@ -1351,7 +1351,7 @@ test("état serveur : mêmes transitions réelles en Web et PWA, notice fermable
       state.offline = false; state.httpError = true;
       expect(await page.evaluate(async () => {
         const response = await OfflineRuntime.fetch("/api/troncons");
-        return { status: response.status, local: response.headers.get("X-Digues-App-Local-Projection") };
+        return { status: response.status, local: response.headers.get("X-Gemapi-Local-Projection") };
       })).toEqual({ status: 503, local: null });
       await assertNetwork(false);
       await expect(page.locator(".offline-status-panel")).toBeHidden();

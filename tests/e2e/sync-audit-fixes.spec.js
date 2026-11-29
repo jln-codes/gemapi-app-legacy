@@ -48,7 +48,7 @@ test('001 : saisie pendant HTTP et référentiel retardés, puis abandon explici
   await expect(page.locator('#observation-suite-complement')).toBeVisible();
   hold = true; suite = 'Serveur récent';
   const e = event('observations', ['O1']);
-  await base.evaluate(e => { const c = new BroadcastChannel('digues-app:inter-page'); c.postMessage({ type: 'resource-mutated', source: 'data', payload: e }); c.close(); }, e);
+  await base.evaluate(e => { const c = new BroadcastChannel('gemapi-dev:inter-page'); c.postMessage({ type: 'resource-mutated', source: 'data', payload: e }); c.close(); }, e);
   await expect.poll(() => requests).toBe(2);
   await page.locator('#observation-suite-complement').fill('Brouillon pendant HTTP'); release();
   await expect(page.locator('#observation-suite-message')).toContainText('saisie est conservée');
@@ -197,7 +197,7 @@ for (const result of ['success', '409', '422', '500', 'network']) {
     await page.goto('/base');
     // The authenticated bootstrap loads the entity listener asynchronously.
     await expect(page.locator('main')).toHaveAttribute('data-layout', /.+/);
-    await page.evaluate(() => document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity', {
+    await page.evaluate(() => document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity', {
       detail: { entityClass: 'desordres', entityId: 'D42', entities: [], source: 'home' },
     })));
     await page.locator('#data-entity-detail-edit').click();
@@ -239,7 +239,7 @@ for (const order of ['BC-SSE', 'SSE-BC']) {
     disorder.properties.designation = 'Récent';
     disorder.properties.version = 2;
     const e = event('desordres', ['D42']);
-    const bc = () => manual.evaluate(e => { const c = new BroadcastChannel('digues-app:inter-page'); c.postMessage({ type: 'resource-mutated', source: 'data', payload: e }); c.close(); }, e);
+    const bc = () => manual.evaluate(e => { const c = new BroadcastChannel('gemapi-dev:inter-page'); c.postMessage({ type: 'resource-mutated', source: 'data', payload: e }); c.close(); }, e);
     const sse = () => page.evaluate(e => ResourceMutationController.handleRemoteMutation(e), e);
     await (order === 'BC-SSE' ? bc() : sse());
     await expect.poll(() => oneReads).toBe(1);
@@ -315,6 +315,7 @@ async function operations(page) { return page.evaluate(() => OfflineRuntime.stor
 
 test('projection périmée : lot atomique, intention intacte et seconde écriture inutile évitée', async ({ page }) => {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
   const result = await page.evaluate(async () => {
     const store = LocalProjection.createStore({ name: `stale-batch-${crypto.randomUUID()}` });
@@ -358,7 +359,7 @@ test('projection périmée : lot atomique, intention intacte et seconde écritur
 });
 
 test.describe('corrections projection sur PostgreSQL jetable', () => {
-  test.skip(process.env.DIGUES_E2E_OCC !== '1', 'Requires disposable PostGIS');
+  test.skip(process.env.GEMAPI_E2E_OCC !== '1', 'Requires disposable PostGIS');
   test('confirmed survit à une fermeture avant intégration sans second PUT', async ({ browser, request, baseURL }) => {
     const f = await fixture(request), context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
     try {
@@ -429,7 +430,7 @@ test.describe('corrections projection sur PostgreSQL jetable', () => {
       execFileSync('.venv/bin/python', ['-c', `
 import sys
 from tests.postgres_safety import connect_test_database
-with connect_test_database('DIGUES_OCC_TEST_DSN', autocommit=True) as c:
+with connect_test_database('GEMAPI_OCC_TEST_DSN', autocommit=True) as c:
  c.execute("WITH added AS (INSERT INTO desordres(id,designation,geometry,valid) SELECT gen_random_uuid(),'padding',ST_Transform(ST_SetSRID(ST_MakePoint(2,46),4326),3950),true FROM generate_series(1,1996) RETURNING id) INSERT INTO public.desordres__troncons(desordre_id,troncon_id) SELECT id,%s FROM added", (sys.argv[1],))
  c.execute("ANALYZE public.desordres, public.desordres__troncons, public.localisations_desordres")
 `, f.trunk]);
@@ -482,7 +483,7 @@ with connect_test_database('DIGUES_OCC_TEST_DSN', autocommit=True) as c:
         execFileSync('.venv/bin/python', ['-c', `
 import sys
 from tests.postgres_safety import connect_test_database
-with connect_test_database('DIGUES_OCC_TEST_DSN', autocommit=True) as c:
+with connect_test_database('GEMAPI_OCC_TEST_DSN', autocommit=True) as c:
  c.execute("WITH removed AS (DELETE FROM public.desordres__troncons l USING desordres d WHERE l.desordre_id=d.id AND d.designation='padding' AND l.troncon_id=%s RETURNING l.desordre_id) DELETE FROM desordres WHERE id IN (SELECT desordre_id FROM removed)", (sys.argv[1],))
  c.execute("ANALYZE public.desordres, public.desordres__troncons, public.localisations_desordres")
 `, f.trunk]);

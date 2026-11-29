@@ -32,7 +32,7 @@ export function officialFixtureStyle() {
 export async function nativeHarness(t, { mapFactory, gate, style = officialFixtureStyle(),
   timeoutMs = 15000, failMvt = () => false } = {}) {
   const root = await mkdtemp(path.resolve(import.meta.dirname, '../../../audits/carto-global-native-'));
-  const catalogue = await loadCacheProducts(new URL('../../../webapp/backend/digues_webapp/cartographic_caches.json', import.meta.url));
+  const catalogue = await loadCacheProducts(new URL('../../../webapp/backend/gemapi_webapp/cartographic_caches.json', import.meta.url));
   const registry = createCacheRegistry(root, catalogue, { freeBytes: async () => 100 * 1024 ** 3 });
   const requests = [], loads = [], beforeCleanup = [];
   const sprite = await sharp({ create: { width: 16, height: 16, channels: 4, background: '#00cc66' } }).png().toBuffer();

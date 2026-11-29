@@ -67,15 +67,15 @@ class ComposeDeploymentTests(unittest.TestCase):
         ):
             self.assertIn(mount, mounts)
         volumes = yaml_block(COMPOSE, "volumes", 0)
-        for name in ("digues-db", "digues-media", "caddy-data", "caddy-config", "runtime-config",
+        for name in ("gemapi-db", "gemapi-media", "caddy-data", "caddy-config", "runtime-config",
                      "provisioning-state", "business-profiles", "basemap-cache"):
             self.assertRegex(volumes, rf"(?m)^  {name}:$")
 
         caddyfile = (ROOT / "docker/caddy/Caddyfile").read_text()
         self.assertIn("reverse_proxy app:8000", caddyfile)
-        self.assertIn("{$APP_DOMAIN:digues-app.fr}", caddyfile)
-        self.assertNotIn("www.digues-app.fr", caddyfile)
-        self.assertIn("APP_DOMAIN=digues-app.fr", (ROOT / ".env.example").read_text())
+        self.assertIn("{$APP_DOMAIN:gemapi.dev}", caddyfile)
+        self.assertNotIn("www.gemapi.dev", caddyfile)
+        self.assertIn("APP_DOMAIN=gemapi.dev", (ROOT / ".env.example").read_text())
 
     def test_database_initialization_and_health_dependency_remain(self):
         self.assertIn('user: "10001:10001"', COMPOSE.split('services:', 1)[0])
@@ -87,14 +87,14 @@ class ComposeDeploymentTests(unittest.TestCase):
         self.assertRegex(self.app, r"(?s)db:\n\s+condition: service_healthy")
         self.assertRegex(self.app, r"(?s)init:\n\s+condition: service_completed_successfully")
         self.assertIn('FORWARDED_ALLOW_IPS: "*"', self.app)
-        self.assertIn('digues_app.deployment.bootstrap', self.init)
+        self.assertIn('gemapi_dev.deployment.bootstrap', self.init)
         self.assertNotIn('--with-demo', self.init)
-        self.assertIn('digues-media:/var/lib/digues/media', self.init)
-        self.assertIn('BUSINESS_CONNECTION_PROFILES_FILE: /var/lib/digues/profiles/profiles.json', self.init)
-        self.assertIn('digues_app.provisioning.service', self.worker)
+        self.assertIn('gemapi-media:/var/lib/gemapi/media', self.init)
+        self.assertIn('BUSINESS_CONNECTION_PROFILES_FILE: /var/lib/gemapi/profiles/profiles.json', self.init)
+        self.assertIn('gemapi_dev.provisioning.service', self.worker)
         self.assertIn('LEGACY_SINGLE_DATABASE_ENABLED: "false"', self.app)
-        self.assertIn('runtime-config:/var/lib/digues/runtime-config:ro', self.app)
-        self.assertIn('business-profiles:/var/lib/digues/profiles:ro', self.app)
+        self.assertIn('runtime-config:/var/lib/gemapi/runtime-config:ro', self.app)
+        self.assertIn('business-profiles:/var/lib/gemapi/profiles:ro', self.app)
         self.assertNotIn('provisioning-state:', self.app)
         self.assertNotIn('POSTGRES_PASSWORD', self.app)
         self.assertNotIn('BOOTSTRAP_POSTGRES_PASSWORD', self.app)
@@ -102,7 +102,7 @@ class ComposeDeploymentTests(unittest.TestCase):
         self.assertNotIn('DATABASE_READONLY_URL', self.app)
         self.assertNotIn('SIRS_POSTGRE_', self.app)
         self.assertNotIn('SIRS_WEB_SHOW_UUID', self.app)
-        self.assertIn('DIGUES_WEB_SHOW_UUID:', self.app)
+        self.assertIn('GEMAPI_WEB_SHOW_UUID:', self.app)
         self.assertIn('scram-sha-256', self.db)
 
     def test_approved_sirs_origin_is_configured_for_web_and_import_worker(self):
@@ -126,15 +126,15 @@ class ComposeDeploymentTests(unittest.TestCase):
         self.assertFalse(list((ROOT / 'docs').glob('*.md')))
         self.assertNotIn('COPY docs/*.md ./docs/', runtime)
         self.assertNotIn('COPY private', dockerfile)
-        self.assertNotIn('COPY digues_app', runtime)
+        self.assertNotIn('COPY gemapi_dev', runtime)
         self.assertNotIn('COPY webapp/backend', runtime)
-        self.assertIn('ENV DIGUES_HELP_ROOT=/app', runtime)
+        self.assertIn('ENV GEMAPI_HELP_ROOT=/app', runtime)
         self.assertIn('private/', (ROOT / '.dockerignore').read_text())
         self.assertNotIn('COPY docs ./docs', runtime)
 
     def test_admin_domain_proxies_same_backend_with_separate_secure_origin(self):
         caddyfile = (ROOT / "docker/caddy/Caddyfile").read_text()
-        admin = caddyfile.split("{$ADMIN_DOMAIN:admin.digues-app.fr}", 1)[1]
+        admin = caddyfile.split("{$ADMIN_DOMAIN:admin.gemapi.dev}", 1)[1]
         self.assertIn("reverse_proxy app:8000", admin)
         self.assertIn('Strict-Transport-Security "max-age=31536000"', admin)
         self.assertIn('Cache-Control "no-store"', admin)
@@ -147,9 +147,9 @@ class ComposeDeploymentTests(unittest.TestCase):
     def test_local_rc_uses_product_domain_for_business_origin(self):
         rc_compose = (ROOT / "docker-compose.rc.yml").read_text()
         rc_caddy = (ROOT / "docker/caddy/Caddyfile.rc").read_text()
-        self.assertIn("AUTH_ORIGIN: https://digues-app.localhost:8443", rc_compose)
+        self.assertIn("AUTH_ORIGIN: https://gemapi-dev.localhost:8443", rc_compose)
         self.assertIn("ADMIN_ORIGIN: https://admin.localhost:8443", rc_compose)
-        self.assertIn("https://digues-app.localhost {", rc_caddy)
+        self.assertIn("https://gemapi-dev.localhost {", rc_caddy)
         self.assertIn("https://admin.localhost {", rc_caddy)
         self.assertNotIn("business.localhost", rc_compose + rc_caddy)
 
@@ -160,7 +160,7 @@ class ComposeConfigTests(unittest.TestCase):
         if shutil.which('docker') is None or subprocess.run(
                 ['docker', 'compose', 'version'], capture_output=True).returncode:
             self.skipTest('Docker Compose absent')
-        for configured, expected in [(None, '/var/lib/digues/runtime-config/public-demo.json'), ('', '')]:
+        for configured, expected in [(None, '/var/lib/gemapi/runtime-config/public-demo.json'), ('', '')]:
             environment = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
                            'POSTGRES_PASSWORD': 'synthetic-no-connection',
                            'APP_DOMAIN': 'business.test', 'ADMIN_DOMAIN': 'admin.test'}
@@ -196,8 +196,8 @@ class ComposeConfigTests(unittest.TestCase):
                 'APP_DOMAIN=business.test\nADMIN_DOMAIN=admin.test\n'
                 'SSH_PASSWORD=synthetic-forbidden-ssh\n'
                 'ADMIN_PASSWORD=synthetic-forbidden-admin\n'
-                'DIGUES_IMAGE=digues-app:existing\n'
-                'STORAGE_HOST_SNAPSHOT_DIR=/var/lib/digues-supervision\n'
+                'GEMAPI_IMAGE=gemapi-dev:existing\n'
+                'STORAGE_HOST_SNAPSHOT_DIR=/var/lib/gemapi-supervision\n'
                 'BASEMAP_ADMIN_TOKEN=synthetic-internal-token\n'
                 'ARPEGE_API_KEY=synthetic-preserved-key\n')
             # Deliberately omit ARPEGE: an unapproved replacement must not
@@ -227,9 +227,9 @@ class ComposeConfigTests(unittest.TestCase):
                     for key, value in approved.items():
                         self.assertEqual(environment[key], value)
                     self.assertEqual(environment['LEGIFRANCE_ENV'], 'sandbox')
-                    self.assertEqual(service['image'], 'digues-app:existing')
-                    self.assertTrue(any(mount['target'] == '/var/lib/digues/host-storage'
-                        and mount['source'] == '/var/lib/digues-supervision'
+                    self.assertEqual(service['image'], 'gemapi-dev:existing')
+                    self.assertTrue(any(mount['target'] == '/var/lib/gemapi/host-storage'
+                        and mount['source'] == '/var/lib/gemapi-supervision'
                         and mount.get('read_only') is True
                         for mount in service.get('volumes', [])))
                 else:
@@ -316,7 +316,7 @@ class ComposeConfigTests(unittest.TestCase):
             environment = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
                            'POSTGRES_PASSWORD': 'synthetic-not-a-real-password',
                            'APP_DOMAIN': 'business.test', 'ADMIN_DOMAIN': 'admin.test',
-                           'DIGUES_LOCAL_INTEGRATIONS': enabled,
+                           'GEMAPI_LOCAL_INTEGRATIONS': enabled,
                            'SIRS_LOCAL_PASSWORD': 'synthetic-source-secret',
                            'DATABASE_URL': 'postgresql://forbidden.invalid/unused',
                            **{key: 'synthetic-provider-key' for key in providers}}

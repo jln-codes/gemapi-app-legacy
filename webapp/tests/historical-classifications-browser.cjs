@@ -10,7 +10,7 @@ const f=JSON.parse(fs.readFileSync(fixtureFile,'utf8'));
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  page.on('response',async response=>{if(response.status()>=400&&new URL(response.url()).pathname.includes('/vegetation'))console.log('VEGETATION_ERROR',response.status(),new URL(response.url()).pathname,await response.text());});page.on('dialog',d=>d.accept());
  const api=(resource,id,options={})=>page.evaluate(async({resource,id,options})=>{
-  const response=await BusinessRuntime.fetch(`/api/${resource}/${id}`,{...options,headers:{'Content-Type':'application/json','X-Digues-CSRF':'1',...options.headers},...(options.body?{body:JSON.stringify(options.body)}:{})});
+  const response=await BusinessRuntime.fetch(`/api/${resource}/${id}`,{...options,headers:{'Content-Type':'application/json','X-Gemapi-CSRF':'1',...options.headers},...(options.body?{body:JSON.stringify(options.body)}:{})});
   return {status:response.status,value:await response.json()};
  },{resource,id,options});
  const submitFor=async form=>page.locator(`.entity-form__actions > [form="${await form.getAttribute('id')}"]`);

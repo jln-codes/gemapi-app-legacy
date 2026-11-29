@@ -41,7 +41,7 @@ async function draw(page,view){
 }
 async function installChildren(context,state){
  const observations=new Map();const photos=new Map();
- const mutation=(resource,id,version,req,action='update')=>({schemaVersion:1,eventId:randomUUID(),resource,action,ids:[id],versions:{[id]:version},occurredAt:Date.now(),originClientId:req.headers()['x-digues-app-client-id'],originInstanceId:req.headers()['x-digues-app-instance-id']});
+ const mutation=(resource,id,version,req,action='update')=>({schemaVersion:1,eventId:randomUUID(),resource,action,ids:[id],versions:{[id]:version},occurredAt:Date.now(),originClientId:req.headers()['x-gemapi-client-id'],originInstanceId:req.headers()['x-gemapi-instance-id']});
  await context.route('**/api/observations**',async route=>{
   const req=route.request(),path=new URL(req.url()).pathname,id=path.split('/')[3];
   if(req.method()==='POST' && path==='/api/observations'){const b=req.postDataJSON(),row={...b,version:1,photos:[],mutation:mutation('observations',b.id,1,req,'create')};observations.set(row.id,row);return route.fulfill({status:201,json:row});}
@@ -127,7 +127,7 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844},{width:844
   await context.route('**/api/data/view-catalog',route=>route.fulfill({json:{default_root:'mobilier',roots,relations:[],tables:roots.map(({id,label})=>({id,label,compatible_roots:[id],fields:[{id:'designation',label:'Désignation',type:'text',source_class:id,source_field:'designation',navigable:true}]}))}}));
   await page.goto('/base');await expect(page.locator('main')).toHaveJSProperty('inert',false);
   for(const [,family,number]of families)await test.step(`Base ${family}`,async()=>{
-   await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',{detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id:fakeId(number)});
+   await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',{detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id:fakeId(number)});
    await expect(page.locator('#data-entity-detail-edit')).toBeVisible();await page.locator('#data-entity-detail-edit').click();
    const view=page.locator('#base-detail-editor > .entity-form');await expect(view.locator(':scope > .entity-form__body > form [name=designation]')).toBeEditable();await structure(view);
    await view.locator(':scope > .entity-form__body > form [name=designation]').fill(`Base ${family}`);const before=state.writes.length;
@@ -172,7 +172,7 @@ test('présentation commune finale : UUID optionnel, checkbox et commandes des h
  const row=state.records.mobilier[0];
  await page.setViewportSize({width:1440,height:900});
  await page.goto('/base');await expect(page.locator('main')).toHaveJSProperty('inert',false);
- await page.evaluate(id=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',{detail:{entityClass:'mobilier',entityId:id,source:'home',entities:[]}})),row.properties.id);
+ await page.evaluate(id=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',{detail:{entityClass:'mobilier',entityId:id,source:'home',entities:[]}})),row.properties.id);
  await expect(page.locator('#data-entity-detail-map')).toBeVisible();await expect(page.locator('#data-entity-detail-back')).toBeVisible();
  await expect(page.locator('#data-entity-detail')).toHaveAttribute('data-mode','read');
  await expect(page.locator('#data-entity-detail > .base-detail__header')).toHaveCount(1);
@@ -183,7 +183,7 @@ test('présentation commune finale : UUID optionnel, checkbox et commandes des h
 test('Base : les composants conditionnels restent raccordés au formulaire composé',async({context,page})=>{
  await fixture(context);await page.goto('/base');await expect(page.locator('main')).toHaveJSProperty('inert',false);
  async function edit(family,id){
-  await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',{detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id});
+  await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',{detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id});
   await expect(page.locator('#data-entity-detail-edit')).toBeVisible();await page.locator('#data-entity-detail-edit').click();
   return page.locator('#data-entity-detail .entity-form__form');
  }
@@ -210,7 +210,7 @@ test('Base : les composants conditionnels restent raccordés au formulaire compo
 for(const route of ['/base','/carte'])test(`fiches métier : structure des 16 familles sur ${route}`, async ({ context, page }) => {
  test.setTimeout(180000);
  const fs=require('node:fs');
- const artifacts=process.env.DIGUES_FORM_REPAIR_ARTIFACTS || 'audits/digues-form-repair-01/render';
+ const artifacts=process.env.GEMAPI_FORM_REPAIR_ARTIFACTS || 'audits/gemapi-form-repair-01/render';
  fs.mkdirSync(artifacts,{recursive:true});
  const state=await fixture(context,{ah:true});const children=await installChildren(context,state);
  Object.assign(state.records.troncons[0].properties,{type_physique_id:'INDETERMINE',type_physique_libelle:'Indéterminé',
@@ -237,7 +237,7 @@ for(const route of ['/base','/carte'])test(`fiches métier : structure des 16 fa
   for(const [,family,number]of [...families,['observation','observations',99]]){
    const item={family,route};matrix.push(item);save();let view;
    if(route==='/base'){
-    await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity',
+    await page.evaluate(({family,id})=>document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity',
      {detail:{entityClass:family,entityId:id,source:'home',entities:[]}})),{family,id:fakeId(number)});
     item.consultation=await consultation(family,route);save();
     await page.locator('#data-entity-detail-edit').click();view=page.locator('#base-detail-editor > .entity-form');

@@ -5,7 +5,7 @@ import unittest
 
 import requests
 
-from digues_webapp.hydrometry import (
+from gemapi_webapp.hydrometry import (
     ACTIVITY_BATCH_SIZE,
     HUBEAU_OBSERVATIONS_URL,
     HydrometryClient,

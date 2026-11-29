@@ -140,7 +140,7 @@ test("les producteurs Carte et Base publient une fois et conservent les brouillo
   const closeDisorder = page => page.locator('#disorder-form-view > .entity-form__header [data-role=close]');
   await Promise.all([closeDisorder(mapA).click(), closeDisorder(mapB).click()]);
   await baseC.evaluate(() => {
-    document.querySelector("main").dispatchEvent(new CustomEvent("digues-app:open-entity", {
+    document.querySelector("main").dispatchEvent(new CustomEvent("gemapi-dev:open-entity", {
       detail: { entityClass: "troncons", entityId: "t12", entities: [], source: "home" },
     }));
   });

@@ -4,17 +4,17 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from digues_webapp.knowledge.indexer import (
+from gemapi_webapp.knowledge.indexer import (
     index_repository,
     chunk_markdown,
     discover_documents,
 )
-from digues_webapp.knowledge.repository import (
+from gemapi_webapp.knowledge.repository import (
     Chunk,
     KnowledgeRepository,
     StoredDocument,
 )
-from digues_webapp.knowledge.search import (
+from gemapi_webapp.knowledge.search import (
     MAX_RESULT_LIMIT,
     KnowledgeSearchError,
     search_project_knowledge,
@@ -89,7 +89,7 @@ class KnowledgeIndexerTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             paths = {
-                "README.md": "# digues-app\n\nPrésentation.",
+                "README.md": "# gemapi-dev\n\nPrésentation.",
                 "docs/guide.md": "# Guide\n\nProcédure.",
                 "docs/untracked.md": "# Ignoré\n\nNon versionné.",
                 "docs/code.py": "print('no')",
@@ -296,7 +296,7 @@ class KnowledgeSearchTest(unittest.TestCase):
             yield object()
 
         from unittest.mock import patch
-        with patch("digues_webapp.knowledge.search.KnowledgeRepository", Repository):
+        with patch("gemapi_webapp.knowledge.search.KnowledgeRepository", Repository):
             result = search_project_knowledge(
                 "terme absent", limit=999, connection_factory=connection_factory
             )
@@ -313,8 +313,8 @@ class KnowledgeSearchTest(unittest.TestCase):
 class KnowledgePostgreSQLIntegrationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        require_test_dsn("DIGUES_OCC_TEST_DSN")
-        cls.connection = connect_test_database("DIGUES_OCC_TEST_DSN", autocommit=False)
+        require_test_dsn("GEMAPI_OCC_TEST_DSN")
+        cls.connection = connect_test_database("GEMAPI_OCC_TEST_DSN", autocommit=False)
 
     @classmethod
     def tearDownClass(cls):
@@ -326,7 +326,7 @@ class KnowledgePostgreSQLIntegrationTest(unittest.TestCase):
     def setUp(self):
         self.connection.execute("SAVEPOINT knowledge_test")
         self.connection.execute(
-            "DELETE FROM technique.documents_connaissance WHERE source_type = 'digues_app_repository'"
+            "DELETE FROM technique.documents_connaissance WHERE source_type = 'gemapi_dev_repository'"
         )
 
     def tearDown(self):
@@ -339,7 +339,7 @@ class KnowledgePostgreSQLIntegrationTest(unittest.TestCase):
             root = Path(directory)
             (root / "docs").mkdir()
             (root / "README.md").write_text(
-                "# digues-app\n\nArchitecture générale PostgreSQL.\n\n## Cartographie\n\nCarte Leaflet.",
+                "# gemapi-dev\n\nArchitecture générale PostgreSQL.\n\n## Cartographie\n\nCarte Leaflet.",
                 encoding="utf-8",
             )
             (root / "docs/guide.md").write_text(
@@ -361,7 +361,7 @@ class KnowledgePostgreSQLIntegrationTest(unittest.TestCase):
                 SELECT count(*), count(DISTINCT chunk.document_id)
                 FROM technique.fragments_connaissance AS chunk
                 JOIN technique.documents_connaissance AS document ON document.id = chunk.document_id
-                WHERE document.source_type = 'digues_app_repository'
+                WHERE document.source_type = 'gemapi_dev_repository'
                 """
             )
             chunk_count, document_count = cursor.fetchone()

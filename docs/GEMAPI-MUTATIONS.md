@@ -35,7 +35,7 @@ Le navigateur transmet le contenu binaire, son type MIME et son empreinte SHA-25
 Pour l’exploitation, rapprocher le répertoire privé de la **même instance** et le schéma avec un compte en lecture. Utiliser une configuration libpq privée et un instantané cohérent base/médias pour une décision de rétention. Le diagnostic liste seulement les fichiers au format publié par la webapp. Il classe les fichiers référencés, absents et à rapprocher. Une publication concurrente peut modifier le classement après la lecture.
 
 ```sh
-python -m digues_webapp.inspect_photo_storage --schema NOM_SCHEMA --medias /var/lib/gemapi/media
+python -m gemapi_webapp.inspect_photo_storage --schema NOM_SCHEMA --medias /var/lib/gemapi/media
 ```
 
 Le détachement conserve les octets. Les sauvegardes englobent SQL et médias. Les brouillons en mémoire restent liés à l’onglet du détenteur durant le fonctionnement du backend et de PostgreSQL. La fermeture complète de l’onglet, le redémarrage et la restauration relèvent des garanties distinctes d’INIT-09.

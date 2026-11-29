@@ -4,7 +4,7 @@ import unittest
 
 from pydantic import ValidationError
 
-from digues_webapp.models import (
+from gemapi_webapp.models import (
     CheminementCreate, CheminementUpdate, DesordreCreate,
     EquipementMesureCreate, EquipementMesureUpdate, LineStringGeometry,
     MobilierCreate, MobilierUpdate, OuvrageParticulierCreate,

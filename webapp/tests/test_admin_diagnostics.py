@@ -17,10 +17,10 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 import requests
 
-from digues_app.control.auth import UserIdentity
-from digues_webapp import admin_diagnostics as diag, auth, service_observations as observations
-from digues_webapp.app import create_app
-from digues_webapp.media_storage import FilesystemMediaStorage
+from gemapi_dev.control.auth import UserIdentity
+from gemapi_webapp import admin_diagnostics as diag, auth, service_observations as observations
+from gemapi_webapp.app import create_app
+from gemapi_webapp.media_storage import FilesystemMediaStorage
 
 
 def target():
@@ -79,7 +79,7 @@ class DiagnosticsCollectorTest(unittest.IsolatedAsyncioTestCase):
     async def test_host_snapshot_is_projected_without_inventory_or_losing_media_health(self):
         # Level B: real JSON publication -> diagnostics projection; isolated files,
         # injected control/extent maps. API authorization is exercised below.
-        from digues_app.storage_host import collect, publish, space
+        from gemapi_dev.storage_host import collect, publish, space
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]/'audits') as folder:
             root=Path(folder);data_dir=root/'files';data_dir.mkdir()
             (data_dir/'data').write_bytes(b'fixture')
@@ -91,7 +91,7 @@ class DiagnosticsCollectorTest(unittest.IsolatedAsyncioTestCase):
             self.probes['media_probe'].return_value=diag.result('degraded','Namespaces contrôlés',
                 issues=[{'code':'namespace_invalid'}],disk=dict(filesystem_id='local-fixture',
                     filesystem_fsid=space(root)['fsid'],total_bytes=1000,used_bytes=800,free_bytes=150,reserved_bytes=50,status='ok'))
-            with patch.dict(os.environ,{'STORAGE_HOST_SNAPSHOT_FILE':str(output),'STORAGE_HOST_FILESYSTEM_ID':''}),patch('digues_app.storage_host.collect',side_effect=AssertionError('No inventory from HTTP')):
+            with patch.dict(os.environ,{'STORAGE_HOST_SNAPSHOT_FILE':str(output),'STORAGE_HOST_FILESYSTEM_ID':''}),patch('gemapi_dev.storage_host.collect',side_effect=AssertionError('No inventory from HTTP')):
                 observed=await diag.collect('test','build')
             self.assertEqual(observed['storage']['snapshot_state'],'ready')
             self.assertEqual(observed['storage']['categories'][0]['category'],'system')
@@ -230,9 +230,9 @@ class DiagnosticsHTTPTest(unittest.TestCase):
         self.assertEqual(self.client.get("/diagnostics").headers["location"], "/login?next=/diagnostics")
 
     def test_identity_control_outage_never_bypasses_session_to_run_probes(self):
-        from digues_app.control.database import ControlDatabaseError
+        from gemapi_dev.control.database import ControlDatabaseError
         self.app.dependency_overrides.clear()
-        self.client.cookies.set("__Host-digues_session", "synthetic-token")
+        self.client.cookies.set("__Host-gemapi_session", "synthetic-token")
         with patch.object(auth, "open_control_connection", side_effect=ControlDatabaseError("Contrôle indisponible.")):
             response = self.client.get("/api/admin/diagnostics")
         self.assertEqual(response.status_code, 503)
@@ -242,14 +242,14 @@ class DiagnosticsHTTPTest(unittest.TestCase):
 
 class PassiveProbeTest(unittest.TestCase):
     def test_metadata_never_echoes_arbitrary_environment_or_revision(self):
-        with patch.dict(os.environ, {"DIGUES_ENVIRONMENT": "private-environment-secret", "DIGUES_BUILD_REVISION": "private-build-secret"}):
+        with patch.dict(os.environ, {"GEMAPI_ENVIRONMENT": "private-environment-secret", "GEMAPI_BUILD_REVISION": "private-build-secret"}):
             value = diag.application_probe("test", "build")
         self.assertEqual(value["environment"], "unknown")
         self.assertIsNone(value["revision"])
         self.assertNotIn("secret", str(value))
 
     def test_cache_inventory_is_passive_bounded_and_does_not_return_territory(self):
-        from digues_webapp import weather, hydrometry
+        from gemapi_webapp import weather, hydrometry
         entries = {(weather._cache_date().isoformat(), f"private-territory-{n}"):
                    weather.GridCacheEntry(status="error", error=RuntimeError("private-error")) for n in range(501)}
         with patch.object(weather, "_weather_cache", entries), patch.object(hydrometry, "_discovery_cache", {}), \
@@ -270,8 +270,8 @@ class PassiveProbeTest(unittest.TestCase):
             self.assertFalse(root.exists())
 
     def test_normal_provider_calls_record_success_and_timeout_without_new_probes(self):
-        from digues_webapp.weather import MeteoFranceWcsClient
-        from digues_webapp.vigicrues import VigicruesClient, HUBEAU_STATIONS_URL
+        from gemapi_webapp.weather import MeteoFranceWcsClient
+        from gemapi_webapp.vigicrues import VigicruesClient, HUBEAU_STATIONS_URL
         with patch.object(observations, "_observations", {}):
             session = Mock(); session.get.side_effect = requests.Timeout("SECRET_SENTINEL")
             with self.assertRaises(Exception):

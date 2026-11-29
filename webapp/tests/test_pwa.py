@@ -10,7 +10,7 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from digues_webapp.app import (
+from gemapi_webapp.app import (
     APP_VERSION,
     BUILD_ID,
     FRONTEND_DIRECTORY,
@@ -26,7 +26,7 @@ def route_endpoint(path: str):
 class PwaBackendTest(unittest.TestCase):
     def test_dev_prototype_does_not_open_protected_distribution(self):
         with patch.dict("os.environ", {
-            "DIGUES_ENVIRONMENT": "test",
+            "GEMAPI_ENVIRONMENT": "test",
             "LIDAR_PROTOTYPE_ENABLED": "1",
             "LIDAR_INTERNAL_TOKEN": "synthetic-token-for-qualification",
         }), TestClient(app) as client:
@@ -228,8 +228,8 @@ class PwaFrontendContractTest(unittest.TestCase):
         self.assertIn('`gemapi-shell-${buildId}`', self.service_worker)
         self.assertIn('cacheName.startsWith("gemapi-shell-")', self.service_worker)
         self.assertIn('cacheName !== SHELL_CACHE', self.service_worker)
-        self.assertNotIn('startsWith("digues-map-")', self.service_worker)
-        self.assertNotIn('startsWith("digues-data-")', self.service_worker)
+        self.assertNotIn('startsWith("gemapi-map-")', self.service_worker)
+        self.assertNotIn('startsWith("gemapi-data-")', self.service_worker)
         self.assertLess(
             self.service_worker.index("self.clients.claim()"),
             self.service_worker.index("caches.delete(cacheName)"),
@@ -257,7 +257,7 @@ const stores = new Map();
 const cacheKey = (request) => {
   const url = new URL(
   typeof request === "string" ? request : request.url,
-  "https://digues.test",
+  "https://gemapi.test",
   );
   return `${url.pathname}${url.search}`;
 };
@@ -293,7 +293,7 @@ function createWorker(buildId) {
   const handlers = new Map();
   const state = { claims: 0, skipWaiting: 0 };
   const self = {
-    location: { href: `https://digues.test/service-worker.js?v=${buildId}`, origin: "https://digues.test" },
+    location: { href: `https://gemapi.test/service-worker.js?v=${buildId}`, origin: "https://gemapi.test" },
     addEventListener(type, callback) { handlers.set(type, callback); },
     clients: { async claim() { state.claims += 1; } },
     skipWaiting() { state.skipWaiting += 1; },
@@ -317,7 +317,7 @@ function createWorker(buildId) {
     async fetch(path, mode = "same-origin") {
       let response;
       handlers.get("fetch")({
-        request: { method: "GET", mode, url: `https://digues.test${path}` },
+        request: { method: "GET", mode, url: `https://gemapi.test${path}` },
         respondWith(value) { response = Promise.resolve(value); },
       });
       return response ? response : originFetch(path);

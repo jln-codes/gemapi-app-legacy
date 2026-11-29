@@ -66,7 +66,7 @@ test("Carte et le shell PWA chargent le contrat avant ses consommateurs", () => 
   const root = path.join(__dirname, "..");
   const page = fs.readFileSync(path.join(root, "webapp/frontend/map.html"), "utf8");
   const prototype = fs.readFileSync(
-    path.join(root, "webapp/backend/digues_webapp/lidar_prototype.html"), "utf8",
+    path.join(root, "webapp/backend/gemapi_webapp/lidar_prototype.html"), "utf8",
   );
   const worker = fs.readFileSync(path.join(root, "webapp/frontend/service-worker.js"), "utf8");
   const mapSource = fs.readFileSync(path.join(root, "webapp/frontend/js/map.js"), "utf8");

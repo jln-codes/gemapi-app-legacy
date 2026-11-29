@@ -174,7 +174,7 @@ test("PWA : le réglage seul pilote la télémétrie sans recentrage continu", a
   await expect(page.locator("#toggle-pwa-settings")).toBeHidden();
   expect(await telemetry(page)).toMatchObject({ marker: null, accuracy: null });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem(
-    "digues:pwa-map-settings:v1",
+    "gemapi:pwa-map-settings:v1",
   )).showUserPosition)).toBe(true);
   await page.evaluate(() => window.__setStandalone(true));
   await expect(page.locator("#toggle-pwa-settings")).toBeVisible();
@@ -183,7 +183,7 @@ test("PWA : le réglage seul pilote la télémétrie sans recentrage continu", a
   await page.evaluate(() => window.__gpsWatches.at(-1).error({ code: 1 }));
   expect(await telemetry(page)).toMatchObject({ marker: null, accuracy: null });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem(
-    "digues:pwa-map-settings:v1",
+    "gemapi:pwa-map-settings:v1",
   )).showUserPosition)).toBe(false);
   await expect(page.locator("#user-position-status")).toContainText("refusé");
   expect(businessWrites).toEqual([]);

@@ -11,10 +11,10 @@ import psycopg
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from digues_webapp.models import ObservationCreate, ObservationCreateParentResource
-from digues_webapp.offline_projection import read_scope
-from digues_webapp.queries import create_observation
-from digues_webapp.resource_mutations import execute_mutation
+from gemapi_webapp.models import ObservationCreate, ObservationCreateParentResource
+from gemapi_webapp.offline_projection import read_scope
+from gemapi_webapp.queries import create_observation
+from gemapi_webapp.resource_mutations import execute_mutation
 from webapp.tests import test_observation_detail as parents
 from webapp.tests import test_resource_versions as fixtures
 
@@ -40,12 +40,12 @@ class ObservationCreateModelTest(unittest.TestCase):
         })).parent.resource, 'ouvrages_particuliers')
 
 
-@unittest.skipUnless(os.getenv('DIGUES_OCC_TEST_DSN'), 'PostGIS jetable non configuré')
+@unittest.skipUnless(os.getenv('GEMAPI_OCC_TEST_DSN'), 'PostGIS jetable non configuré')
 class ObservationCreatePostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         fixtures.ResourceVersionsPostgresTest.setUpClass()
-        cls.dsn = os.environ['DIGUES_OCC_TEST_DSN']
+        cls.dsn = os.environ['GEMAPI_OCC_TEST_DSN']
 
     def setUp(self):
         parents.ObservationDetailPostgresTest.setUp(self)
@@ -74,8 +74,8 @@ class ObservationCreatePostgresTest(unittest.TestCase):
                 with self.subTest(resource=resource):
                     payload = self.payload(resource)
                     response = client.post('/api/observations', json=payload, headers={
-                        'Operation-Id': str(uuid4()), 'X-Digues-App-Client-Id': 'test-client',
-                        'X-Digues-App-Instance-Id': 'test-page',
+                        'Operation-Id': str(uuid4()), 'X-Gemapi-Client-Id': 'test-client',
+                        'X-Gemapi-Instance-Id': 'test-page',
                     })
                     self.assertEqual(response.status_code, 201, response.text)
                     created = response.json()
@@ -228,7 +228,7 @@ class ObservationCreatePostgresTest(unittest.TestCase):
     def test_rollback_before_journal_and_before_receipt_leaves_nothing(self):
         for target in ('append_event', 'Jsonb'):
             payload, operation = self.payload(), str(uuid4())
-            with patch('digues_webapp.resource_mutations.' + target, side_effect=RuntimeError('interruption')):
+            with patch('gemapi_webapp.resource_mutations.' + target, side_effect=RuntimeError('interruption')):
                 with self.assertRaises(RuntimeError):
                     self.write(payload, operation)
             self.assertEqual(self.counts(payload['id']), (0, 0, 0))

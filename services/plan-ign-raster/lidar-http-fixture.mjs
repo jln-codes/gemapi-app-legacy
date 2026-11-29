@@ -10,7 +10,7 @@ import { closeServer, createRequestHandler, listen } from './server.mjs';
 
 const [cacheRoot, token] = process.argv.slice(2);
 if (!cacheRoot || !token || token.length < 32) throw new Error('Test fixture arguments required');
-const catalogue = await loadCacheProducts(new URL('../../webapp/backend/digues_webapp/cartographic_caches.json', import.meta.url));
+const catalogue = await loadCacheProducts(new URL('../../webapp/backend/gemapi_webapp/cartographic_caches.json', import.meta.url));
 const registry = createCacheRegistry(cacheRoot, catalogue, { freeBytes: async () => 1e12 });
 let requests = 0;
 const acquisition = createLidarWmsAcquisition(createLidarBlockCacheFactory(registry, catalogue), {

@@ -7,18 +7,18 @@ from uuid import uuid4
 import psycopg
 from fastapi.testclient import TestClient
 
-from digues_app.target import PostgreSQLConfig, initialize_schema
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection, get_write_connection
+from gemapi_dev.target import PostgreSQLConfig, initialize_schema
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection, get_write_connection
 
 
-@unittest.skipUnless(os.getenv("DIGUES_OCC_TEST_DSN"), "PostGIS jetable non configuré")
+@unittest.skipUnless(os.getenv("GEMAPI_OCC_TEST_DSN"), "PostGIS jetable non configuré")
 class LevelAIntegrationPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.previous = os.environ.get("LEGACY_SINGLE_DATABASE_ENABLED")
         os.environ["LEGACY_SINGLE_DATABASE_ENABLED"] = "true"
-        cls.dsn = os.environ["DIGUES_OCC_TEST_DSN"]
+        cls.dsn = os.environ["GEMAPI_OCC_TEST_DSN"]
         cls.mobilier_type, cls.contact, cls.parcelle = uuid4(), uuid4(), uuid4()
         cls.troncon, cls.digue = uuid4(), uuid4()
         initialize_schema(PostgreSQLConfig(dsn=cls.dsn), business_crs=3950)

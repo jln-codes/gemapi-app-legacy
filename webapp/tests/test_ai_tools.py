@@ -3,7 +3,7 @@ import os
 import unittest
 from unittest.mock import Mock, call, patch
 
-from digues_webapp.ai import (
+from gemapi_webapp.ai import (
     MISTRAL_MAX_TOOL_CALLS,
     EXTERNAL_SOURCES_TOOL,
     EXTERNAL_SOURCES_TOOL_NAME,
@@ -15,7 +15,7 @@ from digues_webapp.ai import (
     AiServiceError,
     chat_with_mistral,
 )
-from digues_webapp.readonly_sql import (
+from gemapi_webapp.readonly_sql import (
     ReadonlySqlValidationError,
 )
 
@@ -38,7 +38,7 @@ class MistralSqlToolTest(unittest.TestCase):
     def chat(self, responses):
         return (
             patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
-            patch("digues_webapp.ai.requests.post", side_effect=responses),
+            patch("gemapi_webapp.ai.requests.post", side_effect=responses),
         )
 
     def test_direct_answer_does_not_execute_sql(self):
@@ -50,7 +50,7 @@ class MistralSqlToolTest(unittest.TestCase):
         with (
             environment,
             post as mocked_post,
-            patch("digues_webapp.ai.execute_readonly_query") as execute,
+            patch("gemapi_webapp.ai.execute_readonly_query") as execute,
         ):
             answer = chat_with_mistral(
                 [],
@@ -128,7 +128,7 @@ class MistralSqlToolTest(unittest.TestCase):
         with (
             environment,
             post as mocked_post,
-            patch("digues_webapp.ai.search_project_knowledge", return_value=result) as search,
+            patch("gemapi_webapp.ai.search_project_knowledge", return_value=result) as search,
         ):
             answer = chat_with_mistral([], "schema", current_message="Architecture ?")
 
@@ -151,7 +151,7 @@ class MistralSqlToolTest(unittest.TestCase):
         ]
         environment, post = self.chat(responses)
         with environment, post, patch(
-            "digues_webapp.ai.search_project_knowledge", return_value={"results": []}
+            "gemapi_webapp.ai.search_project_knowledge", return_value={"results": []}
         ):
             answer = chat_with_mistral([], "schema", current_message="Question")
         self.assertEqual(answer.consulted_sources, ())
@@ -174,7 +174,7 @@ class MistralSqlToolTest(unittest.TestCase):
         }]}
         environment, post = self.chat(calls)
         with environment, post, patch(
-            "digues_webapp.ai.search_project_knowledge", return_value=result
+            "gemapi_webapp.ai.search_project_knowledge", return_value=result
         ):
             answer = chat_with_mistral([], "schema", current_message="Architecture")
         self.assertEqual(len(answer.consulted_sources), 1)
@@ -199,8 +199,8 @@ class MistralSqlToolTest(unittest.TestCase):
         with (
             environment,
             post as mocked_post,
-            patch("digues_webapp.ai.search_project_knowledge", return_value=document_result),
-            patch("digues_webapp.ai.execute_readonly_query", return_value={
+            patch("gemapi_webapp.ai.search_project_knowledge", return_value=document_result),
+            patch("gemapi_webapp.ai.execute_readonly_query", return_value={
                 "columns": ["count"], "rows": [[3]], "truncated": False,
             }),
         ):
@@ -227,7 +227,7 @@ class MistralSqlToolTest(unittest.TestCase):
         ]
         environment, post = self.chat(responses)
         with environment, post as mocked_post, patch(
-            "digues_webapp.ai.search_project_knowledge"
+            "gemapi_webapp.ai.search_project_knowledge"
         ) as search:
             answer = chat_with_mistral([], "schema", current_message="Lis un fichier")
         search.assert_not_called()
@@ -261,7 +261,7 @@ class MistralSqlToolTest(unittest.TestCase):
         with (
             environment,
             post as mocked_post,
-            patch("digues_webapp.ai.search_external_sources", return_value=result) as search,
+            patch("gemapi_webapp.ai.search_external_sources", return_value=result) as search,
         ):
             answer = chat_with_mistral([], "schema", current_message="Surveillance ?")
 
@@ -286,7 +286,7 @@ class MistralSqlToolTest(unittest.TestCase):
         ]
         environment, post = self.chat(responses)
         with environment, post, patch(
-            "digues_webapp.ai.search_external_sources", return_value={"results": []}
+            "gemapi_webapp.ai.search_external_sources", return_value={"results": []}
         ):
             answer = chat_with_mistral([], "schema", current_message="Question")
         self.assertEqual(answer.external_sources, ())
@@ -305,7 +305,7 @@ class MistralSqlToolTest(unittest.TestCase):
         ]
         environment, post = self.chat(responses)
         with environment, post as mocked_post, patch(
-            "digues_webapp.ai.search_external_sources"
+            "gemapi_webapp.ai.search_external_sources"
         ) as search:
             answer = chat_with_mistral([], "schema", current_message="Cherche ici")
         search.assert_not_called()
@@ -344,8 +344,8 @@ class MistralSqlToolTest(unittest.TestCase):
         with (
             environment,
             post as mocked_post,
-            patch("digues_webapp.ai.search_external_sources", return_value=result),
-            patch("digues_webapp.ai.execute_readonly_query", return_value={
+            patch("gemapi_webapp.ai.search_external_sources", return_value=result),
+            patch("gemapi_webapp.ai.execute_readonly_query", return_value={
                 "columns": ["count"], "rows": [[2]], "truncated": False,
             }),
         ):
@@ -388,8 +388,8 @@ class MistralSqlToolTest(unittest.TestCase):
         with (
             environment,
             post,
-            patch("digues_webapp.ai.search_external_sources", return_value=external),
-            patch("digues_webapp.ai.search_project_knowledge", return_value=local),
+            patch("gemapi_webapp.ai.search_external_sources", return_value=external),
+            patch("gemapi_webapp.ai.search_project_knowledge", return_value=local),
         ):
             answer = chat_with_mistral([], "schema", current_message="Compare")
         self.assertEqual(len(answer.external_sources), 1)
@@ -411,7 +411,7 @@ class MistralSqlToolTest(unittest.TestCase):
             environment,
             post as mocked_post,
             patch(
-                "digues_webapp.ai.execute_readonly_query", return_value=result
+                "gemapi_webapp.ai.execute_readonly_query", return_value=result
             ) as execute,
         ):
             answer = chat_with_mistral(
@@ -425,7 +425,7 @@ class MistralSqlToolTest(unittest.TestCase):
             answer.executed_queries,
             ("SELECT id FROM public.systemes",),
         )
-        from digues_webapp.database import open_ai_connection
+        from gemapi_webapp.database import open_ai_connection
         execute.assert_called_once_with("SELECT id FROM public.systemes", connection_factory=open_ai_connection)
         self.assertEqual(mocked_post.call_count, 2)
         second_messages = mocked_post.call_args_list[1].kwargs["json"]["messages"]
@@ -455,7 +455,7 @@ class MistralSqlToolTest(unittest.TestCase):
         with (
             environment,
             post as mocked_post,
-            patch("digues_webapp.ai.execute_readonly_query", side_effect=results) as execute,
+            patch("gemapi_webapp.ai.execute_readonly_query", side_effect=results) as execute,
         ):
             answer = chat_with_mistral(
                 [], "schema", current_message="Compte et détaille."
@@ -494,7 +494,7 @@ class MistralSqlToolTest(unittest.TestCase):
             environment,
             post as mocked_post,
             patch(
-                "digues_webapp.ai.execute_readonly_query",
+                "gemapi_webapp.ai.execute_readonly_query",
                 side_effect=ReadonlySqlValidationError("UPDATE interdit"),
             ) as execute,
         ):
@@ -522,7 +522,7 @@ class MistralSqlToolTest(unittest.TestCase):
         with (
             environment,
             post as mocked_post,
-            patch("digues_webapp.ai.execute_readonly_query") as execute,
+            patch("gemapi_webapp.ai.execute_readonly_query") as execute,
         ):
             answer = chat_with_mistral(
                 [], "schema", current_message="Test"
@@ -548,7 +548,7 @@ class MistralSqlToolTest(unittest.TestCase):
                 with (
                     environment,
                     post as mocked_post,
-                    patch("digues_webapp.ai.execute_readonly_query") as execute,
+                    patch("gemapi_webapp.ai.execute_readonly_query") as execute,
                 ):
                     answer = chat_with_mistral(
                         [], "schema", current_message="Test"
@@ -575,7 +575,7 @@ class MistralSqlToolTest(unittest.TestCase):
             environment,
             post as mocked_post,
             patch(
-                "digues_webapp.ai.execute_readonly_query",
+                "gemapi_webapp.ai.execute_readonly_query",
                 side_effect=[
                     {"columns": ["one"], "rows": [[1]], "truncated": False},
                     {"columns": ["two"], "rows": [[2]], "truncated": False},
@@ -588,7 +588,7 @@ class MistralSqlToolTest(unittest.TestCase):
 
         self.assertEqual(answer.answer, "Terminé.")
         self.assertEqual(answer.executed_queries, ("SELECT 1", "SELECT 2"))
-        from digues_webapp.database import open_ai_connection
+        from gemapi_webapp.database import open_ai_connection
         self.assertEqual(execute.call_args_list, [
             call("SELECT 1", connection_factory=open_ai_connection),
             call("SELECT 2", connection_factory=open_ai_connection)])
@@ -607,7 +607,7 @@ class MistralSqlToolTest(unittest.TestCase):
             environment,
             post as mocked_post,
             patch(
-                "digues_webapp.ai.execute_readonly_query",
+                "gemapi_webapp.ai.execute_readonly_query",
                 return_value={"columns": ["one"], "rows": [[1]], "truncated": False},
             ) as execute,
         ):

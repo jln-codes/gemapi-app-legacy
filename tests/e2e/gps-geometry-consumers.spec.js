@@ -3,7 +3,7 @@
 const {test,expect}=require('@playwright/test');
 const {randomUUID}=require('node:crypto');
 test.use({serviceWorkers:'block'});
-test.skip(process.env.DIGUES_E2E_USE_TEST_DATABASE!=='true','Runner PostgreSQL jetable requis.');
+test.skip(process.env.GEMAPI_E2E_USE_TEST_DATABASE!=='true','Runner PostgreSQL jetable requis.');
 const cases=[
  ['troncon','troncons','LineString','troncon-create-geometry'],
  ['desordre','desordres','Polygon','desordre-create-geometry'],

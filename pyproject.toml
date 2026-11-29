@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "digues-app"
+name = "gemapi-dev"
 version = "0.1.0"
 description = "Composants techniques dérivés de Digues App"
 readme = "README.md"
@@ -24,4 +24,4 @@ dependencies = [
 test = ["pytest>=7.4,<10", "setuptools>=68", "wheel>=0.42,<1"]
 
 [tool.setuptools.packages.find]
-include = ["digues_app*"]
+include = ["gemapi_dev*"]

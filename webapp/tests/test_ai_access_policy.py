@@ -7,9 +7,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from digues_app.control.ai_policy import AI_SELECT_COLUMNS, validate_ai_select_security
-from digues_webapp import database, business_context, ai, schema_context
-from digues_webapp.connection_profiles import resolve_profile
+from gemapi_dev.control.ai_policy import AI_SELECT_COLUMNS, validate_ai_select_security
+from gemapi_webapp import database, business_context, ai, schema_context
+from gemapi_webapp.connection_profiles import resolve_profile
 from webapp.tests.test_business_context import context
 
 

@@ -1,5 +1,5 @@
 {
-  "name": "digues-plan-ign-raster",
+  "name": "gemapi-plan-ign-raster",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.12.0" },

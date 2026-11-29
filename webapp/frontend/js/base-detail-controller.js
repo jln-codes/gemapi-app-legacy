@@ -312,11 +312,11 @@
       }
       return reloadCurrent({ propagateError: true });
     }
-    eventTarget.addEventListener("digues-app:open-entity", event => {
+    eventTarget.addEventListener("gemapi-dev:open-entity", event => {
       void open(event.detail?.entityClass, event.detail?.entityId, event.detail?.source || getSource(), event.detail?.entities);
     });
     root.addEventListener?.("beforeunload", event => { if (hasDraft() || extensionPending()) { event.preventDefault(); event.returnValue = ""; } });
-    root.addEventListener?.("digues-app:context-closed", () => { if (!panel.hidden) close({ force: true }); });
+    root.addEventListener?.("gemapi-dev:context-closed", () => { if (!panel.hidden) close({ force: true }); });
     return { open, close, back, navigate, startEditing, createRelated, reloadCurrent, invalidate, isAffectedBy, markStale, hasDraft, getState,
       getSource: () => source, getView: () => view };
   }

@@ -7,21 +7,21 @@ from unittest.mock import Mock, patch
 
 from pydantic import ValidationError
 
-from digues_webapp.ai import (
+from gemapi_webapp.ai import (
     MEMORY_SUMMARY_SYSTEM_PROMPT,
     BUSINESS_DATABASE_TOOL_NAME,
     _compact_memory,
     _summarize_memory_with_model,
     chat_with_mistral,
 )
-from digues_webapp.ai_memory import (
+from gemapi_webapp.ai_memory import (
     AI_MODEL_INPUT_MAX_CHARS,
     AI_RECENT_MESSAGES_MAX,
     AI_RECENT_MESSAGES_MAX_CHARS,
     compact_tool_result,
     json_size,
 )
-from digues_webapp.models import AiChatRequest
+from gemapi_webapp.models import AiChatRequest
 
 
 def mistral_response(message):
@@ -37,7 +37,7 @@ class AiLongMemoryTest(unittest.TestCase):
         with (
             patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
             patch(
-                "digues_webapp.ai.requests.post",
+                "gemapi_webapp.ai.requests.post",
                 return_value=mistral_response({
                     "role": "assistant", "content": long_answer
                 }),
@@ -82,7 +82,7 @@ class AiLongMemoryTest(unittest.TestCase):
             for index in range(30)
         ]
         with patch(
-            "digues_webapp.ai._summarize_memory_with_model",
+            "gemapi_webapp.ai._summarize_memory_with_model",
             return_value="Décisions : conserver le tronçon T-42.",
         ) as summarize:
             summary, recent = _compact_memory("", messages, api_key="key")
@@ -113,7 +113,7 @@ class AiLongMemoryTest(unittest.TestCase):
             return "Décisions : D1 reste inchangée.\nPoints ouverts : question récente."
 
         with patch(
-            "digues_webapp.ai._summarize_memory_with_model",
+            "gemapi_webapp.ai._summarize_memory_with_model",
             side_effect=summarize,
         ):
             summary, recent = _compact_memory(
@@ -131,7 +131,7 @@ class AiLongMemoryTest(unittest.TestCase):
             {"role": "user", "content": "Suite"},
         ]
         with patch(
-            "digues_webapp.ai._summarize_memory_with_model",
+            "gemapi_webapp.ai._summarize_memory_with_model",
             side_effect=RuntimeError("provider unavailable"),
         ):
             summary, recent = _compact_memory("Ancienne contrainte", messages, api_key="key")
@@ -155,7 +155,7 @@ class AiLongMemoryTest(unittest.TestCase):
             "role": "assistant",
             "content": "Décisions : conserver D-8.",
         })
-        with patch("digues_webapp.ai.requests.post", return_value=response) as post:
+        with patch("gemapi_webapp.ai.requests.post", return_value=response) as post:
             summary = _summarize_memory_with_model(
                 "key",
                 "Contrainte : lecture seule.",
@@ -221,8 +221,8 @@ class AiLongMemoryTest(unittest.TestCase):
         ]
         with (
             patch.dict(os.environ, {"MISTRAL_API_KEY": "test-key"}),
-            patch("digues_webapp.ai.requests.post", side_effect=responses) as post,
-            patch("digues_webapp.ai.execute_readonly_query", return_value=large_result),
+            patch("gemapi_webapp.ai.requests.post", side_effect=responses) as post,
+            patch("gemapi_webapp.ai.execute_readonly_query", return_value=large_result),
         ):
             result = chat_with_mistral(
                 old_messages,

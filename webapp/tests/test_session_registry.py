@@ -4,7 +4,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from psycopg.pq import TransactionStatus
-from digues_webapp import sessions
+from gemapi_webapp import sessions
 
 
 class RegistryTest(TestCase):

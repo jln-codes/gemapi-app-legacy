@@ -313,7 +313,7 @@ class Qualification:
 
     def test_schema_attribue_et_coexistence(self):
         sys.path[:0] = [str(MODEL.parent), str(MODEL.parent / "webapp/backend")]
-        from digues_webapp.database import MODEL_STRUCTURE, WebDatabaseSchemaError, prepare_model
+        from gemapi_webapp.database import MODEL_STRUCTURE, WebDatabaseSchemaError, prepare_model
 
         other = """SIG O'Brien "% $$"""
         dest = install.identifier(other)

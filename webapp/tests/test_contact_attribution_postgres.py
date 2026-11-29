@@ -10,13 +10,13 @@ from uuid import uuid4
 
 import psycopg
 
-from digues_webapp.resource_mutations import execute_mutation
+from gemapi_webapp.resource_mutations import execute_mutation
 
 
-@unittest.skipUnless(os.getenv('DIGUES_OCC_TEST_DSN'), 'PostGIS jetable requis')
+@unittest.skipUnless(os.getenv('GEMAPI_OCC_TEST_DSN'), 'PostGIS jetable requis')
 class ContactAttributionPostgresTest(unittest.TestCase):
     def setUp(self):
-        self.conn = psycopg.connect(os.environ['DIGUES_OCC_TEST_DSN'])
+        self.conn = psycopg.connect(os.environ['GEMAPI_OCC_TEST_DSN'])
         self.addCleanup(self.conn.close)
         self.addCleanup(self.conn.rollback)
         self.first, self.second, self.system = uuid4(), uuid4(), uuid4()

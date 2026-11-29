@@ -9,9 +9,9 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
-from digues_webapp.app import create_app
-from digues_webapp.geometry_capabilities import geometry_capabilities
-from digues_webapp.models import (
+from gemapi_webapp.app import create_app
+from gemapi_webapp.geometry_capabilities import geometry_capabilities
+from gemapi_webapp.models import (
     ObservationCreate, OuvrageParticulierCreate, OuvrageParticulierUpdate,
 )
 

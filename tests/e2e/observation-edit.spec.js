@@ -28,7 +28,7 @@ async function setup(context, resource = 'desordres', onPut) {
         observation = { ...observation, ...changes, version: observation.version + 1 };
         payload = { ...observation, mutation: { schemaVersion: 1, eventId: randomUUID(), resource: 'observations',
           action: 'update', ids: [O], versions: { [O]: observation.version }, occurredAt: Date.now(),
-          originClientId: request.headers()['x-digues-app-client-id'], originInstanceId: request.headers()['x-digues-app-instance-id'] } };
+          originClientId: request.headers()['x-gemapi-client-id'], originInstanceId: request.headers()['x-gemapi-instance-id'] } };
       } else payload = observation;
     } else if (path === '/api/config') payload = { legacy_single_database_enabled: true, show_uuid: false };
     else if (path === '/api/systemes-endiguement') payload = { systemes: [] };
@@ -58,7 +58,7 @@ async function open(page, ui) {
     await expect(page.locator('#observation-suite-form [name="designation"]')).toBeVisible();
   } else {
     await page.waitForFunction(() => document.querySelector('main')?.dataset.layout !== undefined);
-    await page.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('digues-app:open-entity', {
+    await page.evaluate(id => document.querySelector('main').dispatchEvent(new CustomEvent('gemapi-dev:open-entity', {
       detail: { entityClass: 'observations', entityId: id, source: 'views', entities: [] },
     })), O);
     await expect(page.locator('#data-entity-detail-read')).toContainText('Parent métier');

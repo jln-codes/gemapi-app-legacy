@@ -1,6 +1,6 @@
 import unittest
 
-from digues_app.crs import (
+from gemapi_dev.crs import (
     BusinessCRSError,
     EPSG_2154,
     EPSG_3950,

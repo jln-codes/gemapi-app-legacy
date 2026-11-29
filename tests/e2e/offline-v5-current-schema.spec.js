@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 async function loadCurrent(page) {
   await page.goto('/api/config');
+  await page.addScriptTag({ path: 'webapp/frontend/js/storage-names.js' });
   await page.addScriptTag({ path: 'webapp/frontend/js/local-projection.js' });
 }
 

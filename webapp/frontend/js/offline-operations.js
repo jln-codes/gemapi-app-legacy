@@ -25,9 +25,9 @@
         || event.detail?.generation !== runtime.generation())) return;
     clearTimeout(timer); void tick();
   };
-  root.addEventListener("digues-app:context-closed", () => {
+  root.addEventListener("gemapi-dev:context-closed", () => {
     stopped = true; clearTimeout(timer);
-    root.removeEventListener("digues-app:backend-reconnected", reconnect);
+    root.removeEventListener("gemapi-dev:backend-reconnected", reconnect);
   }, { once: true });
   async function tick() {
     if (stopped) return;
@@ -134,8 +134,8 @@
     const retry = host.querySelector("[data-synchronize-now]");
     retry.onclick = async () => { retry.disabled = true; try { await engine.synchronize(true); } finally { await render(); retry.disabled = false; } };
   }
-  root.addEventListener("digues-app:offline-dialog-open", () => { void render(); });
-  root.addEventListener("digues-app:backend-reconnected", reconnect);
+  root.addEventListener("gemapi-dev:offline-dialog-open", () => { void render(); });
+  root.addEventListener("gemapi-dev:backend-reconnected", reconnect);
   root.addEventListener("pagehide", () => clearTimeout(timer));
   root.addEventListener("pageshow", event => { if (event.persisted) void tick(); });
   void tick();
@@ -395,7 +395,7 @@
       if (!locks) { message = "Web Locks indisponible : replay désactivé, intentions conservées."; return Promise.resolve(); }
       if (!force && retryAt > now()) return Promise.resolve();
       if (globalThis.BusinessRuntime && (!globalThis.BusinessRuntime.isActive() || !globalThis.BusinessRuntime.can("offline.write"))) return Promise.resolve();
-      running = coordinateReplay(locks,globalThis.BusinessRuntime?.coordinationKey("offline-replay") || "digues-app:offline-replay", async () => {
+      running = coordinateReplay(locks,globalThis.BusinessRuntime?.coordinationKey("offline-replay") || "gemapi-dev:offline-replay", async () => {
         try { await run(force); failures = 0; retryAt = 0; message = ""; }
         catch (error) { failures += 1; retryAt = now() + Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)); message = `Reprise différée : ${error.message}`; }
       }).finally(() => { running = null; });

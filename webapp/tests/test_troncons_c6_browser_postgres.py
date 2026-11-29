@@ -10,7 +10,7 @@ from uuid import uuid4
 
 class CanonicalConsumersBrowserTest(harness.CanonicalTronconBrowserTest):
     artifact_root = 'audits/troncons-c6/browser'
-    browser_environment = {'DIGUES_C6_BROWSER':'1'}
+    browser_environment = {'GEMAPI_C6_BROWSER':'1'}
 
     def extend_fixture(self, fixture):
         fixture['empty']=str(uuid4())

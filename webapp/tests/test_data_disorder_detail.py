@@ -169,7 +169,7 @@ process.stdout.write(JSON.stringify({{configs, disorder}}));'''
         for operation in ("cancelEditing", "close", "open", "startEditing"):
             self.assertIn(operation, self.script)
         self.assertIn('method: "PUT"', self.script)
-        self.assertIn('eventTarget.addEventListener("digues-app:open-entity"', self.script)
+        self.assertIn('eventTarget.addEventListener("gemapi-dev:open-entity"', self.script)
 
     def test_only_identity_metadata_drives_table_navigation(self):
         builder = (FRONTEND_DIRECTORY / "js" / "data-view-builder.js").read_text(
@@ -180,7 +180,7 @@ process.stdout.write(JSON.stringify({{configs, disorder}}));'''
         self.assertIn("column.source_class", builder)
         self.assertIn("column.source_field", builder)
         self.assertNotIn('key === "desordres.designation"', builder)
-        self.assertIn('new CustomEvent("digues-app:open-entity"', data)
+        self.assertIn('new CustomEvent("gemapi-dev:open-entity"', data)
 
     def test_system_detail_open_edit_cancel_save_and_return_cycle(self):
         node = shutil.which("node")

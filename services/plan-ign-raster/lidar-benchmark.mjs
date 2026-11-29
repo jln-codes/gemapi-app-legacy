@@ -10,7 +10,7 @@ import { createLidarBlockCacheFactory, LIDAR_PRODUCT_ID } from './lidar-block-ca
 import { syntheticLidarGeoTiff } from './lidar-fixture.mjs';
 
 const auditRoot = path.resolve(import.meta.dirname, '../../audits');
-const productFile = new URL('../../webapp/backend/digues_webapp/cartographic_caches.json', import.meta.url);
+const productFile = new URL('../../webapp/backend/gemapi_webapp/cartographic_caches.json', import.meta.url);
 const ms = (start) => Math.round((performance.now() - start) * 100) / 100;
 
 async function caseRun(count, catalogue) {

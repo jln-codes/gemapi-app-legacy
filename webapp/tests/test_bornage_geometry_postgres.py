@@ -10,14 +10,14 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from tests.postgres_safety import require_test_dsn
-from digues_webapp.app import create_app
-from digues_webapp.database import get_connection
+from gemapi_webapp.app import create_app
+from gemapi_webapp.database import get_connection
 
 
 class BornageGeometryPostgresTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.dsn = require_test_dsn("DIGUES_OCC_TEST_DSN")
+        cls.dsn = require_test_dsn("GEMAPI_OCC_TEST_DSN")
 
     def setUp(self):
         app = create_app()

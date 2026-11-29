@@ -23,7 +23,7 @@ const f=JSON.parse(fs.readFileSync(fixtureFile,'utf8'));
        versions:body.mutation?.versions,code:body.detail?.code}));
  });
  const api=(p,path,options={})=>p.evaluate(async({path,options})=>{
-   const response=await BusinessRuntime.fetch(path,{...options,headers:{'Content-Type':'application/json','X-Digues-CSRF':'1',...options.headers},...(options.body?{body:JSON.stringify(options.body)}:{})});
+   const response=await BusinessRuntime.fetch(path,{...options,headers:{'Content-Type':'application/json','X-Gemapi-CSRF':'1',...options.headers},...(options.body?{body:JSON.stringify(options.body)}:{})});
    return {status:response.status,value:await response.json()};
  },{path,options});
  async function ready(p){
@@ -350,8 +350,8 @@ const f=JSON.parse(fs.readFileSync(fixtureFile,'utf8'));
    await expect(noShape.locator('.tree-zoom')).toBeDisabled();
    console.log('PASS Point framed/selected and missing geometry has no invented bounds');
 
-   if(process.env.DIGUES_C6_BROWSER==='1')await require('./troncons-c6-browser.cjs')({page,context,api,open,ready,f,expect,origin});
-   if(process.env.DIGUES_ENTITY_TYPE_02==='1')await require('./troncon-requalification-browser.cjs')({page,context,api,open,ready,f,expect,origin});
+   if(process.env.GEMAPI_C6_BROWSER==='1')await require('./troncons-c6-browser.cjs')({page,context,api,open,ready,f,expect,origin});
+   if(process.env.GEMAPI_ENTITY_TYPE_02==='1')await require('./troncon-requalification-browser.cjs')({page,context,api,open,ready,f,expect,origin});
    expect(errors).toEqual([]);console.log('PASS no browser runtime errors');
  }catch(e){await page.screenshot({path:f.artifacts+'/failure.png',fullPage:true});fs.writeFileSync(f.artifacts+'/failure.html',await page.content());console.error(e);console.error('Browser errors:',errors);process.exitCode=1;}
  finally{await browser.close();}
