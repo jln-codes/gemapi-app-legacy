@@ -1,8 +1,10 @@
 const { test, expect } = require("@playwright/test");
 const path = require("node:path");
+const {closeTestSession} = require("./fixtures/close-test-session");
 const password = process.env.GEMAPI_TEST_PASSWORD;
 test.skip(!password, "Recette en ligne sur la démonstration PostgreSQL jetable.");
 test.use({ trace:"off" });
+test.afterEach(closeTestSession);
 test.beforeEach(async ({ context,baseURL }) => {
   const origin = new URL(baseURL).origin;
   await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
@@ -12,7 +14,7 @@ async function login(page, account) {
   await page.getByLabel("Identifiant PostgreSQL").fill(account);
   await page.getByLabel("Mot de passe").fill(password);
   await page.getByRole("button",{name:"Se connecter"}).click();
-  await expect(page.locator("#toggle-map-legend")).toBeEnabled({timeout:30000});
+  await expect(page.locator("#toggle-heritage")).toBeEnabled({timeout:30000});
 }
 async function capture(page,name) {
   if (process.env.GEMAPI_MAP_CAPTURES)
@@ -58,6 +60,11 @@ test("visibilités, légende, arbre patrimonial et sélection des descendants",a
   await page.getByRole("button",{name:"Localiser les descendants"}).click();
   await expect(page.locator('path[stroke="#ffab00"]').first()).toBeAttached();
   await expect(system).toHaveAttribute("aria-current","true");
+  await page.locator("#toggle-map-legend").click();
+  await expect(page.locator("#heritage-panel")).toBeHidden();
+  await page.locator("#toggle-heritage").click();
+  await expect(system).toHaveAttribute("aria-current","true");
+  await expect(page.locator("#map-read-detail")).toContainText("Localiser les descendants");
   await capture(page,"patrimoine-systeme");
   const base = await page.context().newPage();
   await base.goto("/base");

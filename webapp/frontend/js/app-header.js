@@ -228,6 +228,12 @@ ${technical ? "" : `
     });
   }
 
+  function tabFace(label) {
+    return `<svg class="heritage-tab-shape" viewBox="0 0 24 150" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 0 19 9 Q24 11 24 15 V135 Q24 139 19 141 L0 150 Z"/></svg>
+      <span aria-hidden="true">${[...label].map(letter => `<span>${letter}</span>`).join("")}</span>`;
+  }
+
   function render(header, interfaceType) {
     const config = CONFIG[interfaceType];
     if (!config) throw new TypeError("Interface inconnue");
@@ -251,11 +257,13 @@ ${technical ? "" : `
           </nav>
         </div>
       </div>
-      <button ${technical ? "disabled" : ""} id="toggle-heritage" class="heritage-tab" type="button"
-        aria-controls="heritage-panel" aria-expanded="false" aria-label="Ouvrir le patrimoine"
-        title="Ouvrir le patrimoine"><svg class="heritage-tab-shape" viewBox="0 0 24 150"
-          preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 19 9 Q24 11 24 15 V135 Q24 139 19 141 L0 150 Z"/></svg>
-        <span aria-hidden="true">${[..."PATRIMOINE"].map(letter => `<span>${letter}</span>`).join("")}</span></button>
+      <div class="navigation-tabs" role="group" aria-label="Panneaux latéraux">
+        ${interfaceType === "map" ? `<button id="toggle-map-legend" class="heritage-tab" type="button"
+          aria-controls="map-legend" aria-expanded="false" aria-label="Légende" title="Ouvrir la légende">${tabFace("LÉGENDE")}</button>` : ""}
+        <button ${technical ? "disabled" : ""} id="toggle-heritage" class="heritage-tab" type="button"
+          aria-controls="heritage-panel" aria-expanded="false" aria-label="Ouvrir le patrimoine"
+          title="Ouvrir le patrimoine">${tabFace("PATRIMOINE")}</button>
+      </div>
       <div class="header-actions" role="group" aria-label="Choix de vue, compte et état du serveur">
         ${technical && interfaceType === "map" ? `
           <button id="toggle-map-search" class="header-action" type="button" disabled aria-label="Rechercher sur la carte"

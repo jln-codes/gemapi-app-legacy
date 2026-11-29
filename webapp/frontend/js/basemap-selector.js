@@ -79,9 +79,15 @@
     status.setAttribute("aria-live", "polite");
     status.hidden = true;
     container.append(trigger, panel, status);
+    const choice = embedded ? doc.createElement("select") : null;
     if (embedded) {
       trigger.hidden = true;
       panel.hidden = false;
+      choice.setAttribute("aria-labelledby", "legend-basemap-title");
+      choice.addEventListener("change", () => {
+        void select(choice.value, {remember:true}).then(render);
+      });
+      panel.append(choice);
     }
     L.DomEvent?.disableClickPropagation?.(container);
     L.DomEvent?.disableScrollPropagation?.(container);
@@ -90,7 +96,7 @@
     function showNotice() {
       const message = issue || scaleIssue;
       status.textContent = message;
-      status.hidden = !message || !panel.hidden;
+      status.hidden = !message || (!embedded && !panel.hidden);
     }
 
     function setIssue(message) {
@@ -112,12 +118,29 @@
       showNotice();
     }
 
+    function addOption(text, value, disabled = false) {
+      const option = doc.createElement("option");
+      option.textContent = text;
+      option.value = value;
+      option.disabled = disabled;
+      choice.append(option);
+    }
+
     function render() {
       trigger.textContent = `Fond : ${active?.name || "aucun"}`;
       trigger.setAttribute("aria-label", `Choisir un fond de carte. Actif : ${active?.name || "aucun"}`);
-      panel.replaceChildren();
+      if (embedded) {
+        choice.replaceChildren();
+        if (!active?.id) addOption(active?.name || "Aucun fond sélectionné", "", true);
+      } else panel.replaceChildren();
       for (const entry of entries) {
         const ready = !offline || Boolean(packages[entry.id]);
+        if (embedded) {
+          const availability = offline ? (ready ? (packages[entry.id].partial ? " · couverture partielle" : " · hors ligne") : " · indisponible")
+            : packages[entry.id] ? " · disponible hors ligne" : "";
+          addOption(entry.name + availability, entry.id, !ready);
+          continue;
+        }
         const button = doc.createElement("button");
         button.type = "button";
         button.className = "basemap-selector-choice";
@@ -134,6 +157,7 @@
         panel.append(button);
       }
       trigger.disabled = entries.length === 0;
+      if (embedded) { choice.value = active?.id || ""; choice.disabled = !entries.length; }
       if (trigger.disabled) setOpen(false);
       updateScaleNotice();
     }
@@ -215,7 +239,8 @@
         maxZoom: entry.zoom.display_max, attribution: entry.attribution } };
     }
 
-    const preferenceKey = win.BusinessRuntime?.key?.("basemap-choice-v1") || null;
+    // Le shell monobase peut mémoriser le fond public même avant connexion.
+    const preferenceKey = win.BusinessRuntime?.key?.("basemap-choice-v1") || "gemapi:carte:fond-public:v1";
     async function select(id, { remember = false } = {}) {
       const entry = entries.find((item) => item.id === id);
       if (!entry || (offline && !packages[id])) return false;
@@ -324,7 +349,7 @@
 
     trigger.addEventListener("click", () => setOpen(panel.hidden));
     container.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || panel.hidden) return;
+      if (embedded || event.key !== "Escape" || panel.hidden) return;
       event.preventDefault();
       setOpen(false);
       trigger.focus();

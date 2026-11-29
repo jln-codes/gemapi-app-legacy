@@ -97,17 +97,13 @@
         <section id="data-entity-detail" class="data-entity-detail" aria-labelledby="data-entity-detail-title" hidden>
 
         </section>
-      <aside id="heritage-panel" class="heritage-panel" hidden>
-        <div class="heritage-title">
-          <div>
-            <strong>Patrimoine</strong>
-            <span>Systèmes, digues et aménagements hydrauliques</span>
-          </div>
-          <button id="close-heritage" class="icon-button" type="button" aria-label="Fermer">×</button>
-        </div>
+      <aside id="heritage-panel" class="navigation-panel heritage-panel" aria-labelledby="heritage-title" hidden>
+        <header class="navigation-panel-title">
+          <h2 id="heritage-title">Patrimoine</h2>
+          <button id="close-heritage" class="icon-button" type="button" aria-label="Fermer le patrimoine" title="Fermer le patrimoine">×</button>
+        </header>
         <p id="heritage-selection-summary" class="heritage-selection-summary" role="status"></p>
-        <section class="heritage-tree-section" aria-labelledby="heritage-tree-title">
-          <h2 id="heritage-tree-title">Navigation</h2>
+        <section class="navigation-panel-scroll heritage-tree-section" aria-label="Navigation patrimoniale">
           <p id="heritage-loading" class="field-help">Ouvrez le module pour charger l’arbre.</p>
           <div id="heritage-tree" class="heritage-tree" role="tree"></div>
         </section>

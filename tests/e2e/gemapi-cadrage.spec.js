@@ -1,9 +1,11 @@
 const {test, expect} = require("@playwright/test");
 const path = require("node:path");
+const {closeTestSession} = require("./fixtures/close-test-session");
 
 test.skip(!process.env.GEMAPI_TEST_CADRAGE || !process.env.GEMAPI_TEST_PASSWORD, "Base de cadrage jetable requise.");
 test.use({trace:"off"});
 
+test.afterEach(closeTestSession);
 test.beforeEach(async ({context, baseURL}) => {
   await context.route("**/*", route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
   await context.addInitScript(() => {
@@ -70,7 +72,7 @@ async function territoryPixels(page, locations = {
   const image = await page.screenshot({scale:"css", style:`
     #map { background: rgb(0, 80, 160) }
     #map :is(.leaflet-tile-pane, .leaflet-overlay-pane, .leaflet-marker-pane,
-        .leaflet-gemapi-surfaces-pane, .leaflet-control-container), #map-legend { visibility: hidden }
+        .leaflet-gemapi-surfaces-pane, .leaflet-control-container), #map-legend, .navigation-tabs { visibility: hidden }
   `});
   return page.evaluate(async ({png,locations}) => {
     const image = new Image();

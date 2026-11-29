@@ -36,17 +36,104 @@
         <div id="map-results" aria-live="polite"></div>
       </form>
       <div id="app-workspace" class="app-workspace">
-        <aside id="heritage-panel" class="heritage-panel" hidden>
-          <div class="heritage-title">
-            <div>
-              <strong>Patrimoine</strong>
-              <span>Systèmes, hydrographie, aménagements et sites</span>
+        <aside id="map-legend" class="navigation-panel legend" aria-labelledby="legend-title" hidden>
+          <header class="navigation-panel-title">
+            <h2 id="legend-title">Légende</h2>
+            <button id="close-map-legend" class="icon-button" type="button" aria-label="Fermer la légende" title="Fermer la légende">×</button>
+          </header>
+          <div class="navigation-panel-scroll">
+            <section class="legend-basemaps" aria-labelledby="legend-basemap-title">
+              <h3 id="legend-basemap-title">Fond cartographique</h3>
+              <div id="basemap-selector" class="basemap-selector"></div>
+            </section>
+            <div id="legend-private-layers" hidden>
+              <details id="legend-territories">
+                <summary>Territoires</summary>
+                <div data-terr-layer="masque">
+                  <label><input type="checkbox" data-terr-visible>Masque extérieur</label>
+                  <label class="legend-territory-opacity">Opacité du masque extérieur
+                    <input type="range" data-terr-opacity min="0" max="100" value="65">
+                    <output>65 %</output>
+                  </label>
+                </div>
+                <div data-terr-layer="bassin">
+                  <label><input type="checkbox" data-terr-visible><i class="line territoire-bassin" aria-hidden="true"></i>Bassin versant</label>
+                  <label class="legend-territory-opacity">Opacité de l’intérieur du bassin
+                    <input type="range" data-terr-opacity min="0" max="100" value="0">
+                    <output>0 %</output>
+                  </label>
+                </div>
+                <div data-terr-layer="administratif">
+                  <label><input type="checkbox" data-terr-visible><i class="line territoire-administratif" aria-hidden="true"></i>Contour administratif</label>
+                  <label class="legend-territory-opacity">Opacité de l’intérieur administratif
+                    <input type="range" data-terr-opacity min="0" max="100" value="0">
+                    <output>0 %</output>
+                  </label>
+                </div>
+              </details>
+              <div id="legend-business-layers" class="legend-business-group">
+                <label data-legend-category="troncons"><input type="checkbox" data-layer-toggle="troncons" checked><i class="line troncon"></i>Tronçons</label>
+                <div class="legend-disorders-group">
+                  <div class="legend-disorders-header">
+                    <label class="legend-disorders" data-legend-category="desordres"><input type="checkbox" data-disorder-layer-master checked><span class="legend-disorder-symbols" aria-hidden="true"><i class="point"></i><i class="line desordre"></i><i class="polygon"></i></span><span>Désordres</span></label>
+                    <button
+                      class="legend-disorders-toggle"
+                      type="button"
+                      aria-expanded="false"
+                      aria-controls="legend-disorder-urgencies"
+                      aria-label="Afficher les niveaux d’urgence des désordres"
+                    ></button>
+                  </div>
+                  <div
+                    id="legend-disorder-urgencies"
+                    class="legend-disorder-urgencies"
+                    aria-label="Niveaux d’urgence des désordres"
+                    hidden
+                  ></div>
+                </div>
+                <input type="checkbox" data-layer-toggle="Point" data-disorder-layer-toggle checked hidden aria-hidden="true" tabindex="-1">
+                <input type="checkbox" data-layer-toggle="LineString" data-disorder-layer-toggle checked hidden aria-hidden="true" tabindex="-1">
+                <input type="checkbox" data-layer-toggle="Polygon" data-disorder-layer-toggle checked hidden aria-hidden="true" tabindex="-1">
+              </div>
+              <div class="legend-external-group" hidden>
+                <div class="legend-live-external-group" data-capability="external-map-layers">
+                  <label><input type="checkbox" data-layer-toggle="vigicrues"><i class="vigicrues" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19.875c0 .621-.512 1.125-1.143 1.125h-5.714a1.134 1.134 0 0 1-1.143-1.125v-15.875a1 1 0 0 1 1-1h5.857c.631 0 1.143.504 1.143 1.125l0 15.75M16 9h-2M16 6h-3M16 12h-3M16 18h-3M16 15h-2"/></svg></i>Hub'Eau · Stations hydrométriques</label>
+                  <div class="legend-weather-item">
+                    <div class="legend-weather-header">
+                      <label><input type="checkbox" data-layer-toggle="precipitations"><i class="weather"></i>Météo-France · Précipitations prévues</label>
+                      <button
+                        id="toggle-weather-legend"
+                        class="weather-legend-toggle"
+                        type="button"
+                        aria-expanded="false"
+                        aria-controls="weather-legend"
+                        aria-label="Déplier la légende des précipitations"
+                        hidden
+                      ></button>
+                    </div>
+                    <div id="weather-legend" class="weather-legend" aria-label="Légende météo" hidden></div>
+                  </div>
+                </div>
+                <div id="lidar-legend-item" class="legend-lidar-item" hidden>
+                  <label><input id="lidar-toggle" type="checkbox"><i class="lidar-relief" aria-hidden="true"></i>Relief LiDAR HD</label>
+                  <div id="lidar-legend-controls" class="legend-lidar-controls" hidden>
+                    <label>Opacité <input id="lidar-opacity" type="range" min="0" max="100" value="68"><output id="lidar-opacity-label">68 %</output></label>
+                    <div class="legend-lidar-ramp" aria-hidden="true"></div>
+                    <output id="lidar-range">Aucune altitude</output>
+                    <p id="lidar-status" role="status" aria-live="polite">Relief des secteurs patrimoniaux visibles.</p>
+                  </div>
+                </div>
+              </div>
             </div>
-            <button id="close-heritage" class="icon-button" type="button" aria-label="Fermer">×</button>
           </div>
+        </aside>
+        <aside id="heritage-panel" class="navigation-panel heritage-panel" aria-labelledby="heritage-title" hidden>
+          <header class="navigation-panel-title">
+            <h2 id="heritage-title">Patrimoine</h2>
+            <button id="close-heritage" class="icon-button" type="button" aria-label="Fermer le patrimoine" title="Fermer le patrimoine">×</button>
+          </header>
           <p id="heritage-selection-summary" class="heritage-selection-summary" role="status"></p>
-          <section class="heritage-tree-section" aria-labelledby="heritage-tree-title">
-            <h2 id="heritage-tree-title">Navigation</h2>
+          <section class="navigation-panel-scroll heritage-tree-section" aria-label="Navigation patrimoniale">
             <button id="create-troncon-observation" type="button" hidden>+ Observation sur ce tronçon</button>
             <p id="heritage-loading" class="field-help">Ouvrez le module pour charger l’arbre.</p>
             <div id="heritage-tree" class="heritage-tree" role="tree"></div>
@@ -72,85 +159,6 @@
           </div>
           <div class="map-bottom-controls" aria-label="Contrôles cartographiques">
           <div class="map-bottom-layout">
-          <div id="map-legend" hidden class="legend" aria-label="Légende">
-            <details id="legend-territories">
-              <summary>Territoires</summary>
-              <div data-terr-layer="masque">
-                <label><input type="checkbox" data-terr-visible>Masque extérieur</label>
-                <label class="legend-territory-opacity">Opacité du masque extérieur
-                  <input type="range" data-terr-opacity min="0" max="100" value="65">
-                  <output>65 %</output>
-                </label>
-              </div>
-              <div data-terr-layer="bassin">
-                <label><input type="checkbox" data-terr-visible><i class="line territoire-bassin" aria-hidden="true"></i>Bassin versant</label>
-                <label class="legend-territory-opacity">Opacité de l’intérieur du bassin
-                  <input type="range" data-terr-opacity min="0" max="100" value="0">
-                  <output>0 %</output>
-                </label>
-              </div>
-              <div data-terr-layer="administratif">
-                <label><input type="checkbox" data-terr-visible><i class="line territoire-administratif" aria-hidden="true"></i>Contour administratif</label>
-                <label class="legend-territory-opacity">Opacité de l’intérieur administratif
-                  <input type="range" data-terr-opacity min="0" max="100" value="0">
-                  <output>0 %</output>
-                </label>
-              </div>
-            </details>
-            <div id="legend-business-layers" class="legend-business-group">
-            <label data-legend-category="troncons"><input type="checkbox" data-layer-toggle="troncons" checked><i class="line troncon"></i>Tronçons</label>
-            <div class="legend-disorders-group">
-              <div class="legend-disorders-header">
-                <label class="legend-disorders" data-legend-category="desordres"><input type="checkbox" data-disorder-layer-master checked><span class="legend-disorder-symbols" aria-hidden="true"><i class="point"></i><i class="line desordre"></i><i class="polygon"></i></span><span>Désordres</span></label>
-                <button
-                  class="legend-disorders-toggle"
-                  type="button"
-                  aria-expanded="false"
-                  aria-controls="legend-disorder-urgencies"
-                  aria-label="Afficher les niveaux d’urgence des désordres"
-                ></button>
-              </div>
-              <div
-                id="legend-disorder-urgencies"
-                class="legend-disorder-urgencies"
-                aria-label="Niveaux d’urgence des désordres"
-                hidden
-              ></div>
-            </div>
-            <input type="checkbox" data-layer-toggle="Point" data-disorder-layer-toggle checked hidden aria-hidden="true" tabindex="-1">
-            <input type="checkbox" data-layer-toggle="LineString" data-disorder-layer-toggle checked hidden aria-hidden="true" tabindex="-1">
-            <input type="checkbox" data-layer-toggle="Polygon" data-disorder-layer-toggle checked hidden aria-hidden="true" tabindex="-1">
-            </div>
-            <div class="legend-external-group" hidden>
-            <div class="legend-live-external-group" data-capability="external-map-layers">
-            <label><input type="checkbox" data-layer-toggle="vigicrues"><i class="vigicrues" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19.875c0 .621-.512 1.125-1.143 1.125h-5.714a1.134 1.134 0 0 1-1.143-1.125v-15.875a1 1 0 0 1 1-1h5.857c.631 0 1.143.504 1.143 1.125l0 15.75M16 9h-2M16 6h-3M16 12h-3M16 18h-3M16 15h-2"/></svg></i>Hub'Eau · Stations hydrométriques</label>
-            <div class="legend-weather-item">
-              <div class="legend-weather-header">
-                <label><input type="checkbox" data-layer-toggle="precipitations"><i class="weather"></i>Météo-France · Précipitations prévues</label>
-                <button
-                  id="toggle-weather-legend"
-                  class="weather-legend-toggle"
-                  type="button"
-                  aria-expanded="false"
-                  aria-controls="weather-legend"
-                  aria-label="Déplier la légende des précipitations"
-                  hidden
-                ></button>
-              </div>
-              <div id="weather-legend" class="weather-legend" aria-label="Légende météo" hidden></div>
-            </div>
-            </div>
-            <div id="lidar-legend-item" class="legend-lidar-item" hidden>
-              <label><input id="lidar-toggle" type="checkbox"><i class="lidar-relief" aria-hidden="true"></i>Relief LiDAR HD</label>
-              <div id="lidar-legend-controls" class="legend-lidar-controls" hidden>
-                <label>Opacité <input id="lidar-opacity" type="range" min="0" max="100" value="68"><output id="lidar-opacity-label">68 %</output></label>
-                <div class="legend-lidar-ramp" aria-hidden="true"></div>
-                <output id="lidar-range">Aucune altitude</output>
-                <p id="lidar-status" role="status" aria-live="polite">Relief des secteurs patrimoniaux visibles.</p>
-              </div>
-            </div>
-            </div>
-          </div>
           <div id="weather-timeline" class="weather-timeline" hidden>
             <div id="weather-timeline-labels" class="weather-timeline-labels"></div>
             <div id="weather-timeline-provenance" class="weather-timeline-provenance"></div>
@@ -165,12 +173,6 @@
             >
           </div>
           <div class="map-action-buttons">
-            <button id="open-technical-basemaps" class="map-directions-button map-display-control" type="button" title="Fonds de carte" aria-label="Fonds de carte" aria-expanded="false" aria-controls="pwa-settings-panel">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15"/></svg>
-            </button>
-            <button id="toggle-map-legend" class="map-directions-button map-display-control" type="button" title="Légende" aria-label="Légende" aria-expanded="false" aria-controls="map-legend" disabled>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-5 9 5-9 5z M3 12l9 5 9-5 M3 17l9 5 9-5"/></svg>
-            </button>
             <button id="open-directions" hidden class="map-directions-button" type="button"
               title="Ouvrir Waze vers le centre de la carte" aria-label="Ouvrir Waze vers le centre de la carte" hidden>
               <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"
@@ -302,10 +304,6 @@
             <strong id="pwa-settings-title">Paramètres de la carte</strong>
             <button id="close-pwa-settings" class="icon-button" type="button" aria-label="Fermer les paramètres">×</button>
           </div>
-          <section aria-label="Fond cartographique" class="settings-basemaps">
-            <h2>Fond cartographique</h2>
-            <div id="basemap-selector" class="basemap-selector"></div>
-          </section>
           <form id="pwa-settings-form" hidden class="pwa-settings-form">
             <section aria-labelledby="pwa-tracking-settings-title">
               <h2 id="pwa-tracking-settings-title">Géolocalisation et suivi GPS</h2>

@@ -157,10 +157,14 @@ for (const page of ["map", "data"]) {
   assert.match(header.innerHTML, /data-tool-action="disorder-catalogue"/);
   if (page === "map") assert.doesNotMatch(header.innerHTML, /data-create-type="reseau-technique"/);
   if (page === "data") assert.match(header.innerHTML, /class="base-commands">/);
-  assert.doesNotMatch(header.innerHTML, /id="open-technical-basemaps"|id="toggle-map-legend"/);
+  const tabs = header.innerHTML.match(/<div class="navigation-tabs"[\s\S]*?<\/div>/)[0];
+  assert.match(tabs, /id="toggle-heritage"/);
+  if (page === "map") {
+    assert.match(tabs, /id="toggle-map-legend"[\s\S]*?aria-controls="map-legend"[\s\S]*?id="toggle-heritage"/);
+  } else assert.doesNotMatch(tabs, /toggle-map-legend/);
   const mapPage = require("node:fs").readFileSync("webapp/frontend/map.html","utf8");
-  assert.match(mapPage, /id="open-technical-basemaps"[^>]*aria-controls="pwa-settings-panel"/);
-  assert.match(mapPage, /id="toggle-map-legend"[^>]*aria-controls="map-legend"/);
+  assert.match(mapPage, /<aside id="map-legend"[\s\S]*?id="basemap-selector"[\s\S]*?id="legend-business-layers"/);
+  assert.doesNotMatch(mapPage, /id="open-technical-basemaps"|id="toggle-map-legend"/);
 }
 '''], check=True)
 

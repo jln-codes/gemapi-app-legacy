@@ -18,20 +18,6 @@
   map.setView(center, incomingPosition?.zoom ?? 6, {animate:false});
   map.attributionControl.setPrefix(false);
   LeafletLayerOrder.install(map);
-  const panel = document.querySelector("#pwa-settings-panel");
-  const open = document.querySelector("#open-technical-basemaps");
-  const close = document.querySelector("#close-pwa-settings");
-  function setPanel(visible) {
-    panel.hidden = !visible;
-    open.setAttribute("aria-expanded", String(visible));
-    (visible ? close : open).focus();
-  }
-  open.addEventListener("click", () => setPanel(panel.hidden));
-  close.addEventListener("click", () => setPanel(false));
-  panel.addEventListener("keydown", event => {
-    if (event.key === "Escape") setPanel(false);
-  });
-
   const selector = BasemapSelector.create({
     map, L, basemapApi: Basemap, embedded: true,
     container: document.querySelector("#basemap-selector"),

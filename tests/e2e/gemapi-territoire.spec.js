@@ -10,7 +10,7 @@ test("Territoire affiche, remplace et localise les trois ensembles indépendants
   await page.getByLabel("Identifiant PostgreSQL").fill("gestion");
   await page.getByLabel("Mot de passe").fill(process.env.GEMAPI_TEST_PASSWORD);
   await page.getByRole("button",{name:"Se connecter"}).click();
-  await expect(page.locator("#toggle-map-legend")).toBeEnabled({timeout:30000});
+  await expect(page.locator("#toggle-heritage")).toBeEnabled({timeout:30000});
   const menu = page.getByRole("menuitem",{name:"Territoire…",exact:true});
   async function open() {
     await page.locator("#toggle-tools-menu").click();

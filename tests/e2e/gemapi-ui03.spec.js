@@ -1,0 +1,139 @@
+const { test, expect } = require("@playwright/test");
+const path = require("node:path");
+const {closeTestSession} = require("./fixtures/close-test-session");
+const {servePublicBasemaps} = require("./fixtures/public-basemaps");
+
+test.skip(!process.env.GEMAPI_TEST_PASSWORD, "PostgreSQL jetable requis");
+test.use({ trace: "off" });
+test.afterEach(closeTestSession);
+
+async function shot(page, name) {
+  if (process.env.GEMAPI_UI03_CAPTURES) await page.screenshot({
+    path:path.join(process.env.GEMAPI_UI03_CAPTURES,name+".png"), animations:"disabled" });
+}
+
+async function checkLayout(page, panel, width, height, touch) {
+  const tabs = page.locator(".navigation-tabs button");
+  const zoom = page.locator(".leaflet-control-zoom");
+  const [legend, heritage, controls] = await Promise.all([tabs.first().boundingBox(), tabs.last().boundingBox(), zoom.boundingBox()]);
+  const box = panel ? await panel.boundingBox() : null;
+  expect(Math.abs(legend.x - (box ? box.x + box.width : 0))).toBeLessThan(2);
+  expect(heritage.x).toBe(legend.x);
+  expect(legend.width).toBe(heritage.width);
+  expect(legend.width).toBeGreaterThanOrEqual(touch ? 44 : 24);
+  expect(heritage.y).toBeGreaterThanOrEqual(legend.y + legend.height);
+  expect(heritage.y + heritage.height).toBeLessThanOrEqual(height);
+  expect(controls.x).toBeGreaterThanOrEqual(legend.x + legend.width);
+  expect(controls.x + controls.width).toBeLessThanOrEqual(width);
+  if (box) expect(box.y).toBeGreaterThanOrEqual(await page.locator(".app-header").evaluate(h => h.getBoundingClientRect().bottom - 1));
+}
+
+for (const [width,height,touch] of [[1280,844,false],[820,1024,true],[390,844,true],[844,390,true]]) {
+  test.describe(width + " × " + height, () => {
+    test.use({viewport:{width,height}, hasTouch:touch, reducedMotion:"reduce"});
+    test("alternance, fond actif, dépliants, défilement et place de l’éditeur", async ({page,context,baseURL}) => {
+      const {catalogue:{basemaps:entries}} = await servePublicBasemaps(page,context,baseURL);
+      await page.goto("/");
+      await page.getByLabel("Identifiant PostgreSQL").fill("gestion");
+      await page.getByLabel("Mot de passe").fill(process.env.GEMAPI_TEST_PASSWORD);
+      await page.getByRole("button",{name:"Se connecter"}).click();
+      const legendTab = page.locator("#toggle-map-legend"), treeTab = page.locator("#toggle-heritage");
+      const legend = page.locator("#map-legend"), tree = page.locator("#heritage-panel");
+      await expect(treeTab).toBeEnabled({timeout:30000});
+      await expect(legend).toBeHidden();
+      await expect(tree).toBeHidden();
+      await expect(page.locator(".map-action-buttons #toggle-map-legend, #open-technical-basemaps")).toHaveCount(0);
+      await expect(page.locator("#map")).toHaveAttribute("aria-busy","false",{timeout:45000});
+      await checkLayout(page,null,width,height,touch);
+      await shot(page,"fermes-"+width);
+      await legendTab.click();
+      await expect(legendTab).toHaveAttribute("aria-expanded","true");
+      await expect(treeTab).toHaveAttribute("aria-expanded","false");
+      const choice = legend.getByRole("combobox",{name:"Fond cartographique"});
+      expect(entries).toHaveLength(3);
+      await expect(choice.locator("option")).toHaveCount(3);
+      await shot(page,"legende-"+width);
+      for (const entry of entries) {
+        await choice.selectOption(entry.id);
+        await expect(page.locator('#basemap-selector .basemap-selector-toggle')).toHaveAttribute("aria-label", "Choisir un fond de carte. Actif : " + entry.name);
+      }
+      await legend.locator("#legend-territories > summary").click();
+      const slider = legend.locator("[data-terr-layer=bassin] [data-terr-opacity]");
+      await slider.focus();
+      await slider.press("Home");
+      await slider.press("ArrowRight");
+      await expect(slider).toHaveValue("1");
+      await checkLayout(page,legend,width,height,touch);
+      await shot(page,"legende-territoires-"+width);
+      const scroll = legend.locator(".navigation-panel-scroll");
+      const scrollTop = await scroll.evaluate(e => { e.scrollTop = e.scrollHeight; return e.scrollTop; });
+      expect(scrollTop).toBeGreaterThan(0);
+      await treeTab.click();
+      await expect(legend).toBeHidden();
+      const branch = tree.locator('.tree-toggle[aria-expanded="false"]:visible').first();
+      await expect(branch).toBeVisible({timeout:30000});
+      const branchNode = await branch.elementHandle();
+      await branch.click();
+      await expect(tree.locator(".tree-toggle[aria-expanded=true]").first()).toBeVisible();
+      await checkLayout(page,tree,width,height,touch);
+      await shot(page,"patrimoine-"+width);
+      const treeScroll = tree.locator(".navigation-panel-scroll");
+      const treeTop = await treeScroll.evaluate(e => { e.scrollTop = Math.min(65,e.scrollHeight); return e.scrollTop; });
+      await legendTab.click();
+      await expect(tree).toBeHidden();
+      expect(await scroll.evaluate(e => e.scrollTop)).toBe(scrollTop);
+      await expect(slider).toHaveValue("1");
+      await expect(choice).toHaveValue(entries.at(-1).id);
+      await expect(legend.locator("#legend-territories")).toHaveAttribute("open","");
+      await treeTab.click();
+      expect(await treeScroll.evaluate(e => e.scrollTop)).toBe(treeTop);
+      expect(await branchNode.getAttribute("aria-expanded")).toBe("true");
+
+      const create = page.locator("#toggle-create-menu");
+      await create.click();
+      const group = page.locator("#create-menu-list details").filter({hasText:"Hydrographie"});
+      await group.locator("summary").click();
+      await group.locator('[data-create-type="cours_eau"]').click();
+      const editor = page.locator("#editor-panel");
+      await expect(editor).toBeVisible();
+      const input = editor.locator("input[type=text]:visible").first();
+      await input.fill("Brouillon de qualification");
+      if (width <= 960) {
+        await expect(tree).toBeHidden();
+        await expect(page.locator(".navigation-tabs")).toBeHidden();
+      } else {
+        await legendTab.click();
+        const right = await editor.boundingBox(), left = await legend.boundingBox();
+        expect(left.x+left.width).toBeLessThan(right.x);
+        await legend.locator("#close-map-legend").click();
+        await expect(legendTab).toBeFocused();
+      }
+      await expect(input).toHaveValue("Brouillon de qualification");
+      await shot(page,"edition-"+width);
+    });
+  });
+}
+
+test("légende publique et hors ligne, retour clavier et panneau commun de Base", async ({page,context,baseURL}) => {
+  await servePublicBasemaps(page,context,baseURL);
+  await page.goto("/carte");
+  const legend = page.locator("#map-legend"), tab = page.locator("#toggle-map-legend");
+  await expect(page.locator("#session-account")).toHaveAttribute("aria-label","Connexion");
+  await expect(page.locator("#toggle-heritage")).toBeDisabled();
+  await tab.focus();
+  await tab.press("Enter");
+  await expect(legend.getByRole("combobox")).toBeVisible();
+  await expect(legend.locator("#legend-private-layers")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(legend).toBeHidden();
+  await expect(tab).toBeFocused();
+  await context.setOffline(true);
+  await tab.click();
+  await expect(legend.getByRole("combobox")).toBeDisabled();
+  await expect(legend.getByRole("status")).toContainText(/hors connexion/);
+  await expect(legend.locator("#legend-private-layers")).toBeHidden();
+  await context.setOffline(false);
+  await page.goto("/base");
+  await expect(page.locator("#toggle-map-legend")).toHaveCount(0);
+  await expect(page.locator("#heritage-panel.navigation-panel .navigation-panel-title h2")).toHaveText("Patrimoine");
+});

@@ -46,7 +46,7 @@ class Element {
   focus() { this.focused = true; }
 }
 
-function harness(initial = catalogue()) {
+function harness(initial = catalogue(), embedded = false) {
   const root = new Element();
   const doc = new Element("document");
   doc.createElement = (tag) => new Element(tag);
@@ -93,7 +93,7 @@ function harness(initial = catalogue()) {
   };
   let local = null;
   const changes = [];
-  const selector = create({ map, L, container: root, documentObject: doc, runtime: win,
+  const selector = create({ map, L, container: root, documentObject: doc, runtime: win, embedded,
     fetchImpl, basemapApi, offlineSource: { async getState() { return local; } },
     onChange: (value) => changes.push(value), logger: { warn() {} } });
   return { selector, root, doc, win, map, businessLayer, layers, listeners, basemapApi,
@@ -293,8 +293,26 @@ test("map page loads selector before map and PWA shell includes it", () => {
   const frontend = path.resolve(__dirname, "../frontend");
   const page = fs.readFileSync(path.join(frontend, "map.html"), "utf8");
   const shell = fs.readFileSync(path.join(frontend, "service-worker.js"), "utf8");
-  const selectorScript = 'data-business-src="/static/js/basemap-selector.js"';
+  const selectorScript = 'src="/static/js/basemap-selector.js"';
   assert.equal(page.match(/id="basemap-selector"/g)?.length, 1);
-  assert.ok(page.indexOf(selectorScript) < page.indexOf('data-business-src="/static/js/map.js"'));
+  assert.ok(page.includes(selectorScript));
+  assert.ok(page.indexOf(selectorScript) < page.indexOf('src="/static/js/technical-shell.js"'));
   assert.equal(shell.match(/"\/static\/js\/basemap-selector\.js"/g)?.length, 1);
+});
+
+test("la liste de la légende sélectionne uniquement les paquets disponibles hors ligne", async () => {
+  const h = harness(catalogue(), true);
+  h.win.navigator.onLine = false;
+  h.localState({ catalogue: catalogue(["ign-epure", "ign-plan"]), packages: {
+    "ign-plan": { url: "/__offline-basemaps/pkg/{z}/{x}/{y}.png", partial:true,
+      options:{minZoom:0, maxNativeZoom:19, maxZoom:20} },
+  } });
+  await h.selector.start();
+  const choice = h.root.children[1].children[0];
+  assert.equal(choice.tag, "select");
+  assert.equal(choice.value, "ign-plan");
+  assert.deepEqual(choice.children.map(option => [option.value, option.disabled]),
+    [["ign-epure", true], ["ign-plan", false]]);
+  assert.match(choice.children[1].textContent, /couverture partielle/);
+  assert.equal(h.requested.length + h.tilejson.length, 0);
 });

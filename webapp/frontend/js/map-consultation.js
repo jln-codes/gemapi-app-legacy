@@ -240,7 +240,11 @@
       else if (!territory.hidden) closeTerritory();
       else if (!toolsList.hidden) { openTools(false); toolsToggle.focus(); }
       else if (!form.hidden) { event.preventDefault(); setSearchOpen(false, true); }
-      else if (!legend.hidden) setLegend(false);
+      else if (!legend.hidden || main.classList.contains("heritage-open")) {
+        const tab = legend.hidden ? heritage.toggleButton : legendButton;
+        setNavigationPanel(null);
+        tab.focus();
+      }
     });
     const ensemble = $("#territoire-ensemble"), bilan = $("#territoire-bilan");
     const file = $("#territoire-fichier"), importer = $("#territoire-remplacer");
@@ -593,16 +597,30 @@
       onSelection:({item,resource}) => inspect(canonical(resource),item.id),
       onDataChange:() => { if (selectedObject) heritage.focusResource(selectedObject.resource,selectedObject.item.id); },
     });
-    function setTree(open) {
-      heritage.setOpen(open); main.classList.toggle("heritage-open",open);
-      setTimeout(() => map.invalidateSize(),250);
+    function setNavigationPanel(name) {
+      const treeOpen = name === "heritage", legendOpen = name === "legend";
+      if (treeOpen !== main.classList.contains("heritage-open")) heritage.setOpen(treeOpen);
+      if (legendOpen) heritage.panel.hidden = true;
+      main.classList.toggle("heritage-open",treeOpen);
+      main.classList.toggle("legend-open",legendOpen);
+      legend.hidden = !legendOpen;
+      legendButton.setAttribute("aria-expanded",String(legendOpen));
+      legendButton.title = legendOpen ? "Fermer la légende" : "Ouvrir la légende";
     }
-    heritage.toggleButton.addEventListener("click", () => setTree(heritage.toggleButton.getAttribute("aria-expanded") !== "true"));
-    heritage.closeButton.addEventListener("click", () => setTree(false));
-    function setLegend(open) {
-      legend.hidden = !open; legendButton.setAttribute("aria-expanded",String(open));
+    for (const [name,tab,close] of [
+      ["heritage",heritage.toggleButton,heritage.closeButton],["legend",legendButton,$("#close-map-legend")],
+    ]) {
+      tab.addEventListener("click", () => setNavigationPanel(tab.getAttribute("aria-expanded") === "true" ? null : name));
+      close.addEventListener("click", () => { setNavigationPanel(null); tab.focus(); });
     }
-    legendButton.addEventListener("click", () => setLegend(legend.hidden));
+    // Sur un espace étroit, l'éditeur a priorité et garde son brouillon.
+    const narrow = matchMedia("(max-width: 960px)");
+    function leaveRoomForEditor() {
+      if (narrow.matches && !editor.hidden && (!legend.hidden || main.classList.contains("heritage-open")))
+        setNavigationPanel(null);
+    }
+    narrow.addEventListener("change", leaveRoomForEditor);
+    new MutationObserver(leaveRoomForEditor).observe(editor,{attributes:true, attributeFilter:["hidden"]});
     const legendHost = $("#legend-business-layers"), territoryLegend = $("#legend-territories");
     const tronconLabel = $('[data-legend-category="troncons"]');
     const disorderBlock = $(".legend-disorders-group");
@@ -794,9 +812,10 @@
       ready = false; viewportVersion++; clearTimeout(timer); identity = null; preferenceKey = null; queue = Promise.resolve();
       map.getContainer().setAttribute("aria-busy","false");
       for (const slot of requests.keys()) cancel(slot);
-      closeDetail(true); createList.replaceChildren(); createToggle.disabled=true; openCreate(false); setTree(false); heritage.reset(); setLegend(false);
+      closeDetail(true); createList.replaceChildren(); createToggle.disabled=true; openCreate(false); setNavigationPanel(legend.hidden ? null : "legend"); heritage.reset();
+      $("#legend-private-layers").hidden = true;
       setSearchOpen(false); searchButton.disabled = true;
-      setPrivateTools(false); heritage.toggleButton.disabled = legendButton.disabled = true;
+      setPrivateTools(false); heritage.toggleButton.disabled = true;
       for (const item of layers.values()) { item.group.clearLayers(); map.removeLayer(item.group); }
       for (const key of overlays.keys()) hideOverlay(key);
       resetTerritories();
@@ -820,7 +839,8 @@
       }
       loadTerritoryPreferences();
       buildLegend();
-      legendButton.disabled = heritage.toggleButton.disabled = searchButton.disabled = false;
+      $("#legend-private-layers").hidden = false;
+      heritage.toggleButton.disabled = searchButton.disabled = false;
       setPrivateTools(true);
       let permissions = new Map();
       try { permissions = await GemapiEditing.permissions(); }
