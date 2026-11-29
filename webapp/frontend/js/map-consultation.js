@@ -252,7 +252,7 @@
       administratif:{source:"administratif", color:"#c52222", opacity:0},
       bassin:{source:"bassin", color:"#000", opacity:0},
     };
-    let maskRenderer;
+    let maskRenderer, basinClip;
     const territoryLayers = Object.fromEntries(Object.entries(territoryStyles).map(([key, style]) => {
       const control = $(`[data-terr-layer="${key}"]`);
       return [key,{...style, filled:null, layer:null, checkbox:control.querySelector("[data-terr-visible]"),
@@ -269,17 +269,56 @@
       }
       return territoryRequests.get(key);
     }
-    function maskGeometry(features) {
+    function exteriorGeometry(features) {
       const polygons = features.flatMap(({geometry}) => {
         if (geometry?.type === "MultiPolygon") return geometry.coordinates;
         return geometry?.type === "Polygon" ? [geometry.coordinates] : [];
       }).filter(polygon => polygon[0]?.length >= 4);
       if (!polygons.length) return null;
-      // Le masque inverse les anneaux extérieurs et recouvre les trous, comme
-      // dans Digues App. Tous les îlots participent au même chemin SVG.
+      // Inverser les anneaux extérieurs et recouvrir les trous dans le même chemin SVG.
       const world = [[-180,-90],[180,-90],[180,90],[-180,90],[-180,-90]];
       return {type:"MultiPolygon", coordinates:[[world, ...polygons.map(([outer]) => outer)],
         ...polygons.flatMap(polygon => polygon.slice(1).map(hole => [hole]))]};
+    }
+    function exteriorLayer(geometry, style) {
+      maskRenderer ||= L.svg({pane:TERRITORY_MASK.name, padding:1.1});
+      return L.geoJSON(geometry, {pane:TERRITORY_MASK.name, renderer:maskRenderer, interactive:false, style});
+    }
+    function applyBasinClip() {
+      for (const key of ["masque", "administratif"]) {
+        territoryLayers[key].filled?.eachLayer(layer => {
+          const path = layer.getElement();
+          if (!path) return;
+          if (basinClip) path.setAttribute("clip-path", `url(#${basinClip.id})`);
+          else path.removeAttribute("clip-path");
+        });
+      }
+    }
+    function clipAdministrativeFills(basin, features) {
+      // Dans le bassin visible, seul le curseur du bassin contrôle l'aplat.
+      const geometry = exteriorGeometry(features);
+      if (!geometry) return;
+      const exterior = exteriorLayer(geometry, {stroke:false, fillRule:"evenodd"});
+      const clip = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
+      clip.id = `territoire-hors-bassin-${L.stamp(map)}`;
+      basin.on("add", () => {
+        exterior.addTo(map);
+        // Leaflet continue à projeter le chemin lors des changements de vue.
+        exterior.eachLayer(layer => {
+          const path = layer.getElement();
+          path.ownerSVGElement.append(clip);
+          path.setAttribute("clip-rule", "evenodd");
+          clip.append(path);
+        });
+        basinClip = clip;
+        applyBasinClip();
+      });
+      basin.on("remove", () => {
+        exterior.remove();
+        clip.remove();
+        basinClip = null;
+        applyBasinClip();
+      });
     }
     function setTerritoryOpacity(entry) {
       entry.output.value = entry.range.value + " %";
@@ -298,20 +337,21 @@
         const data = {type:"FeatureCollection",features};
         const fillStyle = {className:"territoire-aplat-"+key, stroke:false, fillColor:"#fff", fillRule:"evenodd"};
         if (key === "masque") {
-          const geometry = maskGeometry(features);
+          const geometry = exteriorGeometry(features);
           if (!geometry) return null;
-          maskRenderer ||= L.svg({pane:TERRITORY_MASK.name, padding:1.1});
-          entry.layer = entry.filled = L.geoJSON(geometry, {pane:TERRITORY_MASK.name, renderer:maskRenderer,
-            interactive:false, style:{...fillStyle,className:"territoire-masque"}});
+          entry.layer = entry.filled = exteriorLayer(geometry, {...fillStyle,className:"territoire-masque"});
         } else {
           entry.filled = L.geoJSON(data, {pane:TERRITORY_FILL.name, interactive:false, style:fillStyle});
           const outline = L.geoJSON(data, {pane:TERRITORY_OUTLINE.name, interactive:false,
             style:{className:"territoire-trait-"+key, color:entry.color, weight:3, fill:false, opacity:1}});
           entry.layer = L.featureGroup([entry.filled,outline]);
+          if (key === "bassin") clipAdministrativeFills(entry.layer, features);
         }
       }
       setTerritoryOpacity(entry);
-      return entry.layer.addTo(map);
+      entry.layer.addTo(map);
+      applyBasinClip();
+      return entry.layer;
     }
     for (const [key, entry] of Object.entries(territoryLayers)) {
       entry.checkbox.onchange = () => {

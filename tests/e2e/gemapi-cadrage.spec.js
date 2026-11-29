@@ -61,6 +61,33 @@ async function capture(page, filename) {
     await page.screenshot({path:path.join(process.env.GEMAPI_CADRAGE_CAPTURES, filename + ".png")});
 }
 
+async function territoryPixels(page) {
+  // Un fond uniforme permet de mesurer l'opacité réellement affichée sous les contours.
+  const image = await page.screenshot({scale:"css", style:`
+    #map { background: rgb(0, 80, 160) }
+    #map :is(.leaflet-tile-pane, .leaflet-overlay-pane, .leaflet-marker-pane,
+        .leaflet-gemapi-surfaces-pane, .leaflet-control-container), #map-legend { visibility: hidden }
+  `});
+  return page.evaluate(async png => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + png;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image,0,0);
+    const map = window.qualificationMap;
+    const {x,y} = map.getContainer().getBoundingClientRect();
+    const locations = {superposition:[48.23,2.28], bassinSeul:[48.25,2.43],
+      trou:[48.20,2.25], ilot:[48.255,2.48], administratifSeul:[48.28,2.06], exterieur:[48.29,2.51]};
+    return Object.fromEntries(Object.entries(locations).map(([key,coords]) => {
+      const point = map.latLngToContainerPoint(coords);
+      return [key,[...ctx.getImageData(Math.round(x+point.x),Math.round(y+point.y),1,1).data].slice(0,3)];
+    }));
+  },image.toString("base64"));
+}
+
 test("priorité administrative, masque multipartie et focus hors des contours", async ({page}) => {
   const bounds = page.waitForResponse(r => new URL(r.url()).pathname === "/api/consultation/emprise-initiale");
   await connect(page);
@@ -205,8 +232,12 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
     if (new URL(request.url()).searchParams.get("geometrie") === "true") geometryReads++;
   });
   await page.route("**/api/territoires/bassin?geometrie=true", route => route.fulfill({json:{
-    effectif:1,features:[{type:"Feature",geometry:{type:"Polygon",coordinates:[
-      [[2.23,48.13],[2.46,48.13],[2.46,48.32],[2.23,48.32],[2.23,48.13]],
+    effectif:1,features:[{type:"Feature",geometry:{type:"MultiPolygon",coordinates:[
+      [
+        [[2.23,48.13],[2.46,48.13],[2.46,48.32],[2.23,48.32],[2.23,48.13]],
+        [[2.24,48.19],[2.24,48.22],[2.27,48.22],[2.27,48.19],[2.24,48.19]],
+      ],
+      [[[2.47,48.24],[2.49,48.24],[2.49,48.27],[2.47,48.27],[2.47,48.24]]],
     ]},properties:{}}],
   }}));
   await connect(page);
@@ -231,6 +262,31 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
     },value);
     await expect(legend.locator(`[data-terr-layer="${key}"] output`)).toHaveText(value + " %");
   }
+
+  const fond = [0,80,160], blanc = [255,255,255];
+  await page.evaluate(() => window.qualificationMap.setView([48.23,2.30],11,{animate:false}));
+  await setOpacity("masque",0);
+  await setOpacity("bassin",50);
+  const at50 = await territoryPixels(page);
+  expect(at50.superposition).toEqual(at50.bassinSeul);
+  expect(at50.superposition).not.toEqual(fond);
+  expect(at50.superposition).not.toEqual(blanc);
+  await setOpacity("administratif",100);
+  expect(await territoryPixels(page)).toEqual({...at50, trou:blanc, administratifSeul:blanc});
+  await setOpacity("masque",100);
+  expect(await territoryPixels(page)).toEqual({...at50, trou:blanc, administratifSeul:blanc, exterieur:blanc});
+
+  await setOpacity("bassin",0);
+  const transparent = {superposition:fond, bassinSeul:fond, trou:blanc,
+    ilot:fond, administratifSeul:blanc, exterieur:blanc};
+  expect(await territoryPixels(page)).toEqual(transparent);
+  const basinToggle = legend.getByRole("checkbox",{name:"Bassin versant",exact:true});
+  await basinToggle.uncheck();
+  await expect(page.locator(".territoire-aplat-bassin")).toHaveCount(0);
+  expect(Object.values(await territoryPixels(page))).toEqual(Array(6).fill(blanc));
+  await basinToggle.check();
+  await expect(page.locator(".territoire-aplat-bassin")).toBeAttached();
+  expect(await territoryPixels(page)).toEqual(transparent);
 
   for (const [key,selector] of layers) {
     for (const value of [0,50,100]) {
