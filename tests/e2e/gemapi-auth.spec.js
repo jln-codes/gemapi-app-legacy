@@ -17,7 +17,7 @@ async function connect(page, login) {
   const authenticated = page.waitForResponse(r => new URL(r.url()).pathname === "/api/auth/login" && r.request().method() === "POST");
   await page.getByRole("button", {name: "Se connecter"}).click();
   expect((await authenticated).status()).toBe(200);
-  await expect(page).toHaveURL(/\/carte$/, {timeout:30000});
+  await expect(page).toHaveURL(/\/carte(?:\?|$)/, {timeout:30000});
   await expect(page.getByRole("button", {name: "Déconnexion"})).toBeVisible({timeout:30000});
 }
 
@@ -34,11 +34,12 @@ test("changement de compte, navigation et déconnexion depuis Base", async ({pag
   await page.bringToFront();
   const response = await page.request.get("/api/auth/me");
   expect((await response.json()).login).toBe("gestion");
+  await page.evaluate(() => localStorage.setItem("digues-app:interface-open-new-tab-enabled","false"));
   const admission = page.waitForResponse(r => new URL(r.url()).pathname === "/api/auth/me" && r.status() === 200);
   await page.getByRole("link", {name: "Base", exact: true}).click();
   await admission;
   await page.getByRole("button", {name: "Déconnexion"}).click();
-  await expect(page.getByRole("link", {name: "Connexion",exact:true})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Connexion",exact:true})).toBeVisible();
   await expect(tab.getByRole("button", {name: "Déconnexion"})).toBeHidden();
   expect((await tab.request.get("/api/auth/me")).status()).toBe(401);
 });

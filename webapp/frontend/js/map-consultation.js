@@ -2,15 +2,24 @@
 (() => {
   "use strict";
   const groups = {
-    "Réseau hydrographique": ["cours_eau"],
+    "Hydrographie": ["cours_eau"],
     "Systèmes d’endiguement": ["troncons", "digues_reperes"],
     "Aménagements hydrauliques": ["ah_ouvrage", "ah_stockage", "ah_sections"],
-    "Milieux terrestres": ["sites_terrestres"],
+    "Sites terrestres": ["sites_terrestres"],
     "Éléments patrimoniaux": ["vegetation", "mobilier", "cheminements"],
     "Ouvrages et équipements": ["ouvrages_hydrauliques", "ouvrages_particuliers", "equipements_mesure"],
-    "Suivi": ["prestations", "desordres"],
+    "Interventions": ["prestations"], "Suivi": ["desordres"],
     "Territoire": ["communes"],
   };
+  const createGroups = {
+    "Systèmes d’endiguement":["systemes","digues","digues_reperes","troncons"],
+    "Aménagements hydrauliques":["ah","ah_ouvrage","ah_stockage","ah_sections"],
+    "Hydrographie":["cours_eau"], "Sites terrestres":["sites_terrestres"],
+    "Éléments patrimoniaux":["vegetation","mobilier","cheminements"],
+    "Ouvrages et équipements":["ouvrages_hydrauliques","ouvrages_particuliers","equipements_mesure"],
+    "Interventions":["prestations"], "Suivi":["desordres","observations","photos"],
+  };
+  const createLabels = {digues:"Digue (avec son repère)", ah_sections:"Section hydraulique", photos:"Photographie"};
   const lines = ["cours_eau", "ah_ouvrage", "ah_sections", "digues_reperes"];
   const polygons = ["communes", "sites_terrestres", "ah_stockage"];
   const shapes = key => lines.includes(key) ? ["LineString"] : polygons.includes(key) ? ["Polygon"] :
@@ -39,7 +48,7 @@
     const layers = new Map(), catalogue = new Map(), requests = new Map();
     const hiddenTroncons = new Set(), highlight = L.layerGroup().addTo(map);
     let identity, preferenceKey, active, photoUrl, gallery = [], photoIndex, timer, ready = false;
-    let selectionGeometry, descendants = [];
+    let selectionGeometry, selectedObject, descendants = [];
     const cancelled = () => new DOMException("Lecture annulée", "AbortError");
     const report = error => { if (identity && error.name !== "AbortError") status.textContent = error.message; };
     const perform = task => task.catch(report);
@@ -194,9 +203,11 @@
     for (const action of toolsList.querySelectorAll("[data-tool-action]")) {
       if (action.dataset.toolAction === "territoire-administratif") action.onclick = () => { openTools(false); openTerritory(); };
       else if (action.dataset.toolAction === "offline-consultation") {action.onclick=()=>{openTools(false);window.FieldTerrain?.show();};}
-      else if (action.dataset.toolAction === "disorder-catalogue") action.onclick = () => {
-        openTools(false); setSearchOpen(true); form.elements.family.value = "desordres"; form.elements.q.value = ""; perform(search());
-      };
+      else if (action.dataset.toolAction === "disorder-catalogue") {
+        DisorderReports.createCatalogueController({button:action,status,fetchImpl:BaseAccess.request,
+          getScope:() => selectedObject,
+          getContext:() => identity?.context,onInvoke:() => openTools(false)});
+      }
       else action.remove();
     }
 
@@ -294,7 +305,33 @@
       },90);
     }
     map.on("movestart", () => { viewportVersion++; for (const key of layers.keys()) cancel(key); });
-    map.on("moveend",refresh);
+    function syncUrl() {
+      if (!ready || !identity) return;
+      let mode = "position";
+      try { mode = localStorage.getItem("gemapi:base:vues:"+encodeURIComponent(identity.login)+":url") || mode; } catch {}
+      const center = map.getCenter();
+      const url = EntityNavigation.automaticUrl(location.href,{view:"map",mode,
+        position:{lat:center.lat,lon:center.lng,zoom:map.getZoom()},
+        selected:active && {entityClass:active.famille,id:active.id}});
+      history.replaceState(history.state,"",url);
+    }
+    addEventListener("storage", event => {
+      if (identity && event.key === "gemapi:base:vues:"+encodeURIComponent(identity.login)+":url") syncUrl();
+    });
+    map.on("moveend",() => { refresh(); syncUrl(); });
+    $(".view-switcher").addEventListener("click",event => {
+      if (!identity || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      let newTab = true;
+      try { newTab = localStorage.getItem("digues-app:interface-open-new-tab-enabled") !== "false"; } catch {}
+      const target = new URL("/base",location.origin);
+      if (selectedObject && HeritageSelectionSync.readPreference()) {
+        target.searchParams.set("entity",selectedObject.resource);
+        target.searchParams.set("id",selectedObject.item.id);
+      }
+      event.preventDefault();
+      if (newTab) window.open(target.href,"gemapi-base")?.focus();
+      else location.assign(target.href);
+    });
     function fit(box) {
       if (box) map.fitBounds([[box[1],box[0]],[box[3],box[2]]],{padding:[25,25],maxZoom:17,animate:false});
     }
@@ -313,6 +350,7 @@
           window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE, selection);
       },
       onSelection:({item,resource}) => inspect(canonical(resource),item.id),
+      onDataChange:() => { if (selectedObject) heritage.focusResource(selectedObject.resource,selectedObject.item.id); },
     });
     function setTree(open) {
       heritage.setOpen(open); main.classList.toggle("heritage-open",open);
@@ -402,16 +440,18 @@
       if (!formEditor.discard(force===true)) return false;
       closePhoto(); gallery = []; active = null; selectionGeometry = null; descendants = [];
       cancel("detail"); cancel("zoom"); highlight.clearLayers(); host.replaceChildren(); host.hidden = editor.hidden = true;
-      main.classList.remove("editor-open"); map.invalidateSize(); return true;
+      main.classList.remove("editor-open"); map.invalidateSize(); syncUrl(); return true;
     }
     function publishSelection() {
-      if (active) window.InterPageBus?.publish("map-selection", {famille:active.famille,id:active.id,libelle:active.libelle});
+      if (selectedObject && HeritageSelectionSync.readPreference())
+        window.InterPageBus?.publish("map-selection", {famille:selectedObject.resource,
+          id:selectedObject.item.id,libelle:selectedObject.item.libelle});
     }
-    async function inspect(key,id,{focusDetail = false} = {}) {
-      if (!catalogue.has(key)) return;
-      if (!closeDetail()) return; const signal = begin("detail");
+    async function inspect(key,id,{focusDetail = false, announce = true} = {}) {
+      if (!catalogue.has(key)) return false;
+      if (!closeDetail()) return false; const signal = begin("detail");
       const data = await read(catalogue.get(key).fiche+encodeURIComponent(id),signal);
-      active = data;
+      active = data; selectedObject = {resource:key,item:{id,libelle:data.libelle}}; syncUrl();
       if (status) status.textContent = "";
       selectionGeometry = data.geometry && {type:"Feature", geometry:data.geometry,properties:{}};
       const values = {identite:data.id,...data.champs, geometry:({aucune:"Sans géométrie",propre:"Géométrie propre",
@@ -429,8 +469,8 @@
       for (const [name,control] of view.controls) control.textContent = typeof values[name] === "boolean" ? (values[name] ? "Oui" : "Non") : values[name] ?? "Non renseigné";
       host.replaceChildren(view.element); host.hidden = editor.hidden = false; main.classList.add("editor-open");
       if (focusDetail) view.element.querySelector("[data-role=close]")?.focus({preventScroll:true});
-      map.invalidateSize(); paintSelection(); publishSelection();
-      if (data.geometry || ["systemes","digues","ah"].includes(key))
+      map.invalidateSize(); paintSelection(); if (announce) publishSelection();
+      if (data.localisable)
         view.extensions.append(button(data.geometry ? "Localiser" : "Localiser les descendants",() => perform(zoom(key,id))));
       if (GemapiEditing.capabilities.get(key)?.edition)
         view.extensions.prepend(button("Modifier",()=>perform(formEditor.open(key,id))));
@@ -450,6 +490,8 @@
       if (data.parent) {
         const parentHeading = document.createElement("h3"); parentHeading.textContent = "Rattachement";
         view.extensions.append(parentHeading,objectLink(data.parent));
+        if (!data.geometry) view.extensions.append(button("Localiser le rattachement", () =>
+          perform(zoom(data.parent.famille,data.parent.id))));
       }
       const heading = document.createElement("h3");
       heading.textContent = data.parent ? "Autres objets liés" : "Objets liés";
@@ -462,7 +504,7 @@
         for (const row of items) {
           const line = document.createElement("div"); line.className = "map-read-relation";
           line.append(objectLink(row));
-          if (!data.geometry && (catalogue.get(row.famille).couche || ["digues","ah","systemes"].includes(row.famille)))
+          if (!data.geometry && (row.liens.includes("Parent direct") || row.liens.includes("Association explicite")))
             line.append(button("Localiser le rattachement",() => perform(zoom(row.famille,row.id))));
           if (row.famille === "photos") {
             const index = gallery.push(row)-1; line.append(button("Voir la photographie",() => void showPhoto(index)));
@@ -480,12 +522,7 @@
         descendants = (await read("/api/consultation/"+key+"/"+id+"/descendants",signal)).features;
         paintSelection();
       }
-      const treeEntry = [...heritage.panel.querySelectorAll(".tree-name")].find(b =>
-        canonical(b.dataset.objectResource) === key && b.dataset.objectId === id);
-      if (treeEntry && heritage.selected?.item.id !== id) {
-        // Répliquer le focus visuel du clic Carte sans déclencher une deuxième lecture.
-        heritage.focusObject(treeEntry);
-      }
+      heritage.focusResource(key,id);
     }
     async function search(offset = 0) {
       const params = filters(); params.set("q",form.elements.q.value.trim()); params.set("offset",offset);
@@ -506,6 +543,7 @@
     form.onsubmit = event => { event.preventDefault(); perform(search()); };
     form.elements.archives.onchange = () => { refresh(); perform(search()); };
     function reset() {
+      selectedObject = null; BaseAccess.reset(null);
       ready = false; viewportVersion++; clearTimeout(timer); identity = null; preferenceKey = null; queue = Promise.resolve();
       map.getContainer().setAttribute("aria-busy","false");
       for (const slot of requests.keys()) cancel(slot);
@@ -520,7 +558,7 @@
     }
     async function start(account) {
       reset(); if (!account) return;
-      identity = account; map.getContainer().setAttribute("aria-busy","true");
+      identity = account; BaseAccess.reset(account); map.getContainer().setAttribute("aria-busy","true");
       const signal = begin("démarrage");
       if (crypto.subtle) {
         const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(location.origin + "/" + account.login));
@@ -534,9 +572,24 @@
       const permissions=await GemapiEditing.permissions();
       if (signal.aborted) return;
       createList.replaceChildren();
-      for (const [key,rights] of permissions) if(rights.creation){
-        const entry=button(catalogue.get(key).titre,()=>{openCreate(false);if(closeDetail())perform(formEditor.open(key));});
-        entry.setAttribute("role","menuitem");entry.dataset.createType=key;createList.append(entry);
+      for (const [label, keys] of Object.entries(createGroups)) {
+        const permitted = keys.filter(key => permissions.get(key)?.creation);
+        if (!permitted.length) continue;
+        const group = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = label;
+        group.append(summary);
+        for (const key of permitted) {
+          const label = createLabels[key] || EntityFormView.familyLabel(key) || catalogue.get(key).titre;
+          const entry = button(label, () => {
+            openCreate(false);
+            if (closeDetail()) perform(formEditor.open(key));
+          });
+          entry.dataset.createType = key;
+          entry.setAttribute("role","menuitem");
+          group.append(entry);
+        }
+        createList.append(group);
       }
       createToggle.disabled=!createList.children.length;
       window.InterPageBus?.subscribe("edition-validee",item=>{
@@ -545,17 +598,28 @@
       });
       buildLegend(); legendButton.disabled = heritage.toggleButton.disabled = searchButton.disabled = false; setPrivateTools(true);
       window.InterPageBus?.subscribe("request-selection",publishSelection);
+      window.InterPageBus?.subscribe("base-selection",item => {
+        if (HeritageSelectionSync.readPreference() && catalogue.has(item?.famille)
+            && (active?.id !== item.id || active.famille !== item.famille) && !host.querySelector("#terrain-edition"))
+          perform(inspect(item.famille,item.id,{announce:false}));
+      });
       window.InterPageBus?.subscribe(HeritageSelectionSync.EVENT_TYPE, selection => {
         if (HeritageSelectionSync.readPreference()) perform(heritage.applySelection(selection));
       });
       window.InterPageBus?.subscribe("locate-selection", item => {
         if (catalogue.has(item?.famille)) perform(zoom(item.famille,item.id));
       });
-      try { fit((await read("/api/consultation/emprise-initiale",signal)).bbox); }
-      catch (err) { if (signal.aborted) return; report(err); }
-      ready = true; refresh();
-      if(await formEditor.resume()) return;
       const link = new URLSearchParams(location.search);
+      const position = ["lat","lon","zoom"].map(key => link.has(key) && link.get(key) !== "" ? Number(link.get(key)) : NaN);
+      try {
+        if (position.every(Number.isFinite) && Math.abs(position[0]) <= 90 && Math.abs(position[1]) <= 180
+            && Number.isInteger(position[2]) && position[2] >= 0 && position[2] <= map.getMaxZoom())
+          map.setView(position.slice(0,2),position[2]);
+        else fit((await read("/api/consultation/emprise-initiale",signal)).bbox);
+      }
+      catch (err) { if (signal.aborted) return; report(err); }
+      ready = true; refresh(); syncUrl();
+      if(await formEditor.resume()) return;
       const family = canonical(link.get("entity")), id = link.get("id");
       if (catalogue.has(family) && /^[0-9a-f-]{36}$/i.test(id || "")) {
         await inspect(family,id); await zoom(family,id);

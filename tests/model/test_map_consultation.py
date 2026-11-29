@@ -229,6 +229,36 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
                     self.assertEqual(res.status_code, 200)
                     self.assertEqual(res.content[:2], b"\xff\xd8")
 
+    def test_localisation_arbre_fiche_et_emprise(self):
+        keys = {
+            "systemes": "systemes", "digues": "digues", "troncons": "troncons", "reperes": "digues_reperes",
+            "amenagements_hydrauliques": "ah", "ouvrages": "ah_ouvrage", "zones_stockage": "ah_stockage",
+            "sections": "ah_sections", "cours_eau": "cours_eau", "sites_terrestres": "sites_terrestres",
+            "vegetation": "vegetation", "mobilier": "mobilier", "cheminements": "cheminements",
+        }
+        # Un regroupement vide reste sélectionnable dans le même arbre.
+        empty = self.admin.execute("INSERT INTO systemes (libelle) VALUES ('Groupe vide') RETURNING id").fetchone()[0]
+        self.addCleanup(self.admin.execute, "DELETE FROM systemes WHERE id=%s", (empty,))
+        checked = set()
+        with self.login("lecture") as client:
+            details = {row["famille"]: row["fiche"] for row in client.get("/api/consultation/catalogue-carte").json()}
+            def visit(node):
+                for slot, family in keys.items():
+                    for item in node.get(slot, []):
+                        flag = item["localisable"]
+                        if (family, flag) not in checked:
+                            checked.add((family, flag))
+                            identifier = item["id"]
+                            detail = client.get(details[family] + identifier).json()
+                            self.assertIs(detail["localisable"], flag)
+                            extent = client.get(f"/api/consultation/{family}/{identifier}/emprise").json()
+                            self.assertEqual(extent["bbox"] is not None, flag)
+                        visit(item)
+            visit(client.get("/api/systemes-endiguement").json())
+        self.assertEqual({family for family, _ in checked}, set(keys.values()))
+        self.assertIn(("systemes", False), checked)
+        self.assertIn(("systemes", True), checked)
+
     def test_elements_patrimoniaux_ont_exactement_un_des_cinq_parents(self):
         families = {
             "vegetation": ("famille_vegetation", "familles_vegetation"),

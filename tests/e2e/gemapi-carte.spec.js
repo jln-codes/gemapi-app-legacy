@@ -67,7 +67,7 @@ test("visibilités, légende, arbre patrimonial et sélection des descendants",a
   await page.locator("#toggle-map-legend").click();
   await expect(page.locator('[data-map-layer="prestations"]')).toBeChecked();
   expect(errors).toEqual([]);
-  await page.locator("#session-logout").click();
+  await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
 });
 test("recherche, objets sans géométrie, galerie et changement de compte",async ({page,context}) => {
   await login(page,"prestataire");
@@ -100,7 +100,7 @@ test("recherche, objets sans géométrie, galerie et changement de compte",async
   await expect(page.locator("#map-read-detail")).toHaveCount(0);
   await expect(page.locator("#map-results")).toBeEmpty();
   await expect(form).toBeHidden();
-  await tab.locator("#session-logout").click();
+  await tab.getByRole("button", {name:"Déconnexion",exact:true}).click();
   await expect(page.locator("#toggle-heritage")).toBeDisabled();
 });
 
@@ -139,11 +139,14 @@ test("filtre communal, repères, aménagements et archives depuis les outils hé
   await expect(page.locator(".map-read-relation").first()).toBeVisible();
   await page.locator("#map-read-detail [data-role=close]").click();
   await page.locator("#toggle-tools-menu").click();
+  const catalogue = page.waitForResponse(r => r.url().includes("/amenagements-hydrauliques/") && r.url().endsWith("/desordres/catalogue"));
   await page.locator('[data-tool-action="disorder-catalogue"]').click();
-  await expect(form).toBeVisible();
+  expect((await catalogue).status()).toBe(200);
+  if (!await form.isVisible()) await page.locator("#toggle-map-search").click();
+  await form.locator("[name=family]").selectOption("desordres");
   const archived = page.waitForResponse(r => r.url().includes("/api/consultation/recherche?") && r.url().includes("archives=true"));
   await form.locator("[name=archives]").check(); expect((await archived).status()).toBe(200);
-  await page.locator("#session-logout").click();
+  await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
 });
 
 test("lecture en vue étroite et suppression des couches à la déconnexion", async ({page}) => {
@@ -161,8 +164,8 @@ test("lecture en vue étroite et suppression des couches à la déconnexion", as
   await page.keyboard.press("Escape");
   await expect(page.locator("#map-search")).toBeHidden();
   await expect(search).toBeFocused();
-  await page.locator("#session-logout").click();
-  await expect(page.getByRole("link",{name:"Connexion",exact:true})).toBeVisible();
+  await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Connexion",exact:true})).toBeVisible();
   await page.goto("/carte");
   await expect(search).toBeDisabled();
   await expect(page.locator("#toggle-heritage")).toBeDisabled();

@@ -443,6 +443,8 @@ class MapReader:
             joins += " " + self.observation_location(family)
             geo = "ST_AsGeoJSON(ST_Transform(cible.geom,4326))::json"
             fields += ", cible.famille AS famille_cible, cible.id AS id_cible"
+        if family in ("systemes", "digues", "ah"):
+            fields += f", EXISTS ({self.children_sql(family, 't.id')}) AS descendants_localisables"
         if family in PATRIMONY_ELEMENTS:
             targets = []
             for fk, target in LAND.items():
@@ -462,6 +464,7 @@ class MapReader:
         row = rows[0]
         geometry = row.pop("geometry")
         parent = row.pop("parent", None)
+        localisable = geometry is not None or row.pop("descendants_localisables", False)
         origin = geometry_origin(family, row.get("origine_mesures"), geometry is not None)
         return {
             "famille": family,
@@ -469,6 +472,7 @@ class MapReader:
             "libelle": row[spec.label] or spec.title,
             "champs": row,
             "geometry": geometry,
+            "localisable": localisable,
             "origine": origin,
             **({"parent": parent} if family in PATRIMONY_ELEMENTS else {}),
         }
@@ -554,6 +558,7 @@ class MapReader:
                 [
                     "t.id",
                     f"coalesce(t.{FAMILIES[key].label},'{FAMILIES[key].title}') AS libelle",
+                    *([f"t.{FAMILIES[key].geom} IS NOT NULL AS localisable"] if FAMILIES[key].geom else []),
                     *(f"t.{col}" for col in parents),
                 ]
             )
@@ -588,6 +593,10 @@ class MapReader:
         for fk, parent in LAND.items():
             for child in PATRIMONY_ELEMENTS:
                 attach(parent, child, fk, child)
+        for family, slots in (("digues", ("troncons", "reperes")), ("systemes", ("digues",)),
+                              ("ah", ("ouvrages", "zones_stockage", "sections"))):
+            for row in groups[family]:
+                row["localisable"] = any(child["localisable"] for slot in slots for child in row[slot])
         return {
             "systemes": groups["systemes"],
             "amenagements_hydrauliques": groups["ah"],

@@ -37,7 +37,8 @@
       const channel = new BroadcastChannel("gemapi-session");
       channel.postMessage("changed");
       channel.close();
-      location.replace("/carte");
+      const origin = new URLSearchParams(location.search).get("retour");
+      location.replace(origin === "base" ? "/base" : "/carte");
     } catch {
       status.textContent = "Serveur inaccessible. Vérifiez la connexion.";
     } finally {

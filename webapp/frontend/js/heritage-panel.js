@@ -135,13 +135,13 @@
         + (visibleLabels ? ` : ${visibleLabels}${remainder}.` : ".");
     }
     function updateControls() {
-      controls.forEach(({ input, zoomButton, tronconIds }) => {
+      controls.forEach(({ input, zoomButton, tronconIds, item }) => {
         const active = tronconIds.filter((id) => !hiddenTronconIds.has(id)).length;
         input.disabled = tronconIds.length === 0;
         input.checked = tronconIds.length > 0 && active === tronconIds.length;
         input.indeterminate = active > 0 && active < tronconIds.length;
         input.setAttribute("aria-checked", input.indeterminate ? "mixed" : String(input.checked));
-        zoomButton.disabled = !canZoom(tronconIds, zoomButton.dataset.resource, zoomButton.dataset.id);
+        zoomButton.disabled = item.localisable === false || !canZoom(tronconIds, zoomButton.dataset.resource, zoomButton.dataset.id);
       });
       updateSelectionSummary();
     }
@@ -223,7 +223,7 @@
       name.dataset.objectId = String(item.id);
       name.dataset.objectResource = resource;
       name.textContent = label(item);
-      name.title = name.textContent;
+      name.title = "Sélectionner " + name.textContent;
       let consultation = null;
       if (navigationOnly) {
         const icon = document.createElement("span");
@@ -266,9 +266,10 @@
         onZoom(kind, item, tronconIds, resource);
       });
       actions.append(visibility, zoom);
-      if (!navigationOnly) controls.push({ input: visibility, zoomButton: zoom, tronconIds });
+      visibility.hidden = navigationOnly;
+      controls.push({ input: visibility, zoomButton: zoom, tronconIds, item });
       row.append(toggle, name);
-      if (!navigationOnly) row.append(actions);
+      row.append(actions);
       node.append(row);
       if (consultation) node.append(consultation);
       if (!children.length) {
@@ -334,8 +335,8 @@
           { navigationOnly: true, resource: "amenagements_hydrauliques" }));
       }
       for (const [key,title,kind,children] of [
-        ["cours_eau","Réseau hydrographique","Cours d’eau",[["sections","Section","ah_sections"],["reperes","Repère","digues_reperes"]]],
-        ["sites_terrestres","Milieux terrestres","Site terrestre",[]]
+        ["cours_eau","Hydrographie","Cours d’eau",[["sections","Section","ah_sections"],["reperes","Repère","digues_reperes"]]],
+        ["sites_terrestres","Sites terrestres","Site terrestre",[]]
       ]) {
         if (!data[key]) continue;
         const group=branch(title);
@@ -504,6 +505,20 @@
         ++loadSequence; ++selectSequence; loadingPromise=null; loaded=false; selected=null;
         selectedButton=null; controls=[]; data={systemes:[]}; hiddenTronconIds.clear();
         tree.replaceChildren(); selectionSummary?.replaceChildren(); loading.textContent="";
+      },
+      focusResource(resource, id) {
+        const aliases = {amenagements_hydrauliques:"ah", zones_stockage:"ah_stockage"};
+        const match = button => (aliases[button.dataset.objectResource] || button.dataset.objectResource) === resource
+          && button.dataset.objectId === String(id);
+        if (selectedButton?.isConnected && match(selectedButton)) return;
+        const button = [...tree.querySelectorAll(".tree-name")].find(match);
+        if (button) this.focusObject(button);
+        else {
+          selectedButton?.classList.remove("selected");
+          selectedButton?.removeAttribute("aria-current");
+          selectedButton = selected = null;
+          updateSelectionSummary();
+        }
       },
       focusObject(button) {
         const next = selectionViews.get(button);

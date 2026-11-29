@@ -2,6 +2,8 @@
 
 Le shell affiche les outils techniques publics dès son ouverture. Une session admise donne accès à la légende, au panneau Patrimoine, à la recherche depuis l’icône de l’en-tête et au filtre communal. La sélection d’un système cadre et surligne ses descendants. Un repère conserve sa propre fiche et un lien vers sa digue. La structure des menus, le détail des symboles et les limites de volume sont illustrés dans le [rapport de recette](../audits/GEMAPI-INIT-07B.md).
 
+Les contrôles Fonds de carte et Légende occupent la barre d’actions de la carte. Dans Créer, les huit familles regroupent les commandes admises par la session. Le repère se crée dans le parcours de sa digue. Les entrées du panneau Patrimoine suivent leurs relations effectives. La fiche et l’arbre utilisent `localisable` pour proposer le cadrage d’une géométrie disponible, y compris celle des descendants d’un système, d’une digue ou d’un aménagement. Un objet sans emprise reste sélectionnable. Le catalogue des désordres part de la sélection du système, de la digue, du tronçon ou de l’aménagement. Il fonctionne depuis Carte et Base sans cadrage préalable.
+
 ## Du gestionnaire hérité au gestionnaire proposé
 
 | Avant dans Carte | Décision | Après proposé |

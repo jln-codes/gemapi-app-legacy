@@ -127,8 +127,10 @@
     documentTarget = globalThis.document,
     urlApi = globalThis.URL,
     fallback = "document.pdf",
+    isCurrent = () => true,
   } = {}) {
     const blob = await response.blob();
+    if (!isCurrent()) return;
     const filename = downloadName(response, fallback);
     const objectUrl = urlApi.createObjectURL(blob);
     const link = documentTarget.createElement("a");
@@ -207,6 +209,7 @@
     button,
     status,
     getScope,
+    getContext = () => true,
     fetchImpl = (...args) => (globalThis.BusinessRuntime?.fetch || fetch)(...args),
     isOffline = defaultIsOffline,
     documentTarget = globalThis.document,
@@ -219,9 +222,11 @@
       if (pending) return false;
       onInvoke();
       const scope = getScope?.();
-      const endpoint = catalogueEndpoint(scope?.kind, scope?.item?.id);
+      const context = getContext();
+      const kinds = {systemes:"Système d'endiguement", digues:"Digue", troncons:"Tronçon", ah:"Aménagement hydraulique", amenagements_hydrauliques:"Aménagement hydraulique"};
+      const endpoint = catalogueEndpoint(scope?.resource ? kinds[scope.resource] : scope?.kind, scope?.item?.id);
       if (!endpoint) {
-        setStatus(status, NO_SELECTION_MESSAGE, true);
+        setStatus(status, scope ? "Le catalogue ne couvre pas cette famille de patrimoine." : NO_SELECTION_MESSAGE, true);
         return false;
       }
       pending = true;
@@ -236,6 +241,7 @@
           throw await responseError(metadata, "Catalogue indisponible.");
         }
         const payload = await metadata.json();
+        if (context !== getContext()) return false;
         if (!Number(payload?.entry_count)) {
           setStatus(status, "Aucun désordre dans ce périmètre.");
           return false;
@@ -251,15 +257,18 @@
           documentTarget,
           urlApi,
           fallback: "catalogue-desordres.pdf",
+          isCurrent: () => context === getContext(),
         });
+        if (context !== getContext()) return false;
         setStatus(status, `Catalogue téléchargé : ${filename}`);
         return true;
       } catch (error) {
-        setStatus(status, reportErrorMessage(error), true);
+        if (context === getContext()) setStatus(status, reportErrorMessage(error), true);
         return false;
       } finally {
         pending = false;
         setBusy(button, false);
+        if (!getContext()) button.disabled = true;
       }
     }
 

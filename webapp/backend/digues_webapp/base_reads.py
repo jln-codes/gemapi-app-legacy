@@ -13,7 +13,7 @@ GROUPS = {
     "Hydrographie": ("cours_eau",),
     "Systèmes d’endiguement": ("systemes", "digues", "troncons"),
     "Aménagements hydrauliques": ("ah", "ah_ouvrage", "ah_stockage", "ah_sections"),
-    "Milieux terrestres": ("sites_terrestres",),
+    "Sites terrestres": ("sites_terrestres",),
     "Éléments patrimoniaux": ("vegetation", "mobilier", "cheminements"),
     "Ouvrages et équipements": ("ouvrages_hydrauliques", "ouvrages_particuliers", "equipements_mesure"),
     "Interventions": ("prestations",),

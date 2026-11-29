@@ -86,7 +86,7 @@ for (const [view, width, height] of [
           q === "(display-mode: standalone)" ? { matches: true, addEventListener() {} } : match(q);
       });
     await page.goto("/" + view);
-    await expect(page.locator("#session-login")).toBeVisible();
+    await expect(page.getByRole("button", {name:"Connexion",exact:true})).toBeVisible();
     const priv = page.locator(view === "carte" ? "#toggle-map-search" : "#show-statistics");
     await expect(priv).toBeDisabled();
     await capture(page, name + "-public");
@@ -94,7 +94,7 @@ for (const [view, width, height] of [
     await login(page);
     if (view === "base") await page.goto("/base");
     await expect(priv).toBeEnabled({ timeout: 25000 });
-    await expect(page.locator("#session-logout")).toBeVisible();
+    await expect(page.getByRole("button", {name:"Déconnexion",exact:true})).toBeVisible();
     expect(await layout(page)).toEqual(original);
     await capture(page, name + "-connecte");
     await menu(page, "#toggle-tools-menu", "#tools-menu-list", name + "-outils");
@@ -116,9 +116,9 @@ for (const [view, width, height] of [
       await expect(page.locator("#field-lock")).toBeVisible();
       await page.locator("#close-offline-consultation-modal").click();
     }
-    await page.locator("#session-logout").click();
+    await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
     await expect(priv).toBeDisabled();
-    await expect(page.locator("#session-login")).toBeVisible();
+    await expect(page.getByRole("button", {name:"Connexion",exact:true})).toBeVisible();
     expect(await layout(page)).toEqual(original);
     await capture(page, name + "-deconnecte");
     let baseTab;
@@ -127,7 +127,7 @@ for (const [view, width, height] of [
       await baseTab.goto("/base");
     }
     await context.setOffline(true);
-    await expect(page.locator("#session-login")).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByRole("button", {name:"Connexion",exact:true})).toBeDisabled();
     expect(await layout(page)).toEqual(original);
     await capture(page, name + "-hors-ligne");
     if (view === "carte") {
@@ -136,7 +136,7 @@ for (const [view, width, height] of [
       await expect(page.locator("#field-code")).toBeVisible();
       await capture(page, name + "-dossier-verrouille");
       if (baseTab) {
-        await expect(baseTab.locator("#session-login")).toHaveAttribute("aria-disabled", "true");
+        await expect(baseTab.getByRole("button", {name:"Connexion",exact:true})).toBeDisabled();
         await expect(baseTab.locator("#app-workspace")).toBeHidden();
         await capture(baseTab, "apres-base-dossier-carte-verrouille");
       }
@@ -171,7 +171,7 @@ test("expiration PostgreSQL et en-tête", async ({ page, context }) => {
   for (const [i, tab] of [page, base].entries()) {
     await tab.bringToFront();
     await tab.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
-    await expect(tab.locator("#session-login")).toBeVisible();
+    await expect(tab.getByRole("button", {name:"Connexion",exact:true})).toBeVisible();
     await expect(tab.locator(i ? "#show-statistics" : "#toggle-map-search")).toBeDisabled();
     expect(await layout(tab)).toEqual(snapshots[i]);
     const view = i ? "base" : "carte";

@@ -10,11 +10,13 @@ FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 
 class EntityNavigationTest(unittest.TestCase):
     def test_navigation_starts_after_all_business_editors_have_registered(self):
-        bootstrap = (FRONTEND / 'js/business-bootstrap.js').read_text()
-        map_script = (FRONTEND / 'js/map.js').read_text()
-        self.assertNotIn('void MapEntityNavigation.start();', map_script)
-        self.assertGreater(bootstrap.index('root.MapEntityNavigation?.start()'),
-                           bootstrap.index('placeholder.replaceWith(script)'))
+        page = (FRONTEND / 'map.html').read_text()
+        scripts = ['map-editing.js', 'entity-navigation.js', 'map-consultation.js', 'technical-shell.js']
+        offsets = [page.index(f'<script src="/static/js/{name}"') for name in scripts]
+        self.assertEqual(offsets, sorted(offsets))
+        consultation = (FRONTEND / 'js/map-consultation.js').read_text()
+        self.assertLess(consultation.index('MapEditing.mount('), consultation.index('if(await formEditor.resume())'))
+        self.assertLess(consultation.index('if(await formEditor.resume())'), consultation.index('await inspect(family,id)'))
 
     def test_url_selection_uses_canonical_category_without_changing_technical_resources(self):
         script = (FRONTEND / 'js/map.js').read_text()
@@ -62,7 +64,7 @@ function beginAppStatus(scope,level,message){assert.equal(level,'error');reporte
                     .split("const initialMapViewport", 1)[0])
         program = source + """
 const assert = require('node:assert/strict');
-assert.deepEqual(mapViewportFromUrl('?base=cabbalr1&lat=43.62&lon=4.71&zoom=16'),
+assert.deepEqual(mapViewportFromUrl('?lang=fr&lat=43.62&lon=4.71&zoom=16'),
   {latitude:43.62,longitude:4.71,zoom:16});
 assert.equal(mapViewportFromUrl('?lat=95&lon=4.71&zoom=16'),null);
 """
@@ -74,23 +76,23 @@ assert.equal(mapViewportFromUrl('?lat=95&lon=4.71&zoom=16'),null);
 const assert = require('node:assert/strict');
 const N = require({json.dumps(str(module))});
 const id = '00000000-0000-4000-8000-000000000701';
-const href = '/carte?base=cabbalr1&lat=43.62&lon=4.71&zoom=16&entity=vegetation&id='+id;
+const href = '/carte?lang=fr&lat=43.62&lon=4.71&zoom=16&entity=vegetation&id='+id;
 const position = {{lat:43.62,lon:4.71,zoom:16}};
 const selected = {{entityClass:'vegetation',id}};
 assert.equal(N.fromSearch(href.split('?')[1]).id,id);
-assert.equal(N.automaticUrl(href,{{view:'map',mode:'minimal',position,selected}}),'/carte?base=cabbalr1');
+assert.equal(N.automaticUrl(href,{{view:'map',mode:'minimal',position,selected}}),'/carte?lang=fr');
 assert.equal(N.automaticUrl(href,{{view:'map',mode:'position',position,selected}}),
-  '/carte?base=cabbalr1&lat=43.620000&lon=4.710000&zoom=16');
+  '/carte?lang=fr&lat=43.620000&lon=4.710000&zoom=16');
 assert.equal(N.automaticUrl(href,{{view:'map',mode:'object',position,selected}}),
-  '/carte?base=cabbalr1&lat=43.620000&lon=4.710000&zoom=16&entity=vegetation&id='+id);
+  '/carte?lang=fr&lat=43.620000&lon=4.710000&zoom=16&entity=vegetation&id='+id);
 assert.equal(N.automaticUrl(href,{{view:'map',mode:'object',selected}}),
-  '/carte?base=cabbalr1&entity=vegetation&id='+id);
-assert.equal(N.automaticUrl('/base?base=cabbalr1&lat=2&entity=vegetation&id='+id,
-  {{view:'data',mode:'object',position,selected}}),'/base?base=cabbalr1&entity=vegetation&id='+id);
-assert.equal(N.automaticUrl(href,{{view:'map',mode:'object',position,selected:{{entityClass:'desordres',id}}}}),
-  '/carte?base=cabbalr1&lat=43.620000&lon=4.710000&zoom=16');
-assert.equal(N.automaticUrl('/base?base=cabbalr1&entity=vegetation',{{view:'data',mode:'minimal'}}),
-  '/base?base=cabbalr1');
+  '/carte?lang=fr&entity=vegetation&id='+id);
+assert.equal(N.automaticUrl('/base?lang=fr&lat=2&entity=vegetation&id='+id,
+  {{view:'data',mode:'object',position,selected}}),'/base?lang=fr&entity=vegetation&id='+id);
+assert.equal(N.automaticUrl(href,{{view:'map',mode:'object',position,selected:{{entityClass:'inconnue',id}}}}),
+  '/carte?lang=fr&lat=43.620000&lon=4.710000&zoom=16');
+assert.equal(N.automaticUrl('/base?lang=fr&entity=vegetation',{{view:'data',mode:'minimal'}}),
+  '/base?lang=fr');
 """
         subprocess.run(["node", "-e", program], check=True, timeout=30, capture_output=True, text=True)
 
@@ -102,9 +104,9 @@ assert.equal(N.automaticUrl('/base?base=cabbalr1&entity=vegetation',{{view:'data
         program = f"""
 const Navigation = require({json.dumps(str(module))});
 const id = '00000000-0000-4000-8000-000000000701';
-const runtime = {{pageUrl(path) {{ return path + '?base=cabbalr1'; }}}};
+const runtime = {{pageUrl(path) {{ return path + '?lang=fr'; }}}};
 const urls = Navigation.ENTITY_CLASSES.map(entityClass => Navigation.mapUrl(entityClass, id, {{runtime, origin:'https://example.test'}}));
-const parsed = Navigation.fromSearch('?base=x&entity=vegetation&id=' + id);
+const parsed = Navigation.fromSearch('?lang=fr&entity=vegetation&id=' + id);
 const errors = [];
 for (const search of ['?entity=vegetation', '?entity=unknown&id=' + id, '?entity=vegetation&id=no']) {{
   try {{ Navigation.fromSearch(search); }} catch (error) {{ errors.push(error.message); }}
@@ -112,8 +114,12 @@ for (const search of ['?entity=vegetation', '?entity=unknown&id=' + id, '?entity
 process.stdout.write(JSON.stringify({{classes:Navigation.ENTITY_CLASSES, urls, parsed, errors}}));
 """
         result = json.loads(subprocess.check_output([node, "-e", program], text=True))
-        self.assertEqual(len(result["classes"]), 14)
-        self.assertEqual(len(set(result["classes"])), 14)
+        active = set("communes cours_eau systemes digues digues_reperes troncons ah ah_ouvrage ah_stockage ah_sections "
+                     "sites_terrestres vegetation mobilier cheminements ouvrages_hydrauliques ouvrages_particuliers "
+                     "equipements_mesure prestations desordres observations photos".split())
+        heritage = {"troncons_lit", "elements_morphologiques_lit", "reseaux_techniques",
+                    "amenagements_hydrauliques", "zones_stockage"}
+        self.assertCountEqual(result["classes"], active | heritage)
         self.assertIn("systemes", result["classes"])
         self.assertIn("digues", result["classes"])
         self.assertIn("zones_stockage", result["classes"])
@@ -127,7 +133,7 @@ process.stdout.write(JSON.stringify({{classes:Navigation.ENTITY_CLASSES, urls, p
         for entity_class, url in zip(result["classes"], result["urls"]):
             self.assertEqual(
                 url,
-                "/carte?base=cabbalr1"
+                "/carte?lang=fr"
                 f"&entity={entity_class}&id=00000000-0000-4000-8000-000000000701",
             )
         self.assertEqual(len(result["errors"]), 3)

@@ -58,7 +58,7 @@ class DataViewTest(unittest.TestCase):
         )[0]
         self.assertLess(actions.index('id="toggle-map-search"'), actions.index('${interfaceToggle(interfaceType, config)}'))
         self.assertLess(actions.index('${interfaceToggle(interfaceType, config)}'), actions.index('id="network-status"'))
-        self.assertIn('id="session-logout"', navigation)
+        self.assertIn('id="session-account"', navigation)
         group_rule = self.app_css.split(".header-navigation", 1)[1].split(
             "}", 1
         )[0]

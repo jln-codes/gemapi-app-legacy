@@ -141,6 +141,12 @@
             >
           </div>
           <div class="map-action-buttons">
+            <button id="open-technical-basemaps" class="map-directions-button map-display-control" type="button" title="Fonds de carte" aria-label="Fonds de carte" aria-expanded="false" aria-controls="pwa-settings-panel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15"/></svg>
+            </button>
+            <button id="toggle-map-legend" class="map-directions-button map-display-control" type="button" title="Légende" aria-label="Légende" aria-expanded="false" aria-controls="map-legend" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-5 9 5-9 5z M3 12l9 5 9-5 M3 17l9 5 9-5"/></svg>
+            </button>
             <button id="open-directions" hidden class="map-directions-button" type="button"
               title="Ouvrir Waze vers le centre de la carte" aria-label="Ouvrir Waze vers le centre de la carte" hidden>
               <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"
@@ -594,6 +600,9 @@
     <script src="/static/js/field-vault.js"></script>
     <script src="/static/js/field-operations.js"></script>
     <script src="/static/js/field-terrain.js"></script>
+    <script src="/static/js/base-access.js"></script>
+    <script src="/static/js/disorder-reports.js"></script>
+    <script src="/static/js/entity-navigation.js"></script>
     <script src="/static/js/map-consultation.js"></script>
     <script src="/static/js/technical-shell.js"></script>
   </body>

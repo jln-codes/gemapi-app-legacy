@@ -10,7 +10,9 @@ module.exports = defineConfig({
   testDir: "./tests/e2e",
   timeout: 120_000,
   testMatch: "gemapi-*.spec.js",
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: process.env.GEMAPI_TEST_BROWSER === "firefox"
+    ? [{ name:"firefox", use:{...devices["Desktop Firefox"], launchOptions:{executablePath:process.env.GEMAPI_FIREFOX_BIN}} }]
+    : [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   use: { baseURL,
     launchOptions: process.env.GEMAPI_TEST_TLS_PIN
       ? {args: ["--ignore-certificate-errors-spki-list=" + process.env.GEMAPI_TEST_TLS_PIN]} : {},

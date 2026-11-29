@@ -1,9 +1,9 @@
 // La session PostgreSQL gouverne les échanges réseau. Le dossier personnel se déverrouille localement.
 (() => {
   "use strict";
-  const button = document.querySelector("#session-logout");
+  const button = document.querySelector("#session-account");
   if (!button) return;
-  const loginLink = document.querySelector("#session-login");
+  const notice = document.querySelector(".technical-access-status");
   const status = document.querySelector("#status");
   const channel = new BroadcastChannel("gemapi-session");
   let identity = null;
@@ -13,14 +13,15 @@
   let activityInterval = 30000;
   const options = {credentials: "same-origin", cache: "no-store"};
 
-  function showAccountAction(connected) {
-    button.hidden = !connected;
-    loginLink.hidden = connected;
-    loginLink.setAttribute("aria-disabled", String(!navigator.onLine));
-    if (navigator.onLine) loginLink.setAttribute("href", "/");
-    else loginLink.removeAttribute("href");
+  function showAccountAction(state) {
+    button.dataset.state = state;
+    const pending = state === "checking";
+    button.textContent = pending ? "…" : state === "authenticated" ? "Déconnexion" : "Connexion";
+    button.setAttribute("aria-label", pending ? "Vérification de la session" : button.textContent);
+    button.disabled = pending || !navigator.onLine;
+    if (notice) notice.hidden = state !== "anonymous";
   }
-  function clear() {
+  function clear(state = "checking") {
     if(identity) window.dispatchEvent(new Event("gemapi:suspend-edition"));
     generation++;
     clearTimeout(retry);
@@ -29,7 +30,7 @@
     document.querySelector("#map-selection-return")?.remove();
     identity = null;
     lastActivity = 0;
-    showAccountAction(false);
+    showAccountAction(state);
     window.BusinessRuntime?.stop();
     window.dispatchEvent(new CustomEvent("gemapi:session", {detail:null}));
   }
@@ -54,7 +55,7 @@
         window.InterPageBus = bus;
         if (source === "data" && bus) {
           bus.subscribe("map-selection", item => {
-            if (!item || typeof item.libelle !== "string") return;
+            if (!window.HeritageSelectionSync?.readPreference() || typeof item?.libelle !== "string") return;
             let control = document.querySelector("#map-selection-return");
             if (!control) {
               control = document.createElement("button");
@@ -69,9 +70,9 @@
         window.dispatchEvent(new CustomEvent("gemapi:session", {detail:next}));
       }
       activityInterval = Number(res.headers.get("X-Gemapi-Activity-Interval")) || 30000;
-      showAccountAction(Boolean(identity));
+      showAccountAction(identity ? "authenticated" : [401,403].includes(res.status) ? "anonymous" : "checking");
     } catch {
-      if (generation === captured) clear();
+      if (generation === captured) clear(navigator.onLine ? "checking" : "offline");
     }
   }
   function submit(path) {
@@ -85,15 +86,19 @@
     try {
       const res = await submit("activity");
       if (!res.ok && captured === generation) await refresh();
-    } catch { if (generation === captured) clear(); }
+    } catch { if (generation === captured) clear(navigator.onLine ? "checking" : "offline"); }
   }
   button.addEventListener("click", async () => {
-    if (!identity) return;
+    if (!identity) {
+      if (button.dataset.state === "anonymous" && navigator.onLine)
+        location.assign(location.pathname === "/base" ? "/?retour=base" : "/");
+      return;
+    }
     button.disabled = true;
     try {
       const res = await submit("logout");
       if (res.ok) {
-        clear();
+        clear("anonymous");
         channel.postMessage("changed");
         history.replaceState(null, "", location.pathname);
       } else {
@@ -101,13 +106,13 @@
         status.textContent = "La session a changé. Vérifiez la déconnexion.";
       }
     } catch { status.textContent = "Déconnexion non confirmée. Réessayez en ligne."; }
-    finally { button.disabled = false; }
+    finally { showAccountAction(button.dataset.state); }
   });
   channel.onmessage = () => { clear(); void refresh(); };
-  addEventListener("pagehide", clear);
+  addEventListener("pagehide", () => clear());
   addEventListener("gemapi:access-lost", () => { clear(); void refresh(); });
   setInterval(() => { if (identity && !document.hidden) void refresh(); }, 30000);
-  addEventListener("offline", clear);
+  addEventListener("offline", () => clear("offline"));
   addEventListener("online", refresh);
   addEventListener("DOMContentLoaded", refresh);
   addEventListener("pageshow", refresh);

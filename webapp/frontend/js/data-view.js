@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const $ = selector => document.querySelector(selector);
-  const main = $("main"), workspace = $("#app-workspace"), notice = $(".technical-access-status");
+  const main = $("main"), workspace = $("#app-workspace");
   const statistics = $("#data-statistics-view"), detailPanel = $("#data-entity-detail");
   const statsButton = $("#show-statistics"), viewsButton = $("#toggle-views");
   const toolsButton = $("#toggle-tools-menu"), toolsMenu = $("#tools-menu-list");
@@ -15,7 +15,7 @@
   function saveSetting(key,value) {
     try { localStorage.setItem(key,value); } catch { /* Session courante en mémoire. */ }
   }
-  let account, preferenceKey, central = "statistics", scope, selected, photoUrl, focusedRow;
+  let account, preferenceKey, central = "statistics", scope, selected, remoteSelection, photoUrl, focusedRow;
   const {request,json} = BaseAccess;
   const prefs = {
     load() { try { return JSON.parse(localStorage.getItem(preferenceKey) || "null"); } catch { return null; } },
@@ -64,7 +64,7 @@
         format:typeof value === "boolean" ? "boolean" : name.startsWith("date_") ? "date" : "text"});
     }
     return {resource:key,id, definition:def,payload:data,values,fields,links,relations:{},errors:[],
-      title:data.libelle,subtitle:def.group || "Consultation",map:Boolean(data.geometry) || ["digues","systemes","ah"].includes(key)};
+      title:data.libelle,subtitle:def.group || "Consultation",map:data.localisable};
   }
   function extensions(view,item,navigate,isCurrent) {
     const {resource:key,id,payload} = item;
@@ -91,7 +91,7 @@
         const block = view.slot(row.liens.join("-"),row.liens.join(" · "));
         const entry = view.node("div","base-relation");
         entry.append(view.button(definitions[row.famille].label+" · "+row.libelle,() => navigate(row.famille,row.id)));
-        if (!item.map && row.liens.includes("Parent direct"))
+        if (!item.map && (row.liens.includes("Parent direct") || row.liens.includes("Association explicite")))
           entry.append(view.button("Localiser le rattachement",() => locate(row.famille,row.id)));
         block.append(entry);
       }
@@ -137,15 +137,23 @@
     },
     repository:{read}, readExtensions:extensions, onLocate:locate,
     getSource:() => central, onShow:() => { revokePhoto(); setMode("detail"); },
-    onReady:({entityClass:key,entityId:id}) => { selected = {key,id}; syncUrl(); },
+    onReady:({entityClass:key,entityId:id}) => {
+      selected = {key,id};
+      scope = {resource:key,item:{id}};
+      heritage.focusResource(key,id);
+      syncUrl();
+      const received = remoteSelection?.famille === key && remoteSelection.id === id;
+      if (selectionSync.checked && !received) window.InterPageBus?.publish("base-selection",{famille:key,id});
+    },
     onClose:({source}) => { revokePhoto(); selected = null; syncUrl(); setMode(source);
       if (focusedRow) workspace.querySelector(`button[data-entity-id="${CSS.escape(focusedRow)}"]`)?.focus(); },
   });
   const heritage = HeritagePanel.createController({
+    onDataChange:() => { if (selected) heritage.focusResource(selected.key,selected.id); },
     fetchJson:json, canZoom:() => Boolean(account), onZoom:(_kind,item,_ids,key) => locate(canonical(key),item.id),
     onSelection:async (s,{origin}) => {
-      scope = s;
       if (origin !== "restore") return detail.open(canonical(s.resource),s.item.id);
+      if (!selected) scope = s;
       return true;
     },
     onVisibilityChange:(ids,s,{origin}) => {
@@ -159,7 +167,7 @@
   },onChange:(state,mode) => {main.dataset.layout=mode; main.classList.toggle("heritage-open",state.heritage);}});
   new ResizeObserver(() => navigation.setLayout(workspace.clientWidth,innerHeight)).observe(workspace);
   DisorderReports.createCatalogueController({button:$('[data-tool-action=disorder-catalogue]'),status,
-    getScope:() => scope,fetchImpl:request,onInvoke:() => navigation.close("tools")});
+    getScope:() => selected ? {resource:selected.key,item:selected} : scope, getContext:() => account?.context,fetchImpl:request,onInvoke:() => navigation.close("tools")});
   function openMode(mode) { if (central === "detail") detail.close(); setMode(mode); }
   statsButton.onclick = () => openMode("statistics");
   viewsButton.onclick = () => openMode(central === "views" ? "statistics" : "views");
@@ -169,12 +177,30 @@
   newTab.checked = loadSetting("digues-app:interface-open-new-tab-enabled") !== "false";
   newTab.onchange = () => saveSetting("digues-app:interface-open-new-tab-enabled",String(newTab.checked));
   selectionSync.checked = HeritageSelectionSync.readPreference();
-  selectionSync.onchange = () => HeritageSelectionSync.writePreference(selectionSync.checked);
+  selectionSync.onchange = () => {
+    HeritageSelectionSync.writePreference(selectionSync.checked);
+    if (!selectionSync.checked) $("#map-selection-return")?.remove();
+    if (selectionSync.checked && account) {
+      window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE,heritage.getSelection());
+      if (selected) window.InterPageBus?.publish("base-selection",{famille:selected.key,id:selected.id});
+    }
+  };
+  addEventListener("storage", event => {
+    if (event.key === HeritageSelectionSync.PREFERENCE_KEY) {
+      selectionSync.checked = HeritageSelectionSync.readPreference();
+      if (!selectionSync.checked) $("#map-selection-return")?.remove();
+    }
+    if (event.key === "digues-app:interface-open-new-tab-enabled") newTab.checked = event.newValue !== "false";
+    if (account && event.key === preferenceKey+":url") {
+      urlMode.value = event.newValue || "position";
+      syncUrl();
+    }
+  });
   urlMode.closest("label").hidden = false;
   urlMode.onchange = () => { saveSetting(preferenceKey+":url",urlMode.value); syncUrl(); };
   $(".view-switcher").onclick = e => {
-    if (!account) return;
-    if (selected) { e.preventDefault(); locate(selected.key,selected.id); }
+    if (!account || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (selected && selectionSync.checked) { e.preventDefault(); locate(selected.key,selected.id); }
     else if (newTab.checked) { e.preventDefault(); window.open("/carte","gemapi-carte")?.focus(); }
   };
   const communeInput = $("#view-filters [name=commune]"), communeList = $("#view-communes");
@@ -208,10 +234,11 @@
   function reset() {
     statsCatalog=null;++statsGeneration;
     clearTimeout(communeTimer); communeList.replaceChildren();
-    account=null; preferenceKey=null; BaseAccess.reset(null); selected=scope=null;
+    account=null; preferenceKey=null; BaseAccess.reset(null); selected=scope=remoteSelection=null;
     focusedRow=null; revokePhoto(); privateControls.forEach(c => c.disabled=true);
     $(".settings-menu").open=false;
-    notice.hidden=false; workspace.hidden=true;
+    urlMode.value="position";
+    workspace.hidden=true;
     navigation.close("heritage"); navigation.close("tools");
     if (detail.getState().open) detail.close({force:true});
     heritage.reset(); builder.reset(); setMode("statistics");
@@ -239,7 +266,7 @@
       definitions[item.famille]={label:item.titre,fiche:item.fiche,sections:BaseDetailRegistry.SECTIONS,
         group:catalog.roots.find(r=>r.id===item.famille)?.group,labels:Object.fromEntries((table?.fields || []).map(f=>[f.id,f.label]))};
     }
-    privateControls.forEach(c=>c.disabled=false); notice.hidden=true; workspace.hidden=false;
+    privateControls.forEach(c=>c.disabled=false); workspace.hidden=false;
     const bus=window.InterPageBus;
     bus?.subscribe(HeritageSelectionSync.EVENT_TYPE,s=>{ if (selectionSync.checked) void heritage.applySelection(s); });
     bus?.subscribe("edition-validee",item=>{
@@ -248,8 +275,12 @@
       if (!heritage.panel.hidden) void heritage.reload();
       void refreshStatistics();
     });
-    bus?.subscribe("map-selection",s=>{
-      if (selectionSync.checked && definitions[s?.famille] && central !== "detail") void detail.open(s.famille,s.id);
+    bus?.subscribe("map-selection",async item=>{
+      if (!selectionSync.checked || detail.getState().editing || !definitions[item?.famille]) return;
+      if (item.famille === selected?.key && item.id === selected?.id) return;
+      remoteSelection = item;
+      try { await detail.open(item.famille,item.id); }
+      finally { if (remoteSelection === item) remoteSelection = null; }
     });
     let link;
     try { link=EntityNavigation.fromSearch(location.search); } catch { status.textContent="Lien de consultation invalide."; }

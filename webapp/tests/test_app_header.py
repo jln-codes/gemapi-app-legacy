@@ -145,13 +145,16 @@ assert.throws(() => Header.createController({ header, interfaceType: "admin" }),
 header.parentElement = { hasAttribute: name => name === "data-technical-shell" };
 for (const page of ["map", "data"]) {
   Header.render(header, page);
-  assert.match(header.innerHTML, /<a[^>]*id="session-login" role="link" href="\/">Connexion</);
-  assert.match(header.innerHTML, /<button[^>]*id="session-logout" hidden>Déconnexion</);
+  assert.match(header.innerHTML, /<button[^>]*id="session-account"[^>]*disabled/);
+  assert.equal((header.innerHTML.match(/id="session-account"/g) || []).length, 1);
   assert.doesNotMatch(header.innerHTML, /open-business-session|href="\/diagnostics"/);
   assert.match(header.innerHTML, /data-tool-action="disorder-catalogue"/);
   if (page === "map") assert.doesNotMatch(header.innerHTML, /data-create-type="reseau-technique"/);
   if (page === "data") assert.match(header.innerHTML, /class="base-commands">/);
-  assert.equal(header.innerHTML.includes('id="open-technical-basemaps"'), page === "map");
+  assert.doesNotMatch(header.innerHTML, /id="open-technical-basemaps"|id="toggle-map-legend"/);
+  const mapPage = require("node:fs").readFileSync("webapp/frontend/map.html","utf8");
+  assert.match(mapPage, /id="open-technical-basemaps"[^>]*aria-controls="pwa-settings-panel"/);
+  assert.match(mapPage, /id="toggle-map-legend"[^>]*aria-controls="map-legend"/);
 }
 '''], check=True)
 

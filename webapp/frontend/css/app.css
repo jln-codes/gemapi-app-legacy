@@ -4816,7 +4816,7 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 
 .base-commands .menu-button:disabled { opacity: .65; cursor: default; }
 
-#session-login, #session-logout {
+#session-account {
   box-sizing: border-box;
   flex: none;
   inline-size: calc(11ch + 1.6rem);
@@ -4824,7 +4824,7 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
   text-decoration: none;
 }
 .app-header .menu-button:disabled, .app-header .header-action:disabled,
-.app-header .tools-menu-list button:disabled, .app-header .heritage-tab:disabled, #session-login[aria-disabled="true"] {
+.app-header .tools-menu-list button:disabled, .app-header .heritage-tab:disabled {
   opacity: .65;
   cursor: default;
 }
@@ -4836,3 +4836,9 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
   max-width: calc(100vw - 1.5rem);
   z-index: 1000;
 }
+
+.map-action-buttons .map-display-control { display: flex; }
+.map-display-control:disabled { opacity: .65; cursor: default; }
+.map-display-control[aria-expanded="true"] { background: var(--app-green-dark); }
+.create-menu-list summary { cursor: pointer; font-weight: 650; padding: .55rem .75rem; }
+.create-menu-list details button { display: block; width: 100%; padding-left: 1.6rem; }

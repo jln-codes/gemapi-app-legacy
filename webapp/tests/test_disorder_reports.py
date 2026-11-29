@@ -191,6 +191,29 @@ process.stdout.write(JSON.stringify({ requests, downloads, invoked, during,
         self.assertIsNone(result["busy"])
         self.assertEqual(result["busyLabelRestored"], "Outils")
 
+    def test_catalogue_discards_pdf_if_the_session_changes_during_download(self):
+        result = run_scenario(r"""
+const { documentTarget, downloads, urlApi } = downloadDocument();
+let context = "session-a";
+const seen = [];
+const controller = Reports.createCatalogueController({
+  button:element("button"), status:statusElement([]), documentTarget, urlApi,
+  getScope:() => ({resource:"systemes",item:{id:"se-1"}}),
+  getContext:() => context,
+  fetchImpl:async url => {
+    seen.push(url);
+    if (!url.endsWith("/pdf")) return response({json:{entry_count:1}});
+    return {...response(), blob:async () => {context="session-b"; return new Blob(["pdf"]);}};
+  },
+});
+const completed = await controller.run();
+process.stdout.write(JSON.stringify({seen, downloads, completed}));
+""")
+        self.assertEqual(result["seen"], ["/api/systemes-endiguement/se-1/desordres/catalogue",
+                                         "/api/systemes-endiguement/se-1/desordres/catalogue/pdf"])
+        self.assertEqual(result["downloads"], [])
+        self.assertFalse(result["completed"])
+
     def test_empty_catalogue_never_requests_the_pdf(self):
         result = run_scenario(r'''
 const button = element("button", "Outils");
@@ -335,7 +358,10 @@ class DisorderReportsUiTest(unittest.TestCase):
         self.assertIn("createCatalogueController", self.data_view)
         self.assertIn("disorder-catalogue", self.data_view)
         self.assertIn('onSelection:async (s,{origin})', self.data_view)
-        self.assertIn("getScope:() => scope", self.data_view)
+        self.assertIn("getScope:() => selected ? {resource:selected.key,item:selected} : scope", self.data_view)
+        carte = (FRONTEND_DIRECTORY / "js/map-consultation.js").read_text()
+        self.assertIn("getScope:() => selectedObject", carte)
+        self.assertIn("DisorderReports.createCatalogueController", carte)
 
     def test_disorder_pdf_is_contextual_in_carte_and_base(self):
         markup = subprocess.check_output(["node", "webapp/tests/map-form-snapshot.cjs"],

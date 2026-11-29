@@ -233,7 +233,7 @@ ${technical ? "" : `
     if (!config) throw new TypeError("Interface inconnue");
     const technical = header.parentElement?.hasAttribute("data-technical-shell");
     const commands = technical ? (interfaceType === "map"
-      ? '<button id="open-technical-basemaps" type="button" class="menu-button" aria-expanded="false" aria-controls="pwa-settings-panel">Fonds de carte</button><button id="toggle-map-legend" class="menu-button" type="button" aria-controls="map-legend" aria-expanded="false" disabled>Légende</button>' + mapCommands(true)
+      ? mapCommands(true)
       : `<span class="base-commands">${dataCommands(true)}</span>`) : (interfaceType === "map" ? mapCommands() : dataCommands());
     header.innerHTML = `
       <div class="app-brand">
@@ -243,7 +243,7 @@ ${technical ? "" : `
         <div class="app-navigation-viewport">
           <nav class="main-navigation" aria-label="Navigation ${interfaceType === "map" ? "principale" : "Données"}">
             ${commands}
-            ${technical ? '<a class="menu-button" id="session-login" role="link" href="/">Connexion</a><button type="button" class="menu-button" id="session-logout" hidden>Déconnexion</button>' : ""}
+            ${technical ? '<button class="menu-button" id="session-account" type="button" disabled aria-label="Vérification de la session">…</button>' : ""}
             ${technical && interfaceType === "data" ? `<span class="base-settings">${settings()}</span>` : technical ? "" : settings()}
             <button ${technical ? "hidden" : ""} id="toggle-ai" type="button" class="menu-button"
               aria-controls="ai-panel" aria-expanded="false">Assistant IA</button>

@@ -81,7 +81,7 @@ test("statistiques, racines, filtres, sélection, exports, fiche et retour à la
   await page.locator("#data-entity-detail-back").click();
   await expect(page.locator("#view-filters [name=search]")).toHaveValue(searchText);
   await expect(rows.first().getByRole("button",{name:"Fiche",exact:true})).toBeFocused();
-  await page.locator("#session-logout").click();
+  await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
   expect(errors).toEqual([]);
 });
 test("arbre, catalogue, accès autonome au suivi et changement de compte",async({page,context})=>{
@@ -116,6 +116,6 @@ test("arbre, catalogue, accès autonome au suivi et changement de compte",async(
   const other=await context.newPage(); await openBase(other,"prestataire");
   await expect(page.locator(".base-photo-preview")).toHaveCount(0);
   await expect(page.locator("#data-view-result-body")).toBeEmpty();
-  await other.locator("#session-logout").click();
+  await other.getByRole("button", {name:"Déconnexion",exact:true}).click();
   await expect(page.getByText("Connectez-vous pour consulter le patrimoine.", {exact:true})).toBeVisible();
 });

@@ -24,6 +24,7 @@ test("Patrimoine crée dans Carte et modifie la même identité dans la fiche de
   page.on("pageerror", (error) => console.error("Erreur UI:", error.message));
   await login(page, "gestion");
   await page.locator("#toggle-create-menu").click();
+  await page.locator('details:has([data-create-type="systemes"]) > summary').click();
   await page.locator('[data-create-type="systemes"]').click();
   const form = page.locator("#terrain-edition");
   await form.locator('[name="libelle"]').fill("Système E2E");
@@ -51,6 +52,7 @@ test("Prestations et Consultation voient uniquement les commandes permises", asy
   await login(page, "prestataire");
   await page.locator("#toggle-create-menu").click();
   await expect(page.locator("#create-menu-list button")).toHaveCount(1);
+  await page.locator('details:has([data-create-type=prestations]) > summary').click();
   await page.locator("[data-create-type=prestations]").click();
   await expect(page.locator("#terrain-edition")).toBeVisible();
   await expect(page.locator("#terrain-edition [name=quantite]")).toBeVisible();
@@ -82,6 +84,7 @@ test("GPS simulé sur écran étroit et dessin surfacique dans le formulaire Car
   await login(page, "gestion");
   const form = page.locator("#terrain-edition");
   await page.locator("#toggle-create-menu").click();
+  await page.locator('details:has([data-create-type=desordres]) > summary').click();
   await page.locator("[data-create-type=desordres]").click();
   await form.locator("[name=designation]").fill("Position simulée");
   await form.getByRole("button", { name: "Utiliser ma position" }).click();
@@ -97,6 +100,7 @@ test("GPS simulé sur écran étroit et dessin surfacique dans le formulaire Car
   expect(point.coordinates[0]).toBeCloseTo(2.6, 5);
   await page.setViewportSize({ width: 1100, height: 850 });
   await page.locator("#toggle-create-menu").click();
+  await page.locator('details:has([data-create-type=sites_terrestres]) > summary').click();
   await page.locator("[data-create-type=sites_terrestres]").click();
   await form.locator("[name=nom]").fill("Site dessiné dans Chromium");
   await form.locator("[data-role=draw]").click();
@@ -120,11 +124,16 @@ test("GPS simulé sur écran étroit et dessin surfacique dans le formulaire Car
 test("Le formulaire rattache et restitue l’original d’une observation", async ({ page }) => {
   await login(page, "gestion");
   await page.locator("#toggle-create-menu").click();
+  await page.locator('details:has([data-create-type=photos]) > summary').click();
   await page.locator("[data-create-type=photos]").click();
   const form = page.locator("#terrain-edition"),
     parent = form.locator("[name=observation_id]");
-  await parent.focus();
-  await expect.poll(async () => parent.locator("option").count()).toBeGreaterThan(1);
+  const options = page.waitForResponse(response =>
+    new URL(response.url()).pathname === "/api/edition/photos/options/observation_id", { timeout:30000 });
+  await parent.click();
+  await page.keyboard.press("Escape");
+  expect((await options).status()).toBe(200);
+  await expect.poll(() => parent.locator("option").count(), {timeout:15000}).toBeGreaterThan(1);
   await parent.selectOption({ index: 1 });
   await form.locator("[name=designation]").fill("Photographie de qualification");
   await form.locator("[type=file]").setInputFiles("demo/photos/photo_4x3.jpg");
@@ -150,6 +159,7 @@ test("Une coupure conserve la saisie et l’original dans l’onglet du proprié
 }) => {
   await login(page, "gestion");
   await page.locator("#toggle-create-menu").click();
+  await page.locator('details:has([data-create-type=photos]) > summary').click();
   await page.locator("[data-create-type=photos]").click();
   const form = page.locator("#terrain-edition");
   await form.locator("[name=designation]").fill("Brouillon personnel interrompu");
