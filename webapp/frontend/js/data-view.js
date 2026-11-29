@@ -117,7 +117,7 @@
     canEditResource:key=>Boolean(GemapiEditing.capabilities.get(key)?.edition),
     onMutationConfirmed:item=>{
       if (central==="views") void builder.refresh();
-      if (!heritage.panel.hidden) void heritage.reload();
+      void heritage.invalidate();
       void refreshStatistics();
       window.InterPageBus?.publish("edition-validee",item);
     },
@@ -261,7 +261,7 @@
         (definitions[selected?.key]?.observationParent || selected?.key === "observations");
       if (selected && !detail.getState().editing && (item?.terrain || selected.id===item?.id || related)) void detail.reloadCurrent();
       if (central==="views") void builder.refresh();
-      if (!heritage.panel.hidden) void heritage.reload();
+      void heritage.invalidate();
       void refreshStatistics();
     });
     bus?.subscribe("map-selection",async item=>{

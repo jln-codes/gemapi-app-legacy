@@ -124,6 +124,56 @@ class DisposableDemo:
 
 
 class ConsultationTest(DisposableDemo, unittest.TestCase):
+    def test_only_rivers_with_actual_references_are_in_the_tree(self):
+        db = self.admin
+        rivers = [uuid4(), uuid4()]
+        repere, original = db.execute("""SELECT d.id,d.riviere_id FROM digues_reperes d
+            JOIN cours_eau r ON r.id=d.riviere_id WHERE r.valide ORDER BY d.id LIMIT 1""").fetchone()
+        section, prestation = uuid4(), uuid4()
+        transfer = "UPDATE digues_reperes SET riviere_id=%s, revision_validation=revision_validation+1 WHERE id=%s"
+        for river in rivers:
+            db.execute("""INSERT INTO cours_eau(id,nom,source,direction,geom)
+                SELECT %s,'Cours témoin','Synthétique',true,geom FROM cours_eau WHERE id=%s""", (river, original))
+        try:
+            with self.login("lecture") as client:
+                def in_tree(*expected):
+                    result = client.get("/api/systemes-endiguement")
+                    self.assertEqual(result.status_code, 200)
+                    items = [row["id"] for row in result.json()["cours_eau"] if row["id"] in set(map(str,rivers))]
+                    self.assertCountEqual(items, map(str, expected))
+
+                in_tree()
+                features = client.get("/api/consultation/couches/cours_eau").json()["features"]
+                self.assertTrue(set(map(str,rivers)).issubset(feature["id"] for feature in features))
+                self.assertEqual(client.get("/api/edition/prestations/options/cours_eau_id", params={"id": rivers[0]})
+                                 .json()["items"][0]["id"], str(rivers[0]))
+                data = client.post("/api/data/view-query", json={"root":"cours_eau", "search":"Cours témoin",
+                                   "fields":[{"table":"cours_eau","field":"nom"}]})
+                self.assertEqual(data.status_code, 200)
+                self.assertCountEqual([row["id"] for row in data.json()["rows"]], map(str,rivers))
+                db.execute(transfer, (rivers[0], repere))
+                in_tree(rivers[0])
+                db.execute("""INSERT INTO ah_sections(id,ah_id,cours_eau_id,debut_fraction,fin_fraction)
+                    SELECT %s,id,%s,.1,.2 FROM ah ORDER BY id LIMIT 1""", (section,rivers[0]))
+                db.execute("""INSERT INTO prestations(id,intitule,cours_eau_id,type_prestation_id,prestataire_id,statut_id,technicien_id,
+                    date_debut,date_fin,quantite,unite,geom)
+                    SELECT %s,'Prestation témoin',%s,type_prestation_id,prestataire_id,statut_id,technicien_id,date_debut,date_fin,
+                    quantite,unite,geom FROM prestations WHERE geom IS NOT NULL ORDER BY id LIMIT 1""", (prestation,rivers[0]))
+                in_tree(rivers[0])
+                db.execute(transfer, (rivers[1], repere))
+                in_tree(*rivers)
+                db.execute("DELETE FROM ah_sections WHERE id=%s", (section,))
+                in_tree(*rivers)
+                db.execute("DELETE FROM prestations WHERE id=%s", (prestation,))
+                in_tree(rivers[1])
+                db.execute(transfer, (original, repere))
+                in_tree()
+        finally:
+            db.execute(transfer + " AND riviere_id<>%s", (original,repere,original))
+            db.execute("DELETE FROM ah_sections WHERE id=%s", (section,))
+            db.execute("DELETE FROM prestations WHERE id=%s", (prestation,))
+            db.execute("DELETE FROM cours_eau WHERE id=ANY(%s)", (rivers,))
+
     def test_profiles_catalogue_layers_and_details(self):
         for user in ("lecture", "prestation", "patrimoine"):
             with self.subTest(user=user), self.login(user) as c:

@@ -126,6 +126,7 @@
     function draw(key, feature, selected = false) {
       const type = feature.geometry.type.replace("Multi", "");
       const pane = selected ? "gemapi-selection" : type === "Point" ? "markerPane" :
+        key === "communes" ? LeafletLayerOrder.PANES.TERRITORY_COMMUNES.name :
         type === "Polygon" ? "gemapi-surfaces" : "overlayPane";
       const options = selected ? {color:"#ffab00", fillColor:"#ffcd52", weight:7, fillOpacity:0.3} : style(key,feature);
       return L.geoJSON(feature, {pane, interactive:!selected, style:options,
@@ -677,7 +678,7 @@
     const formEditor=MapEditing.mount({map,host,panel:editor,
       onReturn:(key,id)=>{closeDetail();if(id)perform(inspect(key,id));},
       onSave:(key,id)=>{
-        closeDetail();refresh();if(!heritage.panel.hidden)perform(heritage.reload());
+        closeDetail();refresh();perform(heritage.invalidate());
         window.InterPageBus?.publish("edition-validee",{famille:key,id});
         if(id)perform(inspect(key,id));
       }});
@@ -847,7 +848,7 @@
       }
       createToggle.disabled=!createList.children.length;
       window.InterPageBus?.subscribe("edition-validee",item=>{
-        refresh();if(!heritage.panel.hidden)perform(heritage.reload());
+        refresh();perform(heritage.invalidate());
         if(active?.id===item?.id && !host.querySelector("#terrain-edition"))perform(inspect(item.famille,item.id));
       });
       window.InterPageBus?.subscribe("territoire-modifie",territoryChanged);
@@ -888,7 +889,7 @@
     }
     window.FieldTerrain?.mount(map,()=>active && {famille:active.famille,id:active.id},()=>{
       refresh();
-      if (!heritage.panel.hidden) perform(heritage.reload());
+      perform(heritage.invalidate());
       if (active && !host.querySelector("#terrain-edition")) perform(inspect(active.famille,active.id));
     });
     addEventListener("gemapi:session",event => perform(start(event.detail)));

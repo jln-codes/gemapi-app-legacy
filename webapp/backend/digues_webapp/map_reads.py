@@ -560,6 +560,10 @@ class MapReader:
             **{element: tuple(LAND) for element in PATRIMONY_ELEMENTS},
         }
         parts = []
+        river_references = [
+            f"EXISTS (SELECT 1 FROM {self.schema}.{family} ref WHERE ref.{fk}=t.id)"
+            for family, parents in PARENTS.items() for fk, target in parents.items() if target == "cours_eau"
+        ]
         for key, parents in branches.items():
             cols = ",".join(
                 [
@@ -569,8 +573,9 @@ class MapReader:
                     *(f"t.{col}" for col in parents),
                 ]
             )
+            where = " WHERE " + " OR ".join(river_references) if key == "cours_eau" else ""
             parts.append(
-                f"(SELECT '{key}' AS family,to_jsonb(n) AS item FROM (SELECT {cols} FROM {self.source(key)} t ORDER BY t.id LIMIT 5001) n)"
+                f"(SELECT '{key}' AS family,to_jsonb(n) AS item FROM (SELECT {cols} FROM {self.source(key)} t{where} ORDER BY t.id LIMIT 5001) n)"
             )
         groups = {k: [] for k in branches}
         for row in self.rows(" UNION ALL ".join(parts)):

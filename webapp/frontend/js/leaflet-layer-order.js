@@ -12,6 +12,7 @@
     WEATHER: Object.freeze({ name: "weather-precipitations", zIndex: 340, pointerEvents: "auto" }),
     HYDROMETRY: Object.freeze({ name: "environment-stations", zIndex: 345, pointerEvents: "auto" }),
     TERRITORY_MASK: Object.freeze({ name: "territory-mask", zIndex: 350, pointerEvents: "none" }),
+    TERRITORY_COMMUNES: Object.freeze({ name: "territory-communes", zIndex: 352, pointerEvents: "auto" }),
     TERRITORY_FILL: Object.freeze({ name: "territory-fill", zIndex: 355, pointerEvents: "none" }),
     TERRITORY_OUTLINE: Object.freeze({ name: "territory-outline", zIndex: 360, pointerEvents: "none" }),
     TERRITORY_ADMIN_OUTLINE: Object.freeze({ name: "territory-admin-outline", zIndex: 365, pointerEvents: "none" }),

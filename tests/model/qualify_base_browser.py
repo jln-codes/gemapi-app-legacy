@@ -70,6 +70,12 @@ def main():
             prepare_camera_fixture()
         if os.getenv("GEMAPI_TEST_BASE_FICHES"):
             prepare_base_fiches_fixture()
+        if os.getenv("GEMAPI_TEST_PATRIMOINE"):
+            Fixture.admin.execute("""INSERT INTO cours_eau(id,nom,source,direction,geom)
+                SELECT w.id,w.nom,'Synthétique',true,r.geom
+                FROM (SELECT geom FROM cours_eau WHERE valide ORDER BY id LIMIT 1) r
+                CROSS JOIN (VALUES ('00000000-0000-4000-8000-000000000861'::uuid,'Témoin amont'),
+                                   ('00000000-0000-4000-8000-000000000862'::uuid,'Témoin aval')) w(id,nom)""")
         # Le navigateur interroge la base dès la fin du chargement de la démo.
         Fixture.admin.execute("ANALYZE")
         for user, group in zip(("lecteur", "prestataire", "gestion"), GROUPS):

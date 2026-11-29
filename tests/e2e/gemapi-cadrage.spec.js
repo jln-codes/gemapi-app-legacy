@@ -245,6 +245,12 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
       [[[2.47,48.24],[2.49,48.24],[2.49,48.27],[2.47,48.27],[2.47,48.24]]],
     ]},properties:{}}],
   }}));
+  await page.route("**/api/consultation/couches/communes?*", route => route.fulfill({json:{
+    type:"FeatureCollection",features:[{type:"Feature",id:"00000000-0000-4000-8000-000000000850",
+      properties:{libelle:"Commune de qualification"},geometry:{type:"Polygon",coordinates:[
+        [[2.26,48.18],[2.33,48.18],[2.33,48.26],[2.26,48.26],[2.26,48.18]],
+      ]}}],suite:null,
+  }}));
   await connect(page);
   const legend = await openTerritoryLegend(page);
   await expect(legend.locator('label:has(> input[type="checkbox"])')).toHaveText([
@@ -338,9 +344,12 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
     await expect(outline).toHaveAttribute("stroke",color);
     await expect(outline).toHaveAttribute("stroke-width","3");
   }
+  const communes = legend.getByRole("checkbox",{name:"Communes",exact:true});
+  await communes.check();
+  await expect(page.locator(".leaflet-territory-communes-pane path")).toBeAttached();
   const order = await page.evaluate(() => {
     const map = window.qualificationMap;
-    return ["tilePane","territory-mask","territory-fill","territory-outline","territory-admin-outline",
+    return ["tilePane","territory-mask","territory-communes","territory-fill","territory-outline","territory-admin-outline",
       "gemapi-surfaces","overlayPane","markerPane"]
       .map(key => Number(map.getPane(key).style.zIndex));
   });

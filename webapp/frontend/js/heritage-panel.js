@@ -110,6 +110,7 @@
     let loaded = false;
     let loadingPromise = null;
     let loadSequence = 0;
+    let revision = 0, requestedRevision = -1, renderedRevision = -1;
     let selectionGeneration = 0;
     let closeTimer = null;
     const appRoot = panel.closest?.("main");
@@ -293,11 +294,12 @@
       });
       return node;
     }
-    function render(nextData) {
+    function render(nextData, lookupRevision = revision) {
       const expanded = new Set([...tree.querySelectorAll('.tree-toggle[aria-expanded="true"]')]
         .map(toggle => toggle.closest(".tree-node").dataset.pathKey));
       data = nextData;
       loaded = true;
+      renderedRevision = lookupRevision;
       controls = []; nodeSequence = 0;
       tree.replaceChildren();
       const branch = (title) => {
@@ -384,6 +386,7 @@
         ? { kind: selected.kind, id: String(selected.item.id), parentId: selected.parent?.id } : null;
       const selectionGenerationStart = selectionGeneration;
       const generation = ++loadSequence;
+      const lookupRevision = requestedRevision = revision;
       loading.textContent = preserveSelection
         ? "Actualisation du patrimoine…" : "Chargement du patrimoine…";
       const request = fetchJson("/api/systemes-endiguement")
@@ -397,7 +400,7 @@
           const identityToRestore = selectionChangedDuringReload && selected
             ? { kind: selected.kind, id: String(selected.item.id), parentId: selected.parent?.id }
             : selectedIdentity;
-          render(payload);
+          render(payload, lookupRevision);
           if (selectionToRestore) {
             hiddenTronconIds.clear();
             availableTronconIds().forEach((id) => {
@@ -428,9 +431,13 @@
       return request;
     }
     async function load() {
-      if (loaded) return true;
-      if (!loadingPromise) loadingPromise = requestHierarchy();
+      if (loaded && renderedRevision === revision) return true;
+      if (!loadingPromise || requestedRevision !== revision) requestHierarchy({preserveSelection:loaded});
       return loadingPromise;
+    }
+    function invalidate() {
+      revision++;
+      return toggleButton.getAttribute("aria-expanded") === "true" ? load() : Promise.resolve(false);
     }
     async function reload({ propagateError = false } = {}) {
       if (!loaded && !loadingPromise && !propagateError) return load();
@@ -537,6 +544,7 @@
       get data() { return data; },
       get selected() { return selected; },
       getSelection,
+      invalidate,
       load,
       reload,
       panel,
