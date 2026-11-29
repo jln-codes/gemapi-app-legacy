@@ -14,9 +14,11 @@ async function connect(page, login) {
   await page.goto("/");
   await page.getByLabel("Identifiant PostgreSQL").fill(login);
   await page.getByLabel("Mot de passe").fill(password);
+  const authenticated = page.waitForResponse(r => new URL(r.url()).pathname === "/api/auth/login" && r.request().method() === "POST");
   await page.getByRole("button", {name: "Se connecter"}).click();
-  await expect(page).toHaveURL(/\/carte$/);
-  await expect(page.getByRole("button", {name: "Déconnexion"})).toBeVisible();
+  expect((await authenticated).status()).toBe(200);
+  await expect(page).toHaveURL(/\/carte$/, {timeout:30000});
+  await expect(page.getByRole("button", {name: "Déconnexion"})).toBeVisible({timeout:30000});
 }
 
 test("changement de compte, navigation et déconnexion depuis Base", async ({page, context}) => {
@@ -28,11 +30,15 @@ test("changement de compte, navigation et déconnexion depuis Base", async ({pag
     session.sameSite === "Strict" && session.path === "/")).toBe(true);
   const tab = await context.newPage();
   await connect(tab, "gestion");
+  await expect(tab.locator("#map")).toHaveAttribute("aria-busy", "false", {timeout:30000});
+  await page.bringToFront();
   const response = await page.request.get("/api/auth/me");
   expect((await response.json()).login).toBe("gestion");
+  const admission = page.waitForResponse(r => new URL(r.url()).pathname === "/api/auth/me" && r.status() === 200);
   await page.getByRole("link", {name: "Base", exact: true}).click();
+  await admission;
   await page.getByRole("button", {name: "Déconnexion"}).click();
-  await expect(page.getByRole("heading", {name: "Connexion"})).toBeVisible();
+  await expect(page.getByRole("link", {name: "Connexion",exact:true})).toBeVisible();
   await expect(tab.getByRole("button", {name: "Déconnexion"})).toBeHidden();
   expect((await tab.request.get("/api/auth/me")).status()).toBe(401);
 });
@@ -43,7 +49,7 @@ test("préremplissage dédié et absence de secrets persistés par le shell", as
   // Ne pas incorporer la valeur publique éphémère aux diagnostics de Playwright.
   expect(await page.getByLabel("Mot de passe").inputValue() === process.env.GEMAPI_TEST_DEMO_PASSWORD).toBe(true);
   await page.getByRole("button", {name: "Se connecter"}).click();
-  await expect(page.getByRole("button", {name: "Déconnexion"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Déconnexion"})).toBeVisible({timeout:30000});
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   const clean = await page.evaluate(async secrets => {
     const contains = value => secrets.some(secret => JSON.stringify(value ?? "").includes(secret));

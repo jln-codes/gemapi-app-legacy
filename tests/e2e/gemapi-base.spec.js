@@ -12,7 +12,7 @@ async function openBase(page,user) {
   await page.getByLabel("Mot de passe").fill(password);
   await page.getByRole("button",{name:"Se connecter"}).click();
   await page.waitForURL("**/carte");
-  await expect(page.locator("#toggle-tools-menu")).toBeVisible({timeout:30000});
+  await expect(page.locator("#toggle-map-search")).toBeEnabled({timeout:30000});
   const summary=page.waitForResponse(r=>r.request().method()==="GET" && new URL(r.url()).pathname==="/api/base-summary");
   await page.goto("/base");
   expect((await summary).status()).toBe(200);
@@ -117,5 +117,5 @@ test("arbre, catalogue, accès autonome au suivi et changement de compte",async(
   await expect(page.locator(".base-photo-preview")).toHaveCount(0);
   await expect(page.locator("#data-view-result-body")).toBeEmpty();
   await other.locator("#session-logout").click();
-  await expect(page.getByRole("heading",{name:"Accès aux données"})).toBeVisible();
+  await expect(page.getByText("Connectez-vous pour consulter le patrimoine.", {exact:true})).toBeVisible();
 });

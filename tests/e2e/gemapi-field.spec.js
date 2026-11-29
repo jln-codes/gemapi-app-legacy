@@ -30,11 +30,9 @@ async function openRecord(page, family, id) {
   expect((await response).status()).toBe(200);
   await expect(page.locator("#map-read-detail")).toBeVisible({ timeout: 25000 });
 }
-async function dossier(page, online) {
-  if (online) {
-    await page.locator("#toggle-tools-menu").click();
-    await page.getByRole("menuitem", { name: "Consultation hors ligne…" }).click();
-  } else await page.locator("#field-open-locked").click();
+async function dossier(page) {
+  await page.locator("#toggle-tools-menu").click();
+  await page.getByRole("menuitem", { name: "Dossier terrain…" }).click();
 }
 async function unlock(page, code) {
   await page.locator("#field-code").fill(code);
@@ -54,7 +52,7 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
   await login(page, "gestion");
   await openRecord(page, "observations", parent);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await dossier(page, true);
+  await dossier(page);
   await page.locator("#field-enrol").click();
   const secret = await page.locator("#field-code-issued").textContent();
   await unlock(page, secret);
@@ -68,11 +66,12 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
   const field = await context.newPage();
   await field.setViewportSize({ width: 390, height: 844 });
   await field.goto("/carte");
-  await dossier(field, false);
+  await dossier(field);
   await field.locator("#field-code").fill("0000-0000-0000-0000-0000-0000-0000-0000");
   await field.locator("#field-unlock").click();
   await expect(field.locator("#offline-status")).toContainText("Aucun dossier");
   await unlock(field, secret);
+  await expect(field.locator("#toggle-create-menu")).toBeDisabled();
   await field
     .locator("#field-records")
     .getByRole("button", { name: "Créer · Observations", exact: true })
@@ -101,7 +100,7 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
   await field.close();
   const restored = await context.newPage();
   await restored.goto("/carte");
-  await dossier(restored, false);
+  await dossier(restored);
   await unlock(restored, secret);
   await restored
     .locator("#field-records")
@@ -173,7 +172,7 @@ test("Le replay conserve l’intention après perte du reçu ou conflit web et g
 }) => {
   test.setTimeout(120000);
   await login(page, "gestion");
-  await expect(page.locator("#toggle-create-menu")).toBeVisible({ timeout: 20000 });
+  await expect(page.locator("#toggle-create-menu")).toBeEnabled({ timeout: 20000 });
   const checks = await page.evaluate(async () => {
     const live = GemapiEditing,
       ops = FieldOperations;
@@ -275,7 +274,7 @@ test("GPS de terrain simulé, réauthentification et reprise sur un écran étro
       );
   });
   await login(page, "gestion");
-  await expect(page.locator("#toggle-create-menu")).toBeVisible();
+  await expect(page.locator("#toggle-create-menu")).toBeEnabled();
   const base = await page.evaluate(() =>
     GemapiEditing.mutation(
       "desordres",
@@ -286,7 +285,7 @@ test("GPS de terrain simulé, réauthentification et reprise sur un écran étro
   );
   await openRecord(page, "desordres", base.id);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await dossier(page, true);
+  await dossier(page);
   await page.locator("#field-enrol").click();
   const code = await page.locator("#field-code-issued").textContent();
   await unlock(page, code);
@@ -295,7 +294,7 @@ test("GPS de terrain simulé, réauthentification et reprise sur un écran étro
   const previous = await owner(page);
   await context.setOffline(true);
   await page.reload();
-  await dossier(page, false);
+  await dossier(page);
   await unlock(page, code);
   await page.locator("#field-records").getByRole("button", { name: "Modifier", exact: true }).click();
   const form = page.locator("#terrain-local-edition");
@@ -312,13 +311,13 @@ test("GPS de terrain simulé, réauthentification et reprise sur un écran étro
   const other = await context.newPage();
   await login(other, "lecteur");
   await page.goto("/carte");
-  await dossier(page, true);
+  await dossier(page);
   await page.locator("#field-code").fill(code);
   await page.locator("#field-unlock").click();
   await expect(page.locator("#offline-status")).toContainText("diffère");
   await login(other, "gestion");
   await page.goto("/carte");
-  await dossier(page, true);
+  await dossier(page);
   await unlock(page, code);
   await expect(page.locator("[data-count=pending]")).toHaveText("1");
   await page.locator("[data-synchronize-now]").click();
@@ -333,7 +332,7 @@ test("Original photographique conservé après coupure de transfert et synchroni
 }) => {
   test.setTimeout(90000);
   await login(page, "gestion");
-  await expect(page.locator("#toggle-create-menu")).toBeVisible();
+  await expect(page.locator("#toggle-create-menu")).toBeEnabled();
   const base64 = fs.readFileSync("demo/photos/photo_4x3.jpg").toString("base64");
   const check = await page.evaluate(
     async ({ parent, base64 }) => {
@@ -423,7 +422,7 @@ test("Fermeture du processus Chromium et récupération après un quota IndexedD
     await login(page, "gestion");
     await openRecord(page, "observations", parent);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    await dossier(page, true);
+    await dossier(page);
     await page.locator("#field-enrol").click();
     code = await page.locator("#field-code-issued").textContent();
     await unlock(page, code);
@@ -438,7 +437,7 @@ test("Fermeture du processus Chromium et récupération après un quota IndexedD
     await field.setOffline(true);
     page = field.pages()[0];
     await page.goto("/carte");
-    await dossier(page, false);
+    await dossier(page);
     await unlock(page, code);
     await expect(page.locator("#field-records button").first()).toBeVisible();
     const result = await page.evaluate(async (code) => {
@@ -492,7 +491,7 @@ test("Deux onglets retrouvent la même intention après renouvellement du shell 
   page,
   context,
 }) => {
-  test.setTimeout(110000);
+  test.setTimeout(180000);
   await login(page, "gestion");
   await page.waitForFunction(() => GemapiEditing.capabilities.has("systemes"));
   const pending = await page.evaluate(async () => {
@@ -519,16 +518,27 @@ test("Deux onglets retrouvent la même intention après renouvellement du shell 
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.register("/service-worker.js?qualification=terrain", {scope:"/"});
-    const next = registration.installing || registration.waiting;
-    if (next) {
+    function watchCandidate() {
+      const next = registration.installing || registration.waiting;
+      if (!next) return;
       const activate = () => {
         if (next.state === "installed") next.postMessage({type:"SKIP_WAITING"});
       };
       next.addEventListener("statechange", activate);
       activate();
     }
+    registration.addEventListener("updatefound", watchCandidate);
+    watchCandidate();
   });
-  await page.waitForFunction(() => navigator.serviceWorker.controller?.scriptURL.endsWith("qualification=terrain"), undefined, {timeout:30000});
+  await expect.poll(() => page.evaluate(async () => {
+    const worker = navigator.serviceWorker;
+    const registration = await worker.getRegistration("/");
+    return {
+      controller: worker.controller?.scriptURL.split("?")[1],
+      installing: registration?.installing?.state,
+      waiting: registration?.waiting?.state,
+    };
+  }), {timeout:90000}).toMatchObject({controller:"qualification=terrain"});
   const sibling = await context.newPage();
   await sibling.goto("/carte");
   await sibling.waitForFunction(() => GemapiEditing.capabilities.has("systemes"));

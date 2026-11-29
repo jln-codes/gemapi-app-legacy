@@ -145,11 +145,12 @@ assert.throws(() => Header.createController({ header, interfaceType: "admin" }),
 header.parentElement = { hasAttribute: name => name === "data-technical-shell" };
 for (const page of ["map", "data"]) {
   Header.render(header, page);
-  assert.match(header.innerHTML, /<a[^>]*id="session-login" href="\/" hidden>Connexion</);
+  assert.match(header.innerHTML, /<a[^>]*id="session-login" role="link" href="\/">Connexion</);
   assert.match(header.innerHTML, /<button[^>]*id="session-logout" hidden>Déconnexion</);
   assert.doesNotMatch(header.innerHTML, /open-business-session|href="\/diagnostics"/);
-  assert.equal(header.innerHTML.includes('data-tool-action="disorder-catalogue"'), page === "data");
-  if (page === "data") assert.match(header.innerHTML, /class="base-commands" hidden/);
+  assert.match(header.innerHTML, /data-tool-action="disorder-catalogue"/);
+  if (page === "map") assert.doesNotMatch(header.innerHTML, /data-create-type="reseau-technique"/);
+  if (page === "data") assert.match(header.innerHTML, /class="base-commands">/);
   assert.equal(header.innerHTML.includes('id="open-technical-basemaps"'), page === "map");
 }
 '''], check=True)

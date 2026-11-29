@@ -1,0 +1,182 @@
+const { test, expect } = require("@playwright/test");
+const path = require("node:path");
+test.skip(!process.env.GEMAPI_TEST_PASSWORD, "Session PostgreSQL jetable requise");
+test.use({ trace: "off" });
+test.beforeEach(async ({ context, baseURL }) => {
+  await context.route("**/*", (route) =>
+    new URL(route.request().url()).origin === new URL(baseURL).origin ? route.continue() : route.abort(),
+  );
+});
+async function login(page) {
+  await page.goto("/");
+  await page.getByLabel("Identifiant PostgreSQL").fill("gestion");
+  await page.getByLabel("Mot de passe").fill(process.env.GEMAPI_TEST_PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL("**/carte");
+  await expect(page.locator("#toggle-map-search")).toBeEnabled({ timeout: 30000 });
+  await expect(page.locator("#map")).toHaveAttribute("aria-busy", "false", { timeout: 30000 });
+}
+async function capture(page, name) {
+  if (process.env.UI_CAPTURES)
+    await page.screenshot({
+      path: path.join(process.env.UI_CAPTURES, name + ".jpg"),
+      animations: "disabled",
+    });
+}
+async function layout(page) {
+  return page.locator(".app-header").evaluate((header) => {
+    const viewport = header.querySelector(".app-navigation-viewport");
+    return Array.from(
+      header.querySelectorAll(
+        ".main-navigation > *, .header-actions > *, .app-brand, #toggle-heritage, #show-statistics, #toggle-views, #toggle-queries, #toggle-tools-menu, .settings-menu",
+      ),
+      (el) => {
+        const r = el.getBoundingClientRect();
+        return [
+          el.id.startsWith("session-") ? "compte" : el.id || el.className,
+          Math.round(r.x + (viewport.contains(el) ? viewport.scrollLeft : 0)),
+          Math.round(r.y),
+          Math.round(r.width),
+          Math.round(r.height),
+        ];
+      },
+    ).filter((row) => row[3] && row[4]);
+  });
+}
+async function menu(page, trigger, list, name) {
+  const command = page.locator(trigger),
+    popup = page.locator(list);
+  await command.click();
+  await expect(popup).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ([t, l]) => {
+          const r = document.querySelector(t).getBoundingClientRect(),
+            m = document.querySelector(l).getBoundingClientRect();
+          const top = document.querySelector(".app-header").getBoundingClientRect().bottom,
+            w = document.documentElement.clientWidth;
+          const portrait = matchMedia("(orientation:portrait) and (max-width:1024px)").matches;
+          const left = portrait ? 0 : Math.min(Math.max(8, r.left), Math.max(8, w - m.width - 8));
+          return Math.abs(m.left - left) <= 1 && Math.abs(m.top - top) <= 1 && m.right <= w + 1;
+        },
+        [trigger, list],
+      ),
+    )
+    .toBe(true);
+  await capture(page, name);
+  await command.click();
+  await expect(popup).toBeHidden();
+}
+for (const [view, width, height] of [
+  ["carte", 1280, 800],
+  ["base", 1280, 800],
+  ["carte", 390, 844],
+  ["base", 768, 1024],
+]) {
+  test("structure " + view + " " + width, async ({ page, context }) => {
+    test.setTimeout(180000);
+    let code;
+    const name = "apres-" + view + "-" + width;
+    await page.setViewportSize({ width, height });
+    if (width === 390)
+      await page.addInitScript(() => {
+        const match = window.matchMedia.bind(window);
+        window.matchMedia = (q) =>
+          q === "(display-mode: standalone)" ? { matches: true, addEventListener() {} } : match(q);
+      });
+    await page.goto("/" + view);
+    await expect(page.locator("#session-login")).toBeVisible();
+    const priv = page.locator(view === "carte" ? "#toggle-map-search" : "#show-statistics");
+    await expect(priv).toBeDisabled();
+    await capture(page, name + "-public");
+    const original = await layout(page);
+    await login(page);
+    if (view === "base") await page.goto("/base");
+    await expect(priv).toBeEnabled({ timeout: 25000 });
+    await expect(page.locator("#session-logout")).toBeVisible();
+    expect(await layout(page)).toEqual(original);
+    await capture(page, name + "-connecte");
+    await menu(page, "#toggle-tools-menu", "#tools-menu-list", name + "-outils");
+    if (view === "base")
+      await menu(page, ".settings-menu-toggle", ".settings-menu-list", name + "-preferences");
+    else {
+      await menu(page, "#toggle-create-menu", "#create-menu-list", name + "-creer");
+      await page.locator("#toggle-map-search").click();
+      await expect(page.locator("#map-search")).toBeVisible();
+      await page.locator("#toggle-map-search").click();
+    }
+    if (view === "carte") {
+      await page.locator("#toggle-tools-menu").click();
+      await page.getByRole("menuitem", { name: "Dossier terrain…" }).click();
+      await page.locator("#field-enrol").click();
+      code = await page.locator("#field-code-issued").textContent();
+      await page.locator("#field-code").fill(code);
+      await page.locator("#field-unlock").click();
+      await expect(page.locator("#field-lock")).toBeVisible();
+      await page.locator("#close-offline-consultation-modal").click();
+    }
+    await page.locator("#session-logout").click();
+    await expect(priv).toBeDisabled();
+    await expect(page.locator("#session-login")).toBeVisible();
+    expect(await layout(page)).toEqual(original);
+    await capture(page, name + "-deconnecte");
+    let baseTab;
+    if (view === "carte" && width === 1280) {
+      baseTab = await context.newPage();
+      await baseTab.goto("/base");
+    }
+    await context.setOffline(true);
+    await expect(page.locator("#session-login")).toHaveAttribute("aria-disabled", "true");
+    expect(await layout(page)).toEqual(original);
+    await capture(page, name + "-hors-ligne");
+    if (view === "carte") {
+      await page.locator("#toggle-tools-menu").click();
+      await page.getByRole("menuitem", { name: "Dossier terrain…" }).click();
+      await expect(page.locator("#field-code")).toBeVisible();
+      await capture(page, name + "-dossier-verrouille");
+      if (baseTab) {
+        await expect(baseTab.locator("#session-login")).toHaveAttribute("aria-disabled", "true");
+        await expect(baseTab.locator("#app-workspace")).toBeHidden();
+        await capture(baseTab, "apres-base-dossier-carte-verrouille");
+      }
+      await page.locator("#field-code").fill(code);
+      await page.locator("#field-unlock").click();
+      await expect(page.locator("#field-lock")).toBeVisible();
+      expect(await layout(page)).toEqual(original);
+      await expect(page.locator("[data-synchronize-now]")).toBeDisabled();
+      await capture(page, name + "-dossier-deverrouille");
+      if (baseTab) {
+        await expect(baseTab.locator("#show-statistics")).toBeDisabled();
+        await expect(baseTab.locator("#app-workspace")).toBeHidden();
+        await capture(baseTab, "apres-base-dossier-carte-deverrouille");
+      }
+    }
+  });
+}
+test("expiration PostgreSQL et en-tête", async ({ page, context }) => {
+  test.setTimeout(190000);
+  test.skip(!process.env.GEMAPI_TEST_ABSOLUTE_SECONDS, "Recette dédiée à durée absolue courte");
+  await login(page);
+  const base = await context.newPage();
+  await base.goto("/base");
+  await expect(base.locator("#show-statistics")).toBeEnabled({ timeout: 25000 });
+  const snapshots = await Promise.all([layout(page), layout(base)]);
+  await expect
+    .poll(async () => (await context.request.get("/api/auth/me")).status(), {
+      timeout: 120000,
+      intervals: [1000],
+    })
+    .toBe(401);
+  for (const [i, tab] of [page, base].entries()) {
+    await tab.bringToFront();
+    await tab.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await expect(tab.locator("#session-login")).toBeVisible();
+    await expect(tab.locator(i ? "#show-statistics" : "#toggle-map-search")).toBeDisabled();
+    expect(await layout(tab)).toEqual(snapshots[i]);
+    const view = i ? "base" : "carte";
+    await capture(tab, "expiration-" + view);
+    await tab.setViewportSize(i ? { width: 768, height: 1024 } : { width: 390, height: 844 });
+    await capture(tab, "expiration-" + view + "-portrait");
+  }
+});

@@ -12,7 +12,7 @@ async function login(page, account) {
   await page.getByLabel("Identifiant PostgreSQL").fill(account);
   await page.getByLabel("Mot de passe").fill(password);
   await page.getByRole("button",{name:"Se connecter"}).click();
-  await expect(page.locator("#toggle-map-legend")).toBeVisible({timeout:20000});
+  await expect(page.locator("#toggle-map-legend")).toBeEnabled({timeout:30000});
 }
 async function capture(page,name) {
   if (process.env.GEMAPI_MAP_CAPTURES)
@@ -101,7 +101,7 @@ test("recherche, objets sans géométrie, galerie et changement de compte",async
   await expect(page.locator("#map-results")).toBeEmpty();
   await expect(form).toBeHidden();
   await tab.locator("#session-logout").click();
-  await expect(page.locator("#toggle-heritage")).toBeHidden();
+  await expect(page.locator("#toggle-heritage")).toBeDisabled();
 });
 
 test("filtre communal, repères, aménagements et archives depuis les outils hérités", async ({page}) => {
@@ -162,9 +162,9 @@ test("lecture en vue étroite et suppression des couches à la déconnexion", as
   await expect(page.locator("#map-search")).toBeHidden();
   await expect(search).toBeFocused();
   await page.locator("#session-logout").click();
-  await expect(page.getByRole("heading",{name:"Connexion"})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Connexion",exact:true})).toBeVisible();
   await page.goto("/carte");
-  await expect(search).toBeHidden();
-  await expect(page.locator("#toggle-heritage")).toBeHidden();
+  await expect(search).toBeDisabled();
+  await expect(page.locator("#toggle-heritage")).toBeDisabled();
   await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(0);
 });

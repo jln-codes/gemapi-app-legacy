@@ -34,6 +34,9 @@ def main():
             shutil.copytree(ROOT / "demo" / "photos", media / "photos")
             env=dict(os.environ,MEDIA_ROOT=str(media),AUTH_ORIGIN=origin,AUTH_ATTEMPTS_PER_MINUTE="100",GEMAPI_E2E_URL=origin,
                      GEMAPI_TEST_PASSWORD=Fixture.password)
+            if os.getenv("GEMAPI_TEST_ABSOLUTE_SECONDS"):
+                env["AUTH_ABSOLUTE_SECONDS"] = os.environ["GEMAPI_TEST_ABSOLUTE_SECONDS"]
+                env["AUTH_IDLE_SECONDS"] = env["AUTH_ABSOLUTE_SECONDS"]
             server=subprocess.Popen([sys.executable,"-m","uvicorn","digues_webapp.app:app","--fd",str(listener.fileno()),
                                      "--no-access-log"],cwd=ROOT,env=env,pass_fds=(listener.fileno(),))
             try:

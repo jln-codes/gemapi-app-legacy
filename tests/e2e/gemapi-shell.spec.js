@@ -24,7 +24,7 @@ test("Carte, Base et branding depuis le proxy", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Fonds de carte" })).toBeFocused();
   await page.getByRole("link", { name: "Base", exact: true }).click();
   await expect(page).toHaveURL(/\/base$/);
-  await expect(page.getByRole("heading", { name: "Accès aux données" })).toBeVisible();
+  await expect(page.getByText("Connectez-vous pour consulter le patrimoine.", {exact:true})).toBeVisible();
   await expect(page.getByRole("link", { name: "Carte", exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
@@ -180,4 +180,27 @@ test("Le bus transmet une invalidation synthétique entre Carte et Base", async 
   await expect.poll(() => base.evaluate(() => window.invalidation)).toEqual({
     payload: { id: "synthétique" }, source: "map",
   });
+});
+
+test("Outils reste ancré lors du défilement et du redimensionnement de l’en-tête", async ({ page }) => {
+  await page.setViewportSize({ width: 699, height: 390 });
+  await page.goto("/base");
+  await expect(page).toHaveURL(/\/carte$/);
+  const trigger = page.locator("#toggle-tools-menu");
+  const menu = page.locator("#tools-menu-list");
+  await trigger.click();
+  await expect(menu.getByRole("menuitem", { name: "Dossier terrain…" })).toBeVisible();
+  const viewport = page.locator(".app-navigation-viewport");
+  await viewport.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  async function aligned() {
+    const anchor = await trigger.boundingBox(), box = await menu.boundingBox();
+    const width = await page.evaluate(() => document.documentElement.clientWidth);
+    return Math.abs(box.x - Math.min(Math.max(8, anchor.x), width - box.width - 8)) <= 1;
+  }
+  await expect.poll(aligned).toBe(true);
+  await page.setViewportSize({ width: 850, height: 410 });
+  await expect.poll(aligned).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
