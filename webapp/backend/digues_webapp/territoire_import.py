@@ -73,9 +73,7 @@ def validate_upload_metadata(filename: str | None, content_type: str | None) -> 
         raise TerritoireImportError("Type de contenu d'import non pris en charge.")
     suffix = Path(filename.strip()).suffix.lower()
     if suffix not in {".gpkg", ".zip"}:
-        raise TerritoireImportError(
-            "Extension de fichier non prise en charge. Utiliser .gpkg ou .zip."
-        )
+        raise TerritoireImportError("Extension de fichier non prise en charge. Utiliser .gpkg ou .zip.")
     return suffix
 
 
@@ -87,6 +85,25 @@ def import_territoire_geometry(
     content_type: str,
     layer_name: str | None = None,
 ) -> ImportedTerritoireGeometry:
+    return import_polygon_layer(
+        payload,
+        business_crs=business_crs,
+        filename=filename,
+        content_type=content_type,
+        layer_name=layer_name,
+        ensemble="legacy",
+    )[0][2]
+
+
+def import_polygon_layer(
+    payload: bytes,
+    *,
+    business_crs: BusinessCRS,
+    filename: str,
+    content_type: str,
+    ensemble: str,
+    layer_name: str | None = None,
+):
     """Lit, valide et reprojette un fichier SIG vers le CRS métier validé."""
 
     business_crs = qualified_business_crs(business_crs)
@@ -109,6 +126,7 @@ def import_territoire_geometry(
                 business_crs=business_crs,
                 allowed_drivers=["GPKG"],
                 layer_name=selected_layer,
+                ensemble=ensemble,
             )
 
         source_path = _extract_single_shapefile_zip(payload, root)
@@ -117,6 +135,7 @@ def import_territoire_geometry(
             business_crs=business_crs,
             allowed_drivers=["ESRI Shapefile"],
             layer_name=selected_layer,
+            ensemble=ensemble,
         )
 
 
@@ -143,17 +162,13 @@ def _validate_zip_members(infos: list[zipfile.ZipInfo]) -> None:
             continue
         total_uncompressed += info.file_size
         if total_uncompressed > MAX_TERRITORY_ZIP_UNCOMPRESSED_BYTES:
-            raise TerritoireImportError(
-                "Archive ZIP dépassant la taille décompressée maximale."
-            )
+            raise TerritoireImportError("Archive ZIP dépassant la taille décompressée maximale.")
         if info.file_size and info.compress_size == 0:
             raise TerritoireImportError("Archive ZIP au ratio de compression invalide.")
         if info.compress_size:
             ratio = info.file_size / info.compress_size
             if ratio > MAX_TERRITORY_ZIP_COMPRESSION_RATIO:
-                raise TerritoireImportError(
-                    "Archive ZIP refusée par limite de ratio de compression."
-                )
+                raise TerritoireImportError("Archive ZIP refusée par limite de ratio de compression.")
 
 
 def _extract_single_shapefile_zip(payload: bytes, root: Path) -> Path:
@@ -165,15 +180,9 @@ def _extract_single_shapefile_zip(payload: bytes, root: Path) -> Path:
         infos = archive.infolist()
         _validate_zip_members(infos)
         files = [info for info in infos if not info.is_dir()]
-        shapefiles = [
-            info
-            for info in files
-            if PurePosixPath(info.filename).suffix.lower() == ".shp"
-        ]
+        shapefiles = [info for info in files if PurePosixPath(info.filename).suffix.lower() == ".shp"]
         if len(shapefiles) != 1:
-            raise TerritoireImportError(
-                "Archive ZIP ambiguë : elle doit contenir exactement un .shp."
-            )
+            raise TerritoireImportError("Archive ZIP ambiguë : elle doit contenir exactement un .shp.")
 
         shp_path = _safe_zip_path(shapefiles[0].filename)
         shp_directory = shp_path.parent
@@ -187,9 +196,7 @@ def _extract_single_shapefile_zip(payload: bytes, root: Path) -> Path:
         missing = sorted(_SHAPEFILE_REQUIRED_EXTENSIONS - sibling_extensions)
         if missing:
             raise TerritoireImportError(
-                "Archive ZIP Shapefile incomplète : fichiers manquants "
-                + ", ".join(missing)
-                + "."
+                "Archive ZIP Shapefile incomplète : fichiers manquants " + ", ".join(missing) + "."
             )
 
         for info in files:
@@ -223,7 +230,8 @@ def _read_ogr_dataset(
     business_crs: BusinessCRS,
     allowed_drivers: list[str],
     layer_name: str | None,
-) -> ImportedTerritoireGeometry:
+    ensemble: str,
+):
     gdal, ogr, osr = _require_gdal()
     try:
         dataset = gdal.OpenEx(
@@ -237,7 +245,11 @@ def _read_ogr_dataset(
         raise TerritoireImportError("Fichier SIG illisible par GDAL/OGR.")
     try:
         layer = _select_layer(dataset, ogr, layer_name)
-        return _read_polygon_feature(layer, ogr, osr, business_crs)
+        return _read_polygon_features(layer, ogr, osr, business_crs, ensemble)
+    except RuntimeError as exc:
+        if isinstance(exc, TerritoireImportConfigurationError):
+            raise
+        raise TerritoireImportError("La couche SIG ne peut pas être lue intégralement.") from exc
     finally:
         dataset = None
 
@@ -272,17 +284,16 @@ def _select_layer(dataset: object, ogr: object, layer_name: str | None) -> objec
     return geometric_layers[0]
 
 
-def _read_polygon_feature(
+def _read_polygon_features(
     layer: object,
     ogr: object,
     osr: object,
     business_crs: BusinessCRS,
-) -> ImportedTerritoireGeometry:
+    ensemble: str,
+):
     source_srs = layer.GetSpatialRef()
     srs_name = (source_srs.GetName() if source_srs is not None else "") or ""
-    srs_datum = (
-        source_srs.GetAttrValue("DATUM") if source_srs is not None else ""
-    ) or ""
+    srs_datum = (source_srs.GetAttrValue("DATUM") if source_srs is not None else "") or ""
     if (
         source_srs is None
         or not source_srs.ExportToWkt()
@@ -297,9 +308,7 @@ def _read_polygon_feature(
             raise TerritoireImportError("CRS source absent ou inexploitable.")
         target_srs = osr.SpatialReference()
         if target_srs.ImportFromEPSG(business_crs.srid) != 0:
-            raise TerritoireImportConfigurationError(
-                f"CRS cible {business_crs.code} indisponible."
-            )
+            raise TerritoireImportConfigurationError(f"CRS cible {business_crs.code} indisponible.")
         target_srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
         transform = osr.CoordinateTransformation(source_srs, target_srs)
     except TerritoireImportError:
@@ -307,30 +316,54 @@ def _read_polygon_feature(
     except Exception as exc:
         raise TerritoireImportError("Transformation CRS impossible.") from exc
 
-    layer.ResetReading()
-    feature_count = 0
-    geometry = None
+    records, codes = [], set()
+    authority, code = source_srs.GetAuthorityName(None), source_srs.GetAuthorityCode(None)
+    source_crs = f"{authority}:{code}" if authority and code else source_srs.ExportToWkt()
     for feature in layer:
-        feature_count += 1
-        if feature_count > 1:
+        if records and ensemble != "communes":
+            raise TerritoireImportError("Le jeu de données contient plusieurs entités géographiques.")
+        insee = name = None
+        if ensemble == "communes":
+            if any(feature.GetFieldIndex(key) < 0 for key in ("insee", "nom")):
+                raise TerritoireImportError("Les attributs insee et nom sont obligatoires.")
+            insee = str(feature.GetField("insee") or "").strip().upper()
+            name = str(feature.GetField("nom") or "").strip()
+            if not re.fullmatch(r"(?:[0-9]{5}|2[AB][0-9]{3})", insee) or not name:
+                raise TerritoireImportError(
+                    f"Nom ou code INSEE incorrect sur la ligne {len(records)+1}."
+                )
+            if insee in codes:
+                raise TerritoireImportError(f"Code INSEE en double : {insee}.")
+            codes.add(insee)
+        ref = feature.GetGeometryRef()
+        if ref is None:
+            raise TerritoireImportError("L’entité ne contient aucune géométrie.")
+        geometry = ref.Clone()
+        if (
+            ensemble == "legacy"
+            and geometry.GetGeometryType() == ogr.wkbMultiPolygon
+            and geometry.GetGeometryCount() == 1
+        ):
+            geometry = geometry.GetGeometryRef(0).Clone()
+        allowed = (ogr.wkbPolygon,) if ensemble == "legacy" else (ogr.wkbPolygon, ogr.wkbMultiPolygon)
+        if geometry.GetGeometryType() not in allowed:
             raise TerritoireImportError(
-                "Le jeu de données contient plusieurs entités géographiques."
+                "Une géométrie Polygon ou MultiPolygon 2D compatible est requise."
             )
-        geometry_ref = feature.GetGeometryRef()
-        if geometry_ref is None:
-            raise TerritoireImportError("L'entité ne contient aucune géométrie.")
-        geometry = geometry_ref.Clone()
-
-    if feature_count == 0:
+        wkb = _project_geometry(geometry, transform)
+        records.append(
+            (
+                insee,
+                name,
+                ImportedTerritoireGeometry(wkb, layer.GetName(), source_crs, business_crs.srid),
+            )
+        )
+    if not records:
         raise TerritoireImportError("Le jeu de données ne contient aucune entité.")
-    if geometry is None:
-        raise TerritoireImportError("L'entité ne contient aucune géométrie.")
-    # A single polygon may be wrapped by a GIS editor in a MultiPolygon. Keep
-    # its exact rings/vertices; do not merge, simplify or repair multipart data.
-    if geometry.GetGeometryType() == ogr.wkbMultiPolygon and geometry.GetGeometryCount() == 1:
-        geometry = geometry.GetGeometryRef(0).Clone()
-    if geometry.GetGeometryType() != ogr.wkbPolygon:
-        raise TerritoireImportError("La géométrie importée doit être un Polygon 2D.")
+    return records
+
+
+def _project_geometry(geometry, transform):
     if geometry.IsEmpty():
         raise TerritoireImportError("La géométrie importée est vide.")
     if not geometry.IsValid():
@@ -343,17 +376,20 @@ def _read_polygon_feature(
         raise
     except Exception as exc:
         raise TerritoireImportError("Reprojection vers le CRS cible impossible.") from exc
-    if geometry.GetGeometryType() != ogr.wkbPolygon:
-        raise TerritoireImportError("La reprojection a produit un type non Polygon.")
     if geometry.IsEmpty() or not geometry.IsValid():
         raise TerritoireImportError("La géométrie reprojetée est invalide ou vide.")
 
-    authority = source_srs.GetAuthorityName(None)
-    code = source_srs.GetAuthorityCode(None)
-    source_crs = f"{authority}:{code}" if authority and code else source_srs.ExportToWkt()
-    return ImportedTerritoireGeometry(
-        wkb=bytes(geometry.ExportToWkb()),
-        source_layer=layer.GetName(),
-        source_crs=source_crs,
-        target_srid=business_crs.srid,
-    )
+    return bytes(geometry.ExportToWkb())
+
+
+class TerritoryTooLarge(TerritoireImportError):
+    pass
+
+
+async def read_limited_body(request, *, limit):
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > limit:
+            raise TerritoryTooLarge("Le fichier importé dépasse la taille maximale.")
+        body.extend(chunk)
+    return bytes(body)

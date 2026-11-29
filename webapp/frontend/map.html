@@ -362,10 +362,27 @@
         <form id="territoire-form" class="territoire-dialog">
           <div class="editor-title">
             <div>
-              <strong id="territoire-modal-title">Territoire administratif</strong>
+              <strong id="territoire-modal-title">Territoire</strong>
             </div>
             <button id="close-territoire-modal" class="icon-button" type="button" aria-label="Fermer">×</button>
           </div>
+          <label>Ensemble géographique
+            <select id="territoire-ensemble">
+              <option value="communes">Communes</option>
+              <option value="administratif">Territoire administratif</option>
+              <option value="bassin">Bassin hydrographique</option>
+            </select>
+          </label>
+          <p id="territoire-bilan" role="status"></p>
+          <button id="territoire-localiser" type="button" disabled>Afficher et localiser</button>
+          <button id="territoire-masquer" type="button" hidden>Masquer le contour</button>
+          <fieldset id="territoire-import" hidden>
+            <legend>Importer ou remplacer</legend>
+            <label>GeoPackage ou Shapefile ZIP (25 Mio maximum)<input id="territoire-fichier" type="file" accept=".gpkg,.zip"></label>
+            <label>Couche (si le fichier en contient plusieurs)<input id="territoire-couche" type="text"></label>
+            <button id="territoire-remplacer" type="button" disabled>Importer…</button>
+          </fieldset>
+          <section id="territoire-filtre">
           <label>Rechercher une commune (nom ou INSEE)
             <input id="territoire-query" type="search" maxlength="128" autocomplete="off">
           </label>
@@ -377,6 +394,7 @@
             <button id="cancel-territoire-modal" type="button" class="secondary">Annuler</button>
             <button id="submit-territoire" type="submit">Appliquer</button>
           </div>
+          </section>
         </form>
       </div>
       <div

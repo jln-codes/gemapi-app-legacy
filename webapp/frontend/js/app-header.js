@@ -105,7 +105,7 @@ ${technical ? "" : `
           aria-controls="tools-menu-list" aria-expanded="false">Outils</button>
         <div id="tools-menu-list" class="tools-menu-list" role="menu" hidden>
           <button type="button" role="menuitem" data-tool-action="territoire-administratif"
-            ${technical ? "disabled" : 'data-capability="desktop-map-tools"'}>Territoire administratif…</button>
+            ${technical ? "disabled" : 'data-capability="desktop-map-tools"'}>Territoire…</button>
           <button type="button" role="menuitem" data-tool-action="print-map"
             data-capability="desktop-map-tools">Imprimer la carte…</button>
           <button type="button" role="menuitem" data-tool-action="offline-consultation"

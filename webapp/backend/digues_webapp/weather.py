@@ -167,8 +167,8 @@ TERRITORY_BBOX_SQL = """
         ST_XMax(box.extent),
         ST_YMax(box.extent)
     FROM (
-        SELECT ST_Extent(ST_Transform(geometry, 4326)) AS extent
-        FROM technique.territoires_administratifs
+        SELECT ST_Extent(ST_Transform(geom, 4326)) AS extent
+        FROM {relation}
     ) AS box
 """
 
@@ -394,10 +394,11 @@ def select_daily_forecast_steps(
     return tuple(selected)
 
 
-def fetch_territory_bbox(connection: Any) -> TerritoryBbox:
+def fetch_territory_bbox(connection: Any, ensemble="administratif") -> TerritoryBbox:
+    from .territoire import contour_relation
     try:
         with connection.cursor() as cursor:
-            cursor.execute(TERRITORY_BBOX_SQL)
+            cursor.execute(TERRITORY_BBOX_SQL.format(relation=contour_relation(ensemble)))
             row = cursor.fetchone()
     except Exception as exc:
         raise WebDatabaseError(

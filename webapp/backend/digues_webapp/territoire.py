@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from typing import Any
 
-from .database import WebDatabaseError, read_business_crs
+from .database import WebDatabaseError, read_business_crs, quote_identifier
 
 
 LOGGER = logging.getLogger(__name__)
@@ -20,26 +21,21 @@ class TerritoirePersistenceError(ValueError):
     """PostgreSQL a refusé la géométrie du territoire administratif."""
 
 
-def territoire_geojson_sql(srid: int) -> str:
+CONTOURS = {"administratif": "contour_administratif", "bassin": "bassin_hydrographique"}
+
+
+def contour_relation(ensemble, schema=None):
+    table = CONTOURS[ensemble]
+    return quote_identifier(schema if schema is not None else os.getenv("DATABASE_SCHEMA", "gemapi")) + "." + table
+
+
+def territoire_geojson_sql(srid, ensemble="administratif"):
     return f"""
-    SELECT jsonb_build_object(
-        'type', 'FeatureCollection',
-        'features', coalesce(jsonb_agg(
-            jsonb_build_object(
-                'type', 'Feature',
-                'id', t.id,
-                'geometry', ST_AsGeoJSON(ST_Transform(t.geometry, 4326))::jsonb,
-                'properties', jsonb_build_object(
-                    'id', t.id,
-                    'libelle', t.libelle,
-                    'srid', ST_SRID(t.geometry)
-                )
-            ) ORDER BY t.id
-        ), '[]'::jsonb)
-    )
-    FROM technique.territoires_administratifs AS t
-    WHERE ST_SRID(t.geometry) = {srid}
-"""
+    SELECT jsonb_build_object('type','FeatureCollection','features',coalesce(jsonb_agg(
+        jsonb_build_object('type','Feature','id',id,'geometry',ST_AsGeoJSON(ST_Transform(geom,4326))::jsonb,
+        'properties',jsonb_build_object('id',id,'srid',ST_SRID(geom),'libelle','{ensemble}'))
+    ),'[]'::jsonb)) FROM {contour_relation(ensemble)} WHERE ST_SRID(geom)={int(srid)}
+    """
 
 
 def territoire_validate_wkb_sql(srid: int) -> str:
@@ -86,12 +82,16 @@ def territoire_upsert_sql(srid: int) -> str:
 
 
 def fetch_territoire_administratif(connection: Any) -> dict[str, Any]:
+    return fetch_contour(connection, "administratif")
+
+
+def fetch_contour(connection, ensemble):
     """Retourne le territoire courant en GeoJSON EPSG:4326, ou une collection vide."""
 
     try:
         business_crs = read_business_crs(connection)
         with connection.cursor() as cursor:
-            cursor.execute(territoire_geojson_sql(business_crs.srid))
+            cursor.execute(territoire_geojson_sql(business_crs.srid, ensemble))
             row = cursor.fetchone()
     except WebDatabaseError:
         raise

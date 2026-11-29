@@ -12,6 +12,7 @@ from fastapi import Depends, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from .territorial_routes import register_territorial_routes
 from .edit_media import register_media_routes
 from . import editing, field_scope
 from .map_reads import FAMILIES, MapReader, fail
@@ -112,6 +113,7 @@ def register_edit_routes(app, auth):
         except psycopg.errors.InternalError_:
             fail(422, "PostGIS ne peut pas traiter cette géométrie.")
 
+    register_territorial_routes(app, access, origin)
     register_media_routes(app, access, origin)
 
     @app.get("/api/terrain/identite")
