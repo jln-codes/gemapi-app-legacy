@@ -9,7 +9,7 @@
     "Éléments patrimoniaux": ["vegetation", "mobilier", "cheminements"],
     "Ouvrages et équipements": ["ouvrages_hydrauliques", "ouvrages_particuliers", "equipements_mesure"],
     "Interventions": ["prestations"], "Suivi": ["desordres"],
-    "Territoire": ["communes"],
+    "Territoires": ["communes"],
   };
   const createGroups = {
     "Systèmes d’endiguement":["systemes","digues","digues_reperes","troncons"],
@@ -246,13 +246,13 @@
     let territoryState, territoryGeneration = 0;
     const overlays = new Map();
     const territoryRequests = new Map();
-    const {TERRITORY_MASK, TERRITORY_FILL, TERRITORY_OUTLINE} = LeafletLayerOrder.PANES;
+    const {TERRITORY_MASK, TERRITORY_FILL, TERRITORY_OUTLINE, TERRITORY_ADMIN_OUTLINE} = LeafletLayerOrder.PANES;
     const territoryStyles = {
-      masque:{source:"administratif", opacity:65},
-      administratif:{source:"administratif", color:"#c52222", opacity:0},
-      bassin:{source:"bassin", color:"#000", opacity:0},
+      masque:{sources:["bassin", "administratif"], opacity:65},
+      administratif:{sources:["administratif"], color:"#c52222", outlinePane:TERRITORY_ADMIN_OUTLINE.name, opacity:0},
+      bassin:{sources:["bassin", "administratif"], color:"#000", outlinePane:TERRITORY_OUTLINE.name, opacity:0},
     };
-    let maskRenderer, basinClip;
+    let maskRenderer;
     const territoryLayers = Object.fromEntries(Object.entries(territoryStyles).map(([key, style]) => {
       const control = $(`[data-terr-layer="${key}"]`);
       return [key,{...style, filled:null, layer:null, checkbox:control.querySelector("[data-terr-visible]"),
@@ -284,24 +284,11 @@
       maskRenderer ||= L.svg({pane:TERRITORY_MASK.name, padding:1.1});
       return L.geoJSON(geometry, {pane:TERRITORY_MASK.name, renderer:maskRenderer, interactive:false, style});
     }
-    function applyBasinClip() {
-      for (const key of ["masque", "administratif"]) {
-        territoryLayers[key].filled?.eachLayer(layer => {
-          const path = layer.getElement();
-          if (!path) return;
-          if (basinClip) path.setAttribute("clip-path", `url(#${basinClip.id})`);
-          else path.removeAttribute("clip-path");
-        });
-      }
-    }
-    function clipAdministrativeFills(basin, features) {
-      // Dans le bassin visible, seul le curseur du bassin contrôle l'aplat.
-      const geometry = exteriorGeometry(features);
-      if (!geometry) return;
-      const exterior = exteriorLayer(geometry, {stroke:false, fillRule:"evenodd"});
+    function clipTerritoryFill(key, entry, boundaryExterior) {
+      const exterior = exteriorLayer(boundaryExterior, {stroke:false, fillRule:"evenodd"});
       const clip = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
-      clip.id = `territoire-hors-bassin-${L.stamp(map)}`;
-      basin.on("add", () => {
+      clip.id = `territoire-decoupe-${key}-${L.stamp(map)}`;
+      entry.layer.on("add", () => {
         exterior.addTo(map);
         // Leaflet continue à projeter le chemin lors des changements de vue.
         exterior.eachLayer(layer => {
@@ -310,14 +297,11 @@
           path.setAttribute("clip-rule", "evenodd");
           clip.append(path);
         });
-        basinClip = clip;
-        applyBasinClip();
+        entry.filled.eachLayer(layer => layer.getElement().setAttribute("clip-path", `url(#${clip.id})`));
       });
-      basin.on("remove", () => {
+      entry.layer.on("remove", () => {
         exterior.remove();
         clip.remove();
-        basinClip = null;
-        applyBasinClip();
       });
     }
     function setTerritoryOpacity(entry) {
@@ -330,28 +314,31 @@
         entry.layer?.remove();
         return null;
       }
-      const request = territoryGeometry(entry.source);
-      const {features} = await request;
-      if (!entry.checkbox.checked || territoryRequests.get(entry.source) !== request || !features.length) return null;
+      const requests = entry.sources.map(territoryGeometry);
+      const [{features}, boundary] = await Promise.all(requests);
+      if (!entry.checkbox.checked || entry.sources.some((source, index) => territoryRequests.get(source) !== requests[index])) return null;
       if (!entry.layer) {
         const data = {type:"FeatureCollection",features};
         const fillStyle = {className:"territoire-aplat-"+key, stroke:false, fillColor:"#fff", fillRule:"evenodd"};
+        const administrativeExterior = boundary && exteriorGeometry(boundary.features);
         if (key === "masque") {
-          const geometry = exteriorGeometry(features);
+          // Masquer uniquement l'intersection des deux extérieurs.
+          const basinExterior = exteriorGeometry(features);
+          const geometry = basinExterior || administrativeExterior;
           if (!geometry) return null;
           entry.layer = entry.filled = exteriorLayer(geometry, {...fillStyle,className:"territoire-masque"});
+          if (basinExterior && administrativeExterior) clipTerritoryFill(key, entry, administrativeExterior);
         } else {
+          if (!features.length) return null;
           entry.filled = L.geoJSON(data, {pane:TERRITORY_FILL.name, interactive:false, style:fillStyle});
-          const outline = L.geoJSON(data, {pane:TERRITORY_OUTLINE.name, interactive:false,
+          const outline = L.geoJSON(data, {pane:entry.outlinePane, interactive:false,
             style:{className:"territoire-trait-"+key, color:entry.color, weight:3, fill:false, opacity:1}});
           entry.layer = L.featureGroup([entry.filled,outline]);
-          if (key === "bassin") clipAdministrativeFills(entry.layer, features);
+          if (administrativeExterior) clipTerritoryFill(key, entry, administrativeExterior);
         }
       }
       setTerritoryOpacity(entry);
-      entry.layer.addTo(map);
-      applyBasinClip();
-      return entry.layer;
+      return entry.layer.addTo(map);
     }
     for (const [key, entry] of Object.entries(territoryLayers)) {
       entry.checkbox.onchange = () => {
@@ -473,7 +460,7 @@
       cancel("territoire:"+key);
       territoryRequests.delete(key);
       for (const [name, entry] of Object.entries(territoryLayers)) {
-        if (entry.source !== key) continue;
+        if (!entry.sources.includes(key)) continue;
         entry.layer?.remove();
         entry.layer = entry.filled = null;
         if (entry.checkbox.checked) perform(showTerritoryLayer(name));
@@ -615,13 +602,18 @@
       legend.hidden = !open; legendButton.setAttribute("aria-expanded",String(open));
     }
     legendButton.addEventListener("click", () => setLegend(legend.hidden));
-    const legendHost = $("#legend-business-layers"), tronconLabel = $('[data-legend-category="troncons"]');
+    const legendHost = $("#legend-business-layers"), territoryLegend = $("#legend-territories");
+    const tronconLabel = $('[data-legend-category="troncons"]');
     const disorderBlock = $(".legend-disorders-group");
     function buildLegend() {
       for (const node of legendHost.querySelectorAll(":scope > details")) node.remove();
+      territoryLegend.querySelector('[data-legend-category="communes"]')?.remove();
       for (const [title,keys] of Object.entries(groups)) {
-        const section = document.createElement("details"), heading = document.createElement("summary");
-        section.open = true; heading.textContent = title; section.append(heading); legendHost.append(section);
+        const section = title === "Territoires" ? territoryLegend : document.createElement("details");
+        if (section !== territoryLegend) {
+          const heading = document.createElement("summary");
+          section.open = true; heading.textContent = title; section.append(heading); legendHost.append(section);
+        }
         for (const key of keys) {
           const spec = catalogue.get(key), checked = preference(key) ?? spec.initial;
           const group = L.layerGroup();

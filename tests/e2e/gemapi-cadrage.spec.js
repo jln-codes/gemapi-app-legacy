@@ -61,14 +61,18 @@ async function capture(page, filename) {
     await page.screenshot({path:path.join(process.env.GEMAPI_CADRAGE_CAPTURES, filename + ".png")});
 }
 
-async function territoryPixels(page) {
+async function territoryPixels(page, locations = {
+  superposition:[48.23,2.28], bassinSeul:[48.25,2.43],
+  trouBassin:[48.20,2.25], trouAdministratif:[48.16,2.16], ilotBassin:[48.255,2.48],
+  ilotAdministratif:[48.15,2.55], administratifSeul:[48.28,2.06], exterieur:[48.29,2.51],
+}) {
   // Un fond uniforme permet de mesurer l'opacité réellement affichée sous les contours.
   const image = await page.screenshot({scale:"css", style:`
     #map { background: rgb(0, 80, 160) }
     #map :is(.leaflet-tile-pane, .leaflet-overlay-pane, .leaflet-marker-pane,
         .leaflet-gemapi-surfaces-pane, .leaflet-control-container), #map-legend { visibility: hidden }
   `});
-  return page.evaluate(async png => {
+  return page.evaluate(async ({png,locations}) => {
     const image = new Image();
     image.src = "data:image/png;base64," + png;
     await image.decode();
@@ -79,13 +83,11 @@ async function territoryPixels(page) {
     ctx.drawImage(image,0,0);
     const map = window.qualificationMap;
     const {x,y} = map.getContainer().getBoundingClientRect();
-    const locations = {superposition:[48.23,2.28], bassinSeul:[48.25,2.43],
-      trou:[48.20,2.25], ilot:[48.255,2.48], administratifSeul:[48.28,2.06], exterieur:[48.29,2.51]};
     return Object.fromEntries(Object.entries(locations).map(([key,coords]) => {
       const point = map.latLngToContainerPoint(coords);
       return [key,[...ctx.getImageData(Math.round(x+point.x),Math.round(y+point.y),1,1).data].slice(0,3)];
     }));
-  },image.toString("base64"));
+  },{png:image.toString("base64"),locations});
 }
 
 test("priorité administrative, masque multipartie et focus hors des contours", async ({page}) => {
@@ -101,9 +103,10 @@ test("priorité administrative, masque multipartie et focus hors des contours", 
   await expect(mask).toBeAttached();
   const coverage = await mask.evaluate((element) => {
     const map = window.qualificationMap;
+    const clip = document.querySelector(element.getAttribute("clip-path").slice(4,-1) + " path");
     return [[48.26,2.25], [48.15,2.55], [48.15,2.15], [48.35,2.46]].map(latLng => {
       const point = map.latLngToLayerPoint(latLng);
-      return element.isPointInFill(new DOMPoint(point.x, point.y));
+      return [element,clip].every(path => path.isPointInFill(new DOMPoint(point.x,point.y)));
     });
   });
   expect(coverage).toEqual([false,false,true,true]);
@@ -236,7 +239,7 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
   await page.route("**/api/territoires/bassin?geometrie=true", route => route.fulfill({json:{
     effectif:1,features:[{type:"Feature",geometry:{type:"MultiPolygon",coordinates:[
       [
-        [[2.23,48.13],[2.46,48.13],[2.46,48.32],[2.23,48.32],[2.23,48.13]],
+        [[2.12,48.13],[2.46,48.13],[2.46,48.28],[2.40,48.28],[2.40,48.32],[2.12,48.32],[2.12,48.13]],
         [[2.24,48.19],[2.24,48.22],[2.27,48.22],[2.27,48.19],[2.24,48.19]],
       ],
       [[[2.47,48.24],[2.49,48.24],[2.49,48.27],[2.47,48.27],[2.47,48.24]]],
@@ -244,6 +247,9 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
   }}));
   await connect(page);
   const legend = await openTerritoryLegend(page);
+  await expect(legend.locator('label:has(> input[type="checkbox"])')).toHaveText([
+    "Masque extérieur", "Bassin versant", "Contour administratif", "Communes",
+  ]);
   const layers = [
     ["masque", ".territoire-masque"],
     ["administratif", ".territoire-aplat-administratif"],
@@ -267,28 +273,51 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
 
   const fond = [0,80,160], blanc = [255,255,255];
   await page.evaluate(() => window.qualificationMap.setView([48.23,2.30],11,{animate:false}));
+  const contourCommun = {trait:[48.30,2.40]};
+  async function expectRedOutline() {
+    const {trait:[red,green,blue]} = await territoryPixels(page,contourCommun);
+    // Tolérer l'anticrénelage là où les deux contours sont confondus.
+    expect(red).toBeGreaterThan(Math.max(125, 2 * green, 2 * blue));
+  }
+  await expectRedOutline();
   await setOpacity("masque",0);
+  const transparent = {superposition:fond, bassinSeul:fond, trouBassin:fond, trouAdministratif:fond,
+    ilotBassin:fond, ilotAdministratif:fond, administratifSeul:fond, exterieur:fond};
+  expect(await territoryPixels(page)).toEqual(transparent);
+
   await setOpacity("bassin",50);
   const at50 = await territoryPixels(page);
-  expect(at50.superposition).toEqual(at50.bassinSeul);
-  expect(at50.superposition).not.toEqual(fond);
-  expect(at50.superposition).not.toEqual(blanc);
+  const demi = at50.bassinSeul;
+  expect(demi).not.toEqual(fond);
+  expect(demi).not.toEqual(blanc);
+  expect(at50).toEqual({...transparent, bassinSeul:demi, ilotBassin:demi, trouAdministratif:demi});
   await setOpacity("administratif",100);
-  expect(await territoryPixels(page)).toEqual({...at50, trou:blanc, administratifSeul:blanc});
+  const admin = {superposition:blanc, trouBassin:blanc, administratifSeul:blanc, ilotAdministratif:blanc};
+  expect(await territoryPixels(page)).toEqual({...at50, ...admin});
   await setOpacity("masque",100);
-  expect(await territoryPixels(page)).toEqual({...at50, trou:blanc, administratifSeul:blanc, exterieur:blanc});
+  const all = {...at50, ...admin, exterieur:blanc};
+  expect(await territoryPixels(page)).toEqual(all);
 
   await setOpacity("bassin",0);
-  const transparent = {superposition:fond, bassinSeul:fond, trou:blanc,
-    ilot:fond, administratifSeul:blanc, exterieur:blanc};
-  expect(await territoryPixels(page)).toEqual(transparent);
+  expect(await territoryPixels(page)).toEqual({...transparent, ...admin, exterieur:blanc});
+  await setOpacity("bassin",50);
+  const adminToggle = legend.getByRole("checkbox",{name:"Contour administratif",exact:true});
+  await adminToggle.uncheck();
+  await expect(page.locator(".territoire-aplat-administratif")).toHaveCount(0);
+  expect(await territoryPixels(page)).toEqual({...at50, exterieur:blanc});
+  expect(Math.max(...(await territoryPixels(page,contourCommun)).trait)).toBeLessThan(75);
+  await adminToggle.check();
+  await expect(page.locator(".territoire-aplat-administratif")).toBeAttached();
+  expect(await territoryPixels(page)).toEqual(all);
+
   const basinToggle = legend.getByRole("checkbox",{name:"Bassin versant",exact:true});
   await basinToggle.uncheck();
   await expect(page.locator(".territoire-aplat-bassin")).toHaveCount(0);
-  expect(Object.values(await territoryPixels(page))).toEqual(Array(6).fill(blanc));
+  expect(await territoryPixels(page)).toEqual({...transparent, ...admin, exterieur:blanc});
   await basinToggle.check();
   await expect(page.locator(".territoire-aplat-bassin")).toBeAttached();
-  expect(await territoryPixels(page)).toEqual(transparent);
+  expect(await territoryPixels(page)).toEqual(all);
+  await expectRedOutline();
 
   for (const [key,selector] of layers) {
     for (const value of [0,50,100]) {
@@ -311,7 +340,8 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
   }
   const order = await page.evaluate(() => {
     const map = window.qualificationMap;
-    return ["tilePane","territory-mask","territory-fill","territory-outline","gemapi-surfaces","overlayPane","markerPane"]
+    return ["tilePane","territory-mask","territory-fill","territory-outline","territory-admin-outline",
+      "gemapi-surfaces","overlayPane","markerPane"]
       .map(key => Number(map.getPane(key).style.zIndex));
   });
   expect(order).toEqual([...new Set(order)].sort((a,b) => a-b));

@@ -14,6 +14,7 @@
     TERRITORY_MASK: Object.freeze({ name: "territory-mask", zIndex: 350, pointerEvents: "none" }),
     TERRITORY_FILL: Object.freeze({ name: "territory-fill", zIndex: 355, pointerEvents: "none" }),
     TERRITORY_OUTLINE: Object.freeze({ name: "territory-outline", zIndex: 360, pointerEvents: "none" }),
+    TERRITORY_ADMIN_OUTLINE: Object.freeze({ name: "territory-admin-outline", zIndex: 365, pointerEvents: "none" }),
     BUSINESS_VECTORS: Object.freeze({ name: "overlayPane", zIndex: 400, pointerEvents: "auto", builtIn: true }),
     BUSINESS_MARKERS: Object.freeze({ name: "markerPane", zIndex: 600, pointerEvents: "auto", builtIn: true }),
     USER_POSITION: Object.freeze({ name: "user-position", zIndex: 650, pointerEvents: "none" }),
