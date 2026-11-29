@@ -1,4 +1,4 @@
-"""Contrat minimal des CRS métier qualifiés par gemapi-dev."""
+"""Contrat minimal des CRS métier qualifiés initialement par digues-app."""
 
 from __future__ import annotations
 

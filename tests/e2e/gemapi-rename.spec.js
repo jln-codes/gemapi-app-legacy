@@ -17,13 +17,14 @@ test("mise à jour sur la même origine avec coffre, photo, intention, préfére
     await vault.update(data => data.intentions.push("observation à transmettre"),
       [{id,blob:new Blob(["original fictif"],{type:"image/jpeg"})}]);
     await vault.close();
-    const records = OfflineBasemapStore.createPersistence(indexedDB);
-    await records.write("packages",{id,contextKey:"recette",state:"ready",expectedKeys:["0/0/0"],format:"png"});
+    const store = OfflineBasemapStore.createStore({uuid: () => id});
+    await store.create({contextKey:"recette", basemapId:"ign", territoryId:id,
+      bounds:[2,45,3,46], zoomMin:0, zoomMax:0, generation:"gener001",
+      sourceTemplate:"/basemap/ign/{z}/{x}/{y}.png", format:"png", expectedKeys:["0/0/0"]});
     const bytes = new Uint8Array(24);
     bytes.set([137,80,78,71,13,10,26,10]);
-    const cache = await caches.open(OfflineBasemapStore.cacheName(id));
-    await cache.put(OfflineBasemapStore.localTileUrl(location.origin,id,"0/0/0"),
-      new Response(bytes,{headers:{"content-type":"image/png"}}));
+    await store.putTile(id,"recette","0/0/0",new Response(bytes,{headers:{"content-type":"image/png"}}));
+    await store.inspect(id,"recette",{activate:true});
     return code;
   },id);
   await page.reload();

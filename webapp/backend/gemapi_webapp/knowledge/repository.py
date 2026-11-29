@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from typing import Any, Iterable
 
 
-SOURCE_TYPE = "gemapi_dev_repository"
+# Discriminant SQL persistant du corpus existant, indépendant du nom du package.
+SOURCE_TYPE = "digues_app_repository"
 FTS_CONFIG_SCHEMA = "pg_catalog"
 FRENCH_FTS_NAME = "french"
 FRENCH_FTS_CONFIG = f"{FTS_CONFIG_SCHEMA}.{FRENCH_FTS_NAME}"

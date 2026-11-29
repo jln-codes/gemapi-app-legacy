@@ -12,6 +12,7 @@ from gemapi_webapp.knowledge.indexer import (
 from gemapi_webapp.knowledge.repository import (
     Chunk,
     KnowledgeRepository,
+    SOURCE_TYPE,
     StoredDocument,
 )
 from gemapi_webapp.knowledge.search import (
@@ -326,7 +327,7 @@ class KnowledgePostgreSQLIntegrationTest(unittest.TestCase):
     def setUp(self):
         self.connection.execute("SAVEPOINT knowledge_test")
         self.connection.execute(
-            "DELETE FROM technique.documents_connaissance WHERE source_type = 'gemapi_dev_repository'"
+            "DELETE FROM technique.documents_connaissance WHERE source_type = %s", (SOURCE_TYPE,)
         )
 
     def tearDown(self):
@@ -361,8 +362,8 @@ class KnowledgePostgreSQLIntegrationTest(unittest.TestCase):
                 SELECT count(*), count(DISTINCT chunk.document_id)
                 FROM technique.fragments_connaissance AS chunk
                 JOIN technique.documents_connaissance AS document ON document.id = chunk.document_id
-                WHERE document.source_type = 'gemapi_dev_repository'
-                """
+                WHERE document.source_type = %s
+                """, (SOURCE_TYPE,)
             )
             chunk_count, document_count = cursor.fetchone()
         self.assertGreaterEqual(chunk_count, 2)

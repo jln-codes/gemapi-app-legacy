@@ -1,4 +1,4 @@
-"""Génération reproductible du projet QGIS pilote de gemapi-dev.
+"""Génération reproductible du projet QGIS pilote hérité de digues-app.
 
 Ce module reste importable sans QGIS. Tous les imports ``qgis.*`` sont confinés
 à :func:`_load_pyqgis`, appelée uniquement par la commande de génération.
@@ -99,11 +99,11 @@ class VirtualFieldSpec:
 
 
 GROUP_PATHS = (
-    ("gemapi-dev",),
-    ("gemapi-dev", "Patrimoine"),
-    ("gemapi-dev", "Désordres"),
-    ("gemapi-dev", "Repérage"),
-    ("gemapi-dev", "Diagnostic"),
+    ("gemapi.dev",),
+    ("gemapi.dev", "Patrimoine"),
+    ("gemapi.dev", "Désordres"),
+    ("gemapi.dev", "Repérage"),
+    ("gemapi.dev", "Diagnostic"),
     ("Fonds de carte",),
 )
 
@@ -135,7 +135,7 @@ LAYER_SPECS = (
         "troncons",
         "geometry",
         wkb_type="LineString",
-        group_path=("gemapi-dev", "Patrimoine"),
+        group_path=("gemapi.dev", "Patrimoine"),
         color="#5f6f52",
     ),
     LayerSpec(
@@ -145,7 +145,7 @@ LAYER_SPECS = (
         "desordres_points_saisie",
         "geometry",
         wkb_type="Point",
-        group_path=("gemapi-dev", "Désordres"),
+        group_path=("gemapi.dev", "Désordres"),
         color="#d73027",
     ),
     LayerSpec(
@@ -156,7 +156,7 @@ LAYER_SPECS = (
         "geometry",
         subset=DESORDRE_FILTERS["line"],
         wkb_type="LineString",
-        group_path=("gemapi-dev", "Désordres"),
+        group_path=("gemapi.dev", "Désordres"),
         color="#fc8d59",
     ),
     LayerSpec(
@@ -167,7 +167,7 @@ LAYER_SPECS = (
         "geometry",
         subset=DESORDRE_FILTERS["polygon"],
         wkb_type="Polygon",
-        group_path=("gemapi-dev", "Désordres"),
+        group_path=("gemapi.dev", "Désordres"),
         color="#fee08b",
     ),
     LayerSpec(
@@ -175,7 +175,7 @@ LAYER_SPECS = (
         "digues_systemes_reperage",
         "Systèmes de repérage",
         "systemes_reperage",
-        group_path=("gemapi-dev", "Repérage"),
+        group_path=("gemapi.dev", "Repérage"),
     ),
     LayerSpec(
         "bornes_reperage",
@@ -184,7 +184,7 @@ LAYER_SPECS = (
         "bornes_reperage",
         "geometry",
         wkb_type="Point",
-        group_path=("gemapi-dev", "Repérage"),
+        group_path=("gemapi.dev", "Repérage"),
         color="#2c7bb6",
     ),
     LayerSpec(
@@ -192,7 +192,7 @@ LAYER_SPECS = (
         "digues_diagnostic_reperage_desordres",
         "Diagnostic repérage des désordres",
         "localisations_desordres_lecture",
-        group_path=("gemapi-dev", "Diagnostic"),
+        group_path=("gemapi.dev", "Diagnostic"),
         read_only=True,
     ),
     # La table enfant est enregistrée dans QgsProject mais privée et absente de
@@ -904,7 +904,7 @@ def _create_groups(project: Any) -> dict[tuple[str, ...], Any]:
     result: dict[tuple[str, ...], Any] = {(): root}
     for path in GROUP_PATHS:
         result[path] = result[path[:-1]].addGroup(path[-1])
-    result[("gemapi-dev", "Diagnostic")].setExpanded(False)
+    result[("gemapi.dev", "Diagnostic")].setExpanded(False)
     return result
 
 
@@ -1186,7 +1186,7 @@ def generate_qgis_project(
     generation_error: Exception | None = None
     try:
         project = api["QgsProject"]()
-        project.setTitle("gemapi-dev — repérage des désordres")
+        project.setTitle("gemapi.dev — repérage des désordres")
         project.setCrs(
             api["QgsCoordinateReferenceSystem"].fromEpsgId(TARGET_SRID)
         )
