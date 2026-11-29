@@ -1,14 +1,23 @@
+from contextlib import nullcontext
 import csv
 import io
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from digues_webapp.app import app
-from digues_webapp.data_views import DataViewExportLimitError
-from digues_webapp.models import DataCsvExportRequest, DataGeoPackageExportRequest
+from fastapi import FastAPI, HTTPException
+
+from digues_webapp.base_reads import EXPORT_LIMIT, ViewRequest
+from digues_webapp.base_routes import register_base_routes
+from digues_webapp.map_reads import MapReader
 
 
 class DataCsvExportTest(unittest.TestCase):
+    def setUp(self):
+        self.database = MapReader(Mock(connection=Mock(), schema="schema de test"))
+        self.database.rows = Mock()
+        self.app = FastAPI()
+        register_base_routes(self.app, lambda _: nullcontext(self.database), lambda _: None)
+
     def test_csv_neutralizes_formula_text_for_views_and_home_only_at_export(self):
         dangerous_and_regular_values = [
             "=1+1",
@@ -39,15 +48,15 @@ class DataCsvExportTest(unittest.TestCase):
             "-7",
         ]
         endpoint = next(
-            route.endpoint for route in app.routes
+            route.endpoint for route in self.app.routes
             if route.path == "/api/data/export-csv"
         )
         for root in ("desordres", "troncons"):
             with self.subTest(root=root):
-                request = DataCsvExportRequest(
+                request = ViewRequest(
                     root=root,
                     fields=[{"table": root, "field": (
-                        "designation" if root == "desordres" else "libelle"
+                        "designation"
                     )}],
                 )
                 result = {
@@ -55,12 +64,13 @@ class DataCsvExportTest(unittest.TestCase):
                     "granularity": root,
                     "columns": [{"label": "Valeur métier"}],
                     "rows": [{
+                        "id": "identite-racine",
                         "values": dangerous_and_regular_values,
                         "entities": [],
                     }],
                 }
                 with patch(
-                    "digues_webapp.app.execute_view_export", return_value=result
+                    "digues_webapp.base_reads.view", return_value=result
                 ):
                     response = endpoint(request, object())
 
@@ -68,76 +78,67 @@ class DataCsvExportTest(unittest.TestCase):
                 parsed = list(csv.reader(
                     io.StringIO(content.removeprefix("\ufeff")), delimiter=";"
                 ))
-                self.assertEqual(parsed[0], ["Valeur métier"])
-                self.assertEqual(parsed[1], expected)
+                self.assertEqual(parsed[0], ["Identifiant racine", "Valeur métier"])
+                self.assertEqual(parsed[1], ["identite-racine", *expected])
                 self.assertEqual(
                     result["rows"][0]["values"], dangerous_and_regular_values
                 )
 
     def test_csv_endpoint_replays_the_complete_filtered_view(self):
-        request = DataCsvExportRequest(
+        request = ViewRequest(
             root="troncons",
-            fields=[{"table": "troncons", "field": "libelle"}],
+            fields=[{"table": "troncons", "field": "designation"}],
             hidden_troncon_ids=["00000000-0000-0000-0000-000000000001"],
         )
         endpoint = next(
-            route.endpoint for route in app.routes
+            route.endpoint for route in self.app.routes
             if route.path == "/api/data/export-csv"
         )
         result = {
             "root": "troncons",
             "granularity": "troncons",
             "columns": [{"label": "Tronçons — Libellé"}],
-            "rows": [{"values": [f"T{index}"], "entities": []}
+            "rows": [{"id": str(index), "values": [f"T{index}"], "entities": []}
                      for index in range(2_001)],
         }
         connection = object()
         with patch(
-            "digues_webapp.app.execute_view_export", return_value=result
+            "digues_webapp.base_reads.view", return_value=result
         ) as execute:
             response = endpoint(request, connection)
 
-        execute.assert_called_once_with(
-            connection,
-            "troncons",
-            request.fields,
-            request.hidden_troncon_ids,
-        )
+        execute.assert_called_once_with(self.database, request, export=True)
         content = response.body.decode("utf-8")
-        self.assertTrue(content.startswith("\ufeffTronçons — Libellé"))
+        self.assertTrue(content.startswith("\ufeffIdentifiant racine;Tronçons — Libellé"))
         self.assertIn("T2000", content)
         self.assertEqual(response.media_type, "text/csv; charset=utf-8")
         self.assertEqual(
             response.headers["content-disposition"],
-            'attachment; filename="digues-donnees.csv"',
+            'attachment; filename="gemapi-vue.csv"',
         )
 
     def test_export_limit_is_reported_explicitly_instead_of_truncating(self):
-        request = DataCsvExportRequest(
+        request = ViewRequest(
             root="troncons",
-            fields=[{"table": "troncons", "field": "libelle"}],
+            fields=[{"table": "troncons", "field": "designation"}],
         )
         endpoint = next(
-            route.endpoint for route in app.routes
+            route.endpoint for route in self.app.routes
             if route.path == "/api/data/export-csv"
         )
-        with patch(
-            "digues_webapp.app.execute_view_export",
-            side_effect=DataViewExportLimitError("Résultat trop volumineux."),
-        ):
-            with self.assertRaises(Exception) as raised:
-                endpoint(request, object())
+        self.database.rows.return_value = [{"total": EXPORT_LIMIT + 1}]
+        with self.assertRaises(HTTPException) as raised:
+            endpoint(request, object())
         self.assertEqual(raised.exception.status_code, 413)
-        self.assertEqual(raised.exception.detail, "Résultat trop volumineux.")
+        self.assertIn(str(EXPORT_LIMIT), raised.exception.detail)
 
     def test_geopackage_endpoint_accepts_a_complete_result_over_2000_rows(self):
-        request = DataGeoPackageExportRequest(
+        request = ViewRequest(
             root="desordres",
             fields=[{"table": "desordres", "field": "designation"}],
-            entity_classes=["desordres"],
         )
         endpoint = next(
-            route.endpoint for route in app.routes
+            route.endpoint for route in self.app.routes
             if route.path == "/api/data/export-gpkg"
         )
         result = {
@@ -148,11 +149,11 @@ class DataCsvExportTest(unittest.TestCase):
         }
         connection = object()
         with (
-            patch("digues_webapp.app.execute_view_export", return_value=result),
-            patch("digues_webapp.app.build_geopackage", return_value=b"gpkg") as build,
+            patch("digues_webapp.base_reads.view", return_value=result),
+            patch("digues_webapp.base_routes.build_geopackage", return_value=b"gpkg") as build,
         ):
             response = endpoint(request, connection)
-        build.assert_called_once_with(result, ["desordres"])
+        build.assert_called_once_with(result, ["desordres"], srid=3950, include_unlocated=True)
         self.assertEqual(response.status_code, 200)
 
 

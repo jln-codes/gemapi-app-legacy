@@ -275,9 +275,9 @@ class Fixture:
         # Le manifeste chargé dans l’image identifie exactement la frontière de Carte.
         payload = docker("exec", self.app, "python", "-c",
                          "import json; from digues_webapp.map_routes import OPEN_HISTORICAL; "
-                         "print(json.dumps(sorted(OPEN_HISTORICAL)))")
+                         "from digues_webapp.base_routes import OPEN_BASE; print(json.dumps(sorted(OPEN_HISTORICAL | OPEN_BASE)))")
         opened = {tuple(pair) for pair in json.loads(payload)}
-        assert len(opened) == 28 and opened <= routes.keys()
+        assert len(opened) == 44 and opened <= routes.keys()
         for method, template in routes.keys() - opened:
             path = re.sub(r"\{[^}]+\}", "50bfe115-8e16-4899-bbf4-5917c03e18f9", template)
             client.request(path, method=method, status=403)

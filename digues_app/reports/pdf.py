@@ -23,13 +23,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from io import BytesIO
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
-from reportlab.platypus import Table, TableStyle
+from reportlab.platypus import Paragraph, Table, TableStyle
 
 from .disorder_sheet import DisorderMapContext, DisorderPhoto, DisorderSheetData
 
@@ -72,7 +74,9 @@ def draw_table(
 ) -> float:
     if not colWidths:
         colWidths = [mmx(60), mmx(130)]  # Total 190mm
-    t = Table(data, colWidths=colWidths)
+    style = ParagraphStyle("Cellule", fontName="Helvetica", fontSize=9, leading=12)
+    cells = [[Paragraph(escape(str(cell)).replace("\n", "<br/>"), style) for cell in row] for row in data]
+    t = Table(cells, colWidths=colWidths, repeatRows=1, splitInRow=1)
     t.setStyle(
         TableStyle(
             [
@@ -84,9 +88,20 @@ def draw_table(
             ]
         )
     )
-    w, h = t.wrapOn(c, A4[0] - mmx(20), 1000)
-    t.drawOn(c, x, y - h)
-    return y - h - mmx(5)
+    width = A4[0] - mmx(20)
+    while True:
+        available = y - mmx(15)
+        _, height = t.wrapOn(c, width, available)
+        if height <= available:
+            t.drawOn(c, x, y - height)
+            return y - height - mmx(5)
+        parts = t.splitOn(c, width, available)
+        if parts:
+            first, t = parts
+            _, height = first.wrapOn(c, width, available)
+            first.drawOn(c, x, y - height)
+        c.showPage()
+        y = A4[1] - mmx(15)
 
 
 def _photo_bytes(photo: DisorderPhoto | None, photo_loader: PhotoLoader | None) -> bytes | None:
@@ -111,6 +126,7 @@ def render_disorder_sheet_pdf(
     *,
     photo_loader: PhotoLoader | None = None,
     map_renderer: MapRenderer | None = None,
+    scope_links: Sequence[str] = (),
 ) -> bytes:
     """Rend une fiche de désordre et retourne les octets du PDF.
 
@@ -139,6 +155,8 @@ def render_disorder_sheet_pdf(
         ["Type de désordre", sheet.disorder_type],
         ["Commentaire", sheet.comment],
     ]
+    if scope_links:
+        desc_data.append(["Lien au périmètre", " · ".join(scope_links)])
     y = draw_table(c, desc_data, mmx(10), y, [mmx(60), mmx(130)])
 
     # Section 2 : Observations
@@ -219,5 +237,7 @@ def render_disorder_sheet_pdf(
             height=mmx(MAP_DRAW_HEIGHT),
         )
 
+    elif map_renderer is not None:
+        c.drawString(mmx(15), y - mmx(5), "Aucun tracé de tronçon disponible.")
     c.save()
     return buffer.getvalue()

@@ -1,5 +1,6 @@
 """Lectures privées de Carte sur la connexion du demandeur."""
 
+from contextlib import contextmanager
 import os
 from pathlib import Path as FilePath
 from uuid import UUID
@@ -25,6 +26,8 @@ OPEN_HISTORICAL = {("GET", path) for path in [*COLLECTIONS.values(), *DETAILS.va
 
 def register_map_routes(app, auth):
     def reader(request: Request):
+        if request.method == "POST":
+            auth.same_origin(request)
         try:
             with auth.sessions.transaction(
                 auth.token(request), expected=request.headers.get("X-Gemapi-Context", ""), readonly=True
@@ -38,7 +41,7 @@ def register_map_routes(app, auth):
     @app.middleware("http")
     async def private_reads(request, call_next):
         response = await call_next(request)
-        if getattr(request.scope.get("route"), "name", "").startswith("carte_"):
+        if getattr(request.scope.get("route"), "name", "").startswith(("carte_", "base_")):
             response.headers.update(PRIVATE)
         return response
 
@@ -192,6 +195,8 @@ def register_map_routes(app, auth):
         if famille not in FAMILIES or famille in DETAILS:
             fail(404, "Fiche inconnue.")
         return db.detail(famille, id)
+
+    return contextmanager(reader)
 
 
 def photo_content(key):

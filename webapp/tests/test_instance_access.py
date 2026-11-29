@@ -6,6 +6,7 @@ import re
 from fastapi.testclient import TestClient
 
 from digues_webapp.app import create_app
+from digues_webapp.base_routes import OPEN_BASE
 from digues_webapp.map_routes import OPEN_HISTORICAL
 from digues_webapp.protected_routes import PROTECTED_ROUTES
 
@@ -30,8 +31,8 @@ class InstanceAccessTest(TestCase):
                     response = self.client.request(method, path, params={
                         "base": "autre", "context_user_id": "autre", "context_instance_id": "autre",
                     }, headers={"X-Digues-CSRF": "1", "Cookie": "session=fictive"})
-                    opened = (method,template) in OPEN_HISTORICAL
-                    self.assertEqual(response.status_code, 401 if opened else 403)
+                    opened = (method,template) in OPEN_HISTORICAL | OPEN_BASE
+                    self.assertEqual(response.status_code, 401 if opened and method == "GET" else 403)
                     self.assertEqual(response.headers["Cache-Control"], "private, no-store" if opened else "no-store")
         self.assertLessEqual(OPEN_HISTORICAL,PROTECTED_ROUTES.keys())
 

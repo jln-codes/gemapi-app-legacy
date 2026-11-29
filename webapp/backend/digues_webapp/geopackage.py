@@ -45,6 +45,7 @@ LAYER_SUFFIXES = {
     "point": "points",
     "line": "lignes",
     "polygon": "polygones",
+    "other": "autres_geometries",
 }
 
 
@@ -98,7 +99,7 @@ def _normalized_geometry(ogr: Any, value: dict[str, Any] | None) -> tuple[str, A
 
 
 def build_geopackage(
-    result: dict[str, Any], entity_classes: list[str]
+    result: dict[str, Any], entity_classes: list[str], *, srid: int = 4326, include_unlocated: bool = False
 ) -> bytes:
     """Construit les couches géographiques et la table exacte des lignes de vue."""
 
@@ -122,13 +123,22 @@ def build_geopackage(
             key = (entity_class, entity_id)
             stored = entities.setdefault(key, {
                 "attributes": {}, "geometry": None, "family": None,
-                "native": entity.get("_native"),
+                "native": entity.get("_native"), "origin": entity.get("origine_localisation"),
             })
             stored["attributes"].update({
                 name: value for name, value in (entity.get("attributes") or {}).items()
                 if value is not None
             })
-            normalized = _normalized_geometry(ogr, entity.get("geometry"))
+            if include_unlocated and entity.get("wkb") is not None:
+                geometry = ogr.CreateGeometryFromWkb(bytes(entity["wkb"]))
+                if geometry is None:
+                    raise DataGeoPackageError("Géométrie illisible dans la sélection.")
+                # Garder la géométrie native, y compris sa dimension et son type simple/multiple.
+                families = {"POINT":"point", "LINESTRING":"line", "POLYGON":"polygon"}
+                family = families.get(geometry.GetGeometryName().removeprefix("MULTI"), "other")
+                normalized = (family, geometry)
+            else:
+                normalized = _normalized_geometry(ogr, entity.get("geometry"))
             if normalized is not None and stored["geometry"] is None:
                 stored["family"], stored["geometry"] = normalized
     geographic_entities = [
@@ -138,7 +148,7 @@ def build_geopackage(
     ]
     native_entities = [(kind, identifier, value) for (kind, identifier), value in entities.items()
                        if value.get("native")]
-    if not geographic_entities and not any(value["native"].get("geometry_ewkb") for _, _, value in native_entities):
+    if not include_unlocated and not geographic_entities and not any(value["native"].get("geometry_ewkb") for _, _, value in native_entities):
         raise DataGeoPackageError("Le résultat affiché ne contient aucune géométrie exploitable.")
 
     columns_by_class = {
@@ -149,7 +159,7 @@ def build_geopackage(
         for entity_class in included_classes
     }
     spatial_reference = osr.SpatialReference()
-    spatial_reference.ImportFromEPSG(4326)
+    spatial_reference.ImportFromEPSG(srid)
     spatial_reference.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
     driver = ogr.GetDriverByName("GPKG")
     if driver is None:  # pragma: no cover - installation GDAL incomplète.
@@ -197,12 +207,14 @@ def build_geopackage(
                     if row_class == entity_class and stored["family"] == family
                 ]
                 layer = dataset.CreateLayer(
-                    layer_name, spatial_reference, ogr_geometry_types[family],
+                    layer_name, spatial_reference, ogr.wkbUnknown if include_unlocated else ogr_geometry_types[family],
                 )
                 if layer is None:
                     raise DataGeoPackageError(f"Création de la couche {layer_name} impossible.")
                 layer.CreateField(ogr.FieldDefn("id_objet", ogr.OFTString))
-                used_names: set[str] = set()
+                if include_unlocated:
+                    layer.CreateField(ogr.FieldDefn("origine_localisation", ogr.OFTString))
+                used_names = {"origine_localisation", "id_objet"}
                 field_definitions = [
                     (column, _field_name(column["source_field"], used_names))
                     for column in columns_by_class.get(entity_class, [])
@@ -213,6 +225,8 @@ def build_geopackage(
                 for entity_id, stored in family_entities:
                     feature = ogr.Feature(layer.GetLayerDefn())
                     feature.SetField("id_objet", entity_id)
+                    if include_unlocated:
+                        feature.SetField("origine_localisation",stored["origin"])
                     for column, field_name in field_definitions:
                         value = stored["attributes"].get(column["source_field"])
                         display_value = _display_value(value)
@@ -233,6 +247,9 @@ def build_geopackage(
             row_layer.CreateField(ogr.FieldDefn("racine", ogr.OFTString))
             row_layer.CreateField(ogr.FieldDefn("granularite", ogr.OFTString))
             row_field_names: set[str] = {"ligne", "racine", "granularite"}
+            if include_unlocated:
+                row_layer.CreateField(ogr.FieldDefn("origine_localisation", ogr.OFTString))
+                row_field_names.add("origine_localisation")
             row_fields = [
                 (column, _field_name(column.get("key") or column.get("label") or "champ", row_field_names))
                 for column in columns
@@ -240,7 +257,7 @@ def build_geopackage(
             for _column, field_name in row_fields:
                 row_layer.CreateField(ogr.FieldDefn(field_name, ogr.OFTString))
             identity_fields = {}
-            for entity_class in (
+            for entity_class in sorted(included_classes) if include_unlocated else (
                 "systemes", "digues", "troncons", "desordres", "observations", "photos"
             ):
                 field_name = _field_name(f"{entity_class}_ids", row_field_names)
@@ -257,6 +274,8 @@ def build_geopackage(
                     display_value = _display_value(value)
                     if display_value is not None:
                         feature.SetField(field_name, display_value)
+                if include_unlocated:
+                    feature.SetField("origine_localisation", row["entities"][0]["origine_localisation"])
                 identities = {entity_class: [] for entity_class in identity_fields}
                 for entity in row.get("entities") or []:
                     entity_class = entity.get("class")

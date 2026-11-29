@@ -252,7 +252,7 @@ class DataViewFieldSelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     table: str = Field(min_length=1, max_length=40, pattern=r"^[a-z_]+$")
-    field: str = Field(min_length=1, max_length=40, pattern=r"^[a-z_]+$")
+    field: str = Field(min_length=1, max_length=40, pattern=r"^[a-z_][a-z0-9_]*$")
 
 
 class DataViewDefinition(BaseModel):

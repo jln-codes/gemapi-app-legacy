@@ -133,6 +133,33 @@ FAMILIES = {
         parameter="photo_id",
     ),
 }
+REFERENCE_FIELDS = {
+    "troncons": [
+        ("type_troncon_id", "types_troncon"),
+        ("typologie_troncon_id", "typologies_troncon"),
+    ],
+    "desordres": [
+        ("type_desordre_id", "types_desordre"),
+        ("categorie_desordre_id", "categories_desordre"),
+    ],
+    "observations": [("urgence_id", "urgences")],
+    "mobilier": [("type_id", "types_mobilier")],
+    "cheminements": [("type_cheminement_id", "types_cheminement")],
+    "equipements_mesure": [("type_id", "types_equipement_mesure")],
+    "ouvrages_hydrauliques": [("type_id", "types_ouvrage_hydraulique")],
+    "ouvrages_particuliers": [("type_id", "types_ouvrage_particulier")],
+}
+
+# Caractéristiques complémentaires de fiche et de tableau, hors chargement des couches.
+DETAIL_FIELDS = {
+    "troncons": "type_rive_id source_id cote_id position_id fonction_id fonction_haut_id fonction_bas_id nature_id nature_haut_id nature_bas_id materiau_id materiau_haut_id materiau_bas_id num_couche",
+    "ah_sections": "ah_id cours_eau_id date_validation valide_par",
+    "ouvrages_hydrauliques": "hauteur largeur_max annee_construction date_debut date_fin",
+    "ouvrages_particuliers": "version", "equipements_mesure": "date_debut date_fin version",
+    "mobilier": "valid version", "vegetation": "valid version", "cheminements": "valid version",
+    "observations": "nombre_desordres suite_apporter_id version", "photos": "valid version",
+    "prestations": "surface_ha nombre_points position rive type_geometrie",
+}
 LAYERS = {key for key, spec in FAMILIES.items() if spec.geom}
 INITIAL = ("cours_eau", "troncons", "ah_ouvrage", "ah_stockage", "sites_terrestres")
 
@@ -215,6 +242,16 @@ for col, target in (
 
 def fail(status, detail):
     raise HTTPException(status, detail, headers={"Cache-Control": "private, no-store"})
+
+
+def geometry_origin(family, measure_source, located):
+    if not located:
+        return "aucune"
+    if family in ("observations", "photos") or (family == "prestations" and measure_source != "Prestation"):
+        return "rattachement"
+    if family in ("digues_reperes", "ah_sections"):
+        return "référence"
+    return "propre"
 
 
 def bounds(value):
@@ -306,24 +343,8 @@ class MapReader:
         return predicates, args
 
     def reference_labels(self, family):
-        references = {
-            "troncons": [
-                ("type_troncon_id", "types_troncon"),
-                ("typologie_troncon_id", "typologies_troncon"),
-            ],
-            "desordres": [
-                ("type_desordre_id", "types_desordre"),
-                ("categorie_desordre_id", "categories_desordre"),
-            ],
-            "observations": [("urgence_id", "urgences")],
-            "mobilier": [("type_id", "types_mobilier")],
-            "cheminements": [("type_cheminement_id", "types_cheminement")],
-            "equipements_mesure": [("type_id", "types_equipement_mesure")],
-            "ouvrages_hydrauliques": [("type_id", "types_ouvrage_hydraulique")],
-            "ouvrages_particuliers": [("type_id", "types_ouvrage_particulier")],
-        }
         fields, joins = [], []
-        for key, table in references.get(family, []):
+        for key, table in REFERENCE_FIELDS.get(family, []):
             fields.append(f"{table}.libelle AS {key.removesuffix('_id')}")
             joins.append(f"LEFT JOIN {self.schema}.{table} {table} ON {table}.id=t.{key}")
         return fields, " ".join(joins)
@@ -398,6 +419,10 @@ class MapReader:
         fields, joins = self.projection(family)
         labels, lookup = self.reference_labels(family)
         joins += " " + lookup
+        labels.extend("t." + field for field in DETAIL_FIELDS.get(family, "").split())
+        if family == "prestations":
+            joins += f" JOIN {self.schema}.prestations_fiches pf ON pf.id=t.id"
+            labels.extend(["pf.type_prestation", "pf.prestataire", "pf.technicien"])
         if family != "digues_reperes":
             labels.extend(["t.modifie_par", "t.date_modification"])
             if family not in ("ah_sections", "prestations"):
@@ -437,54 +462,51 @@ class MapReader:
         row = rows[0]
         geometry = row.pop("geometry")
         parent = row.pop("parent", None)
-        origin = (
-            "rattachement"
-            if family == "prestations" and row.get("origine_mesures") != "Prestation"
-            else "propre"
-        )
-        if family in ("observations", "photos"):
-            origin = "rattachement"
-        if family in ("digues_reperes", "ah_sections"):
-            origin = "référence"
+        origin = geometry_origin(family, row.get("origine_mesures"), geometry is not None)
         return {
             "famille": family,
             "id": row.pop("id"),
             "libelle": row[spec.label] or spec.title,
             "champs": row,
             "geometry": geometry,
-            "origine": origin if geometry else "aucune",
+            "origine": origin,
             **({"parent": parent} if family in PATRIMONY_ELEMENTS else {}),
         }
 
     def relations(self, family, identifier, offset, limit):
         parts = []
 
-        def add(target, join, predicate):
+        def add(target, join, predicate, nature):
             spec = FAMILIES[target]
             parts.append(
-                f"SELECT '{target}' AS famille,t.id,coalesce(t.{spec.label},'{spec.title}') AS libelle FROM {self.source(target)} t {join} WHERE {predicate}"
+                f"SELECT '{target}' AS famille,t.id,coalesce(t.{spec.label},'{spec.title}') AS libelle, '{nature}' AS nature FROM {self.source(target)} t {join} WHERE {predicate}"
             )
 
         for child, parents in PARENTS.items():
             for fk, parent in parents.items():
                 if family == parent:
-                    add(child, "", f"t.{fk}=%(id)s")
+                    add(child, "", f"t.{fk}=%(id)s", "Enfant direct")
                 if family == child:
-                    add(parent, f"JOIN {self.schema}.{child} link ON link.{fk}=t.id", "link.id=%(id)s")
+                    add(parent, f"JOIN {self.schema}.{child} link ON link.{fk}=t.id", "link.id=%(id)s", "Parent direct")
         for table, left, a, right, b in LINKS:
             for current, target, key, other in ((a, b, left, right), (b, a, right, left)):
                 if current == family:
+                    predicate = f"link.{key}=%(id)s"
+                    if table == "prestations__sites_terrestres":
+                        predicate += (f" AND NOT EXISTS (SELECT FROM {self.schema}.prestations direct "
+                                      "WHERE direct.id=link.prestation_id AND direct.site_terrestre_id=link.site_terrestre_id)")
                     add(
                         target,
                         f"JOIN {self.schema}.{table} link ON link.{other}=t.id",
-                        f"link.{key}=%(id)s",
+                        predicate,
+                        "Rattachement indirect" if table.startswith("prestations__") else "Association explicite",
                     )
         if not parts:
             return {"items": [], "suite": None}
         rows = self.rows(
-            "SELECT DISTINCT * FROM ("
+            "SELECT famille,id,libelle,array_agg(DISTINCT nature ORDER BY nature) AS liens FROM ("
             + " UNION ALL ".join(parts)
-            + ") links ORDER BY famille,id OFFSET %(offset)s LIMIT %(limit)s",
+            + ") links GROUP BY famille,id,libelle ORDER BY famille,id OFFSET %(offset)s LIMIT %(limit)s",
             {"id": identifier, "offset": offset, "limit": limit + 1},
         )
         return {"items": rows[:limit], "suite": offset + limit if len(rows) > limit else None}

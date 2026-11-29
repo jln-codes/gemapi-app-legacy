@@ -17,6 +17,7 @@ import psycopg
 from psycopg import sql
 from fastapi.testclient import TestClient
 from digues_webapp.app import create_app
+from digues_webapp.base_routes import OPEN_BASE
 from digues_webapp.map_routes import OPEN_HISTORICAL
 from digues_webapp.protected_routes import PROTECTED_ROUTES
 
@@ -26,7 +27,7 @@ GROUPS = ["milieux_consultation", "milieux_prestations", "milieux_patrimoine"]
 ORIGIN = "http://127.0.0.1:8080"
 
 
-class ConsultationTest(unittest.TestCase):
+class DisposableDemo:
     @classmethod
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory(prefix="gemapi-carte-")
@@ -119,6 +120,8 @@ class ConsultationTest(unittest.TestCase):
             finally:
                 client.post("/api/auth/logout")
 
+
+class ConsultationTest(DisposableDemo, unittest.TestCase):
     def test_profiles_catalogue_layers_and_details(self):
         for user in ("lecture", "prestation", "patrimoine"):
             with self.subTest(user=user), self.login(user) as c:
@@ -150,9 +153,11 @@ class ConsultationTest(unittest.TestCase):
 
     def test_closed_inventory(self):
         self.assertEqual((len(PROTECTED_ROUTES), len(OPEN_HISTORICAL)), (144, 28))
-        self.assertLessEqual(OPEN_HISTORICAL, PROTECTED_ROUTES.keys())
+        self.assertEqual(len(OPEN_BASE), 16)
+        self.assertFalse(OPEN_HISTORICAL & OPEN_BASE)
+        self.assertLessEqual(OPEN_HISTORICAL | OPEN_BASE, PROTECTED_ROUTES.keys())
         with self.login("lecture") as c:
-            for method, template in PROTECTED_ROUTES.keys() - OPEN_HISTORICAL:
+            for method, template in PROTECTED_ROUTES.keys() - OPEN_HISTORICAL - OPEN_BASE:
                 path = re.sub(r"\{[^}]+\}", str(uuid4()), template)
                 self.assertEqual(c.request(method, path).status_code, 403, (method, path))
             for path in (
@@ -291,6 +296,12 @@ class ConsultationTest(unittest.TestCase):
                         expected_parent = str(parent_ids[parent])
                         self.assertEqual(detail["parent"]["famille"], parent)
                         self.assertEqual(detail["parent"]["id"], expected_parent)
+                        linked = client.get(f"/api/consultation/{family}/{child}/relations").json()["items"]
+                        self.assertEqual([(row["famille"],row["id"]) for row in linked if "Parent direct" in row["liens"]],[(parent,expected_parent)])
+                        result = client.post("/api/data/view-query", json={
+                            "root": family, "fields": [{"table":parent,"field":"id"}], "selected_ids":[child],
+                        }).json()
+                        self.assertEqual([(r["id"],r["values"]) for r in result["rows"]],[(child,[expected_parent])])
                         self.assertTrue(detail["parent"]["libelle"])
                         self.assertEqual(
                             {node["id"] for node in tree if any(el["id"] == child for el in node.get(family, []))},

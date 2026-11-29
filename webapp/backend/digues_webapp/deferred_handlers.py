@@ -15,6 +15,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from .base_routes import csv_export_value as _csv_export_value
 from .basemap_catalog import basemap_catalog_payload
 from .geometry_capabilities import (
     geometry_capabilities, load_geometry_model, require_geometry_contract_version,
@@ -255,18 +256,6 @@ from .hydrometry import (
 
 
 LOGGER = logging.getLogger(__name__)
-CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
-
-
-def _csv_export_value(value: Any) -> Any:
-    """Neutralise uniquement les textes qu'un tableur pourrait exécuter."""
-    if not isinstance(value, str):
-        return value
-    # Les espaces, tabulations et retours initiaux ne doivent pas permettre de
-    # dissimuler un préfixe de formule. L'apostrophe précède la valeur intacte.
-    if value.lstrip().startswith(CSV_FORMULA_PREFIXES):
-        return "'" + value
-    return value
 
 
 def _log_api_error(label: str, exc: Exception) -> None:

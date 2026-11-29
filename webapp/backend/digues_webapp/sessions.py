@@ -167,7 +167,7 @@ class Sessions:
                     raise database.DatabaseUnavailable
                 with conn.transaction():
                     if readonly:
-                        conn.execute("SET TRANSACTION READ ONLY")
+                        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
                     database.check_admission(conn, session.login, session.schema)
                     yield session
                     if session.revoked or self.expired(session):
@@ -177,7 +177,11 @@ class Sessions:
             except (database.AccessDenied, NoSession):
                 self._close(key, session)
                 raise
-            except (database.DatabaseUnavailable, psycopg.OperationalError, psycopg.InterfaceError):
+            except psycopg.errors.QueryCanceled:
+                # Le bloc transactionnel a déjà restauré la connexion.
+                raise
+            except (database.DatabaseUnavailable, psycopg.OperationalError, psycopg.InterfaceError,
+                    psycopg.errors.IdleInTransactionSessionTimeout):
                 self._close(key, session)
                 raise database.DatabaseUnavailable from None
             finally:

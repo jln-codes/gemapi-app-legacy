@@ -1,0 +1,115 @@
+"""Contrats privés de Base, sur la même connexion de session que Carte."""
+
+import csv
+import io
+from uuid import UUID
+
+from fastapi import Depends, Path, Request
+from fastapi.responses import Response
+
+from . import base_reads, base_reports
+from .geopackage import DataGeoPackageError, build_geopackage
+from .map_reads import fail
+from .resources import frontend_directory
+
+REPORT_PATHS = {k: f"/api/{path}/{{{param}}}/desordres/catalogue"
+                for k, (path, param) in base_reports.SCOPES.items()}
+OPEN_BASE = {("GET", path) for path in ["/api/base-summary", "/api/data/view-catalog",
+             "/api/desordres/{desordre_id}/pdf", "/api/help/documents", "/api/help/documents/{document_id}",
+             *REPORT_PATHS.values(), *(p + "/pdf" for p in REPORT_PATHS.values())]}
+OPEN_BASE.update(("POST", "/api/data/" + op) for op in ("view-query", "export-csv", "export-gpkg"))
+
+
+def csv_export_value(value):
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
+def download(content, media_type, filename):
+    return Response(content, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                                                            "X-Content-Type-Options": "nosniff"})
+
+
+def register_base_routes(app, read, verify_origin):
+    def csrf(request: Request):
+        verify_origin(request)
+
+    @app.get("/api/base-summary")
+    def base_summary(request: Request):
+        with read(request) as db:
+            return base_reads.summary(db)
+
+    @app.get("/api/data/view-catalog")
+    def base_view_catalog(request: Request):
+        with read(request):
+            return base_reads.catalogue()
+
+    @app.post("/api/data/view-query", dependencies=[Depends(csrf)])
+    def base_query(body: base_reads.ViewRequest, request: Request):
+        with read(request) as db:
+            return base_reads.view(db, body)
+
+    @app.post("/api/data/export-csv", dependencies=[Depends(csrf)])
+    def base_csv(body: base_reads.ViewRequest, request: Request):
+        with read(request) as db:
+            result = base_reads.view(db, body, export=True)
+        output = io.StringIO(newline="")
+        writer = csv.writer(output, delimiter=";")
+        writer.writerow(["Identifiant racine", *(c["label"] for c in result["columns"])])
+        for row in result["rows"]:
+            writer.writerow([row["id"], *map(csv_export_value, row["values"])])
+        with read(request):
+            return download("\ufeff" + output.getvalue(), "text/csv; charset=utf-8", "gemapi-vue.csv")
+
+    @app.post("/api/data/export-gpkg", dependencies=[Depends(csrf)])
+    def base_gpkg(body: base_reads.ViewRequest, request: Request):
+        with read(request) as db:
+            result = base_reads.view(db, body, export=True, spatial=True)
+        try:
+            content = build_geopackage(result, [body.root], srid=3950, include_unlocated=True)
+        except DataGeoPackageError as exc:
+            fail(422, str(exc))
+        with read(request):
+            return download(content, "application/geopackage+sqlite3", "gemapi-vue.gpkg")
+
+    @app.get("/api/desordres/{desordre_id}/pdf")
+    def base_disorder_pdf(desordre_id: UUID, request: Request):
+        with read(request) as db:
+            sheets = base_reports.sheets(db, [{"id": desordre_id}])
+        content = base_reports.render(sheets)
+        with read(request):
+            return download(content, "application/pdf", "fiche-desordre.pdf")
+
+    def scoped(family, pdf):
+        parameter = base_reports.SCOPES[family][1]
+
+        def base_catalogue(request: Request, identifier: UUID = Path(alias=parameter)):
+            with read(request) as db:
+                payload = base_reports.catalog(db, family, identifier)
+                if not pdf:
+                    return payload
+                sheets = base_reports.sheets(db, payload["items"])
+            content = base_reports.render(sheets)
+            with read(request):
+                return download(content, "application/pdf", "catalogue-desordres.pdf")
+        return base_catalogue
+
+    for family, path in REPORT_PATHS.items():
+        for pdf in (False, True):
+            app.add_api_route(path + ("/pdf" if pdf else ""), scoped(family, pdf), methods=["GET"],
+                              name=f"base_catalogue_{family}" + ("_pdf" if pdf else ""))
+
+    guide = {"id": "6ac80af2c1260bd7", "path": "docs/consultation.md", "label": "Consulter le patrimoine dans Base"}
+
+    @app.get("/api/help/documents")
+    def base_help(request: Request):
+        with read(request):
+            return {"documents": [guide]}
+
+    @app.get("/api/help/documents/{document_id}")
+    def base_help_document(document_id: str, request: Request):
+        with read(request):
+            if document_id != guide["id"]:
+                fail(404, "Document inconnu.")
+        return {**guide, "content": (frontend_directory() / "consultation.md").read_text(encoding="utf-8")}
