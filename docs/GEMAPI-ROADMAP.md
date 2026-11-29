@@ -163,14 +163,19 @@ Après autorisation, automatiser la construction des images applicatives avec Gi
 
 UI-01 (`56f8e92`, `ae0df48`) et UI-02 (`2b80041`) apportent le bandeau commun, les menus ancrés, la navigation et la sélection patrimoniale. INTEGRATION-01 a fusionné les cinq commits CRS-01 jusqu’à `6bfd64c` sur cette interface, à `4c1dbbc`. Les nouvelles installations utilisent Lambert-93 par défaut ou CC42 à CC50 sur demande. La webapp et QGIS détectent le CRS installé. La démonstration actuelle utilise CC50. La qualification intégrée couvre les dix installations PostgreSQL et projets QGIS, 34 parcours Chromium groupés sur CC50, les essais dédiés GPS et terrain sur Lambert-93 et CC50, le préremplissage et l’expiration de session, ainsi que trois parcours UI-02 sous Firefox.
 
-## Prochains chantiers de territoire et de démonstration
+## GEMAPI-TERRITOIRE-01 — Gestion territoriale
+
+Depuis Carte → Outils → Territoire…, les trois profils consultent les communes, le contour administratif et le bassin hydrographique. Patrimoine peut remplacer chaque ensemble séparément avec un GeoPackage ou un Shapefile ZIP. L’installation explicite ajoute deux tables de configuration dans le CRS du schéma. Le remplacement conserve les identifiants des communes retenues et les objets patrimoniaux.
+
+Le lot de Montagny (64 communes et deux contours distincts) a été qualifié sur bases jetables en Lambert-93 et CC50, avec schéma personnalisé. Le contrôle couvre les droits individuels, les trous et îlots, la reprojection, le rollback et les projets QGIS. Les services environnementaux gardent leur périmètre historique jusqu’à leur qualification dédiée.
+
+## Prochains chantiers de démonstration
 
 DEMO-02 pourra partir du worktree principal de gemapi-dev sur `development`. Les services environnementaux, les réponses perdues après commit, la recette physique PWA et GPS, QGIS-02 à QGIS-04, INIT-10 et DEPLOY-01 gardent leurs propres critères de qualification.
 
 | Chantier | Résultat attendu | Qualification attendue |
 |---|---|---|
-| **GEMAPI-TERRITOIRE-01** | Reprendre les outils existants de gestion du territoire administratif et l’import des communes et des contours depuis l’application. Permettre de définir un bassin hydrographique indépendamment du territoire administratif. | Vérifier le cas de limites administratives et hydrographiques différentes, les imports et leur restitution. |
 | **DEMO-02** | Remplacer directement le jeu de démonstration par un jeu simplifié près de Lyon en **EPSG:2154**, avec une couverture pluviométrique suffisante. L’ancien jeu reste accessible dans gemapi-app-sirs et dans l’historique Git de gemapi-dev. | Viser 2 à 3 digues, 2 à 3 zones d’expansion des crues (ZEC), 2 à 3 sites terrestres et des objets associés couvrant les possibilités du DDL. Réduire fortement les chevauchements. Conserver environ 100 prestations. Prévoir environ 100 désordres, 1 à 2 observations par désordre et 1 à 2 photographies par observation pour la recette des rapports et de leurs performances. |
 | **Panneau Patrimoine** | Afficher dans l’arbre uniquement les cours d’eau portant effectivement des objets métier. Maintenir l’ensemble des cours d’eau dans la couche cartographique et dans Vues. | Tester un cours d’eau avec rattachement et un cours d’eau sans rattachement dans les trois parcours. |
 
-Les sources prévues pour DEMO-02 se trouvent dans `~/Projects/demo-search/` et se nomment `bassin_versant_fictif.gpkg`, `communes.gpkg` et `territoire_administratif.gpkg`. Leur reprise relève du chantier futur.
+Les sources prévues pour DEMO-02 se trouvent dans `~/Projects/demo-search/montagny_export/` et se nomment `bassin_versant.gpkg`, `communes.gpkg` et `territoire_administratif.gpkg`. Leur reprise relève du chantier futur.

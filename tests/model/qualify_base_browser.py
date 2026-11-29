@@ -22,6 +22,8 @@ class Fixture(DisposableDemo, unittest.TestCase):
 def main():
     try:
         Fixture.setUpClass()
+        # Le navigateur interroge la base dès la fin du chargement de la démo.
+        Fixture.admin.execute("ANALYZE")
         for user, group in zip(("lecteur", "prestataire", "gestion"), GROUPS):
             Fixture.admin.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE {}").format(
                 sql.Identifier(user), sql.Literal(Fixture.password), sql.Identifier(group)))

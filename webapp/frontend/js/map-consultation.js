@@ -241,6 +241,7 @@
     const file = $("#territoire-fichier"), importer = $("#territoire-remplacer");
     let territoryState, territoryGeneration = 0;
     const overlays = new Map();
+    const contourColors = {communes:"#686868", administratif:"#326c40", bassin:"#276a9c"};
     function updateImportControls() {
       importer.disabled = !territoryState?.modifiable || !file.files.length;
       $("#territoire-localiser").disabled = !territoryState?.effectif;
@@ -273,10 +274,11 @@
     $("#territoire-localiser").onclick = async () => {
       const generation = territoryGeneration, key = ensemble.value;
       try {
+        bilan.textContent = "Chargement des géométries…";
         const data = await read("/api/territoires/"+key+"?geometrie=true", begin("affichage-territoire"));
         if (generation !== territoryGeneration) return;
         hideOverlay(key);
-        const layer = L.geoJSON({type:"FeatureCollection",features:data.features}, {interactive:false});
+        const layer = L.geoJSON({type:"FeatureCollection",features:data.features}, {interactive:false, style:{color:contourColors[key], fillOpacity:0.09}});
         if (layer.getBounds().isValid()) {
           overlays.set(key,layer.addTo(map)); map.fitBounds(layer.getBounds(),{padding:[24,24]});
           closeTerritory();
@@ -289,6 +291,7 @@
       if (selected.size > 25*1024*1024) { bilan.textContent="Le fichier dépasse 25 Mio."; return; }
       if (territoryState.effectif && !confirm("Remplacer les données de cet ensemble géographique ?")) return;
       importer.disabled = true;
+      bilan.textContent = "Import en cours…";
       const params = new URLSearchParams({fichier:selected.name});
       if ($("#territoire-couche").value.trim()) params.set("couche",$("#territoire-couche").value.trim());
       try {
@@ -308,7 +311,8 @@
       } finally { if (generation === territoryGeneration) updateImportControls(); }
     };
     function territoireRefresh() {
-      territoryCount(); perform(communePage(0)); refresh(); perform(search());
+      territoryCount(); perform(communePage(0)); refresh();
+      if (!form.hidden) perform(search());
     }
     function openTerritory() {
       pendingCommunes = new Map(communes); ensemble.value="communes"; territory.hidden = false; territoryStateForSelection();
