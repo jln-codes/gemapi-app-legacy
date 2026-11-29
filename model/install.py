@@ -7,6 +7,9 @@ import subprocess
 import sys
 
 MODEL = Path(__file__).resolve().parent
+sys.path.insert(0, str(MODEL.parent))
+from digues_app.crs import qualified_business_crs
+
 DDL = MODEL / "schema_v0.7.0.sql"
 DDL_HASH = "199439b3916a3a64e0ff44358b16fa0c22df11d2788c3c4c7bbfc2729c9f1079"
 PROFILES = ("milieux_consultation", "milieux_prestations", "milieux_patrimoine")
@@ -69,7 +72,8 @@ END $guard$;
 """
 
 
-def install(schema):
+def install(schema, srid=2154):
+    srid = qualified_business_crs(srid).srid
     original = DDL.read_bytes()
     if hashlib.sha256(original).hexdigest() != DDL_HASH:
         raise ValueError("La source v0.7.0 a changé, vérifier la transformation")
@@ -79,6 +83,9 @@ def install(schema):
     start = body.index("SELECT pg_catalog.set_config(")
     end = body.index(";", start) + 1
     body = "CREATE TABLE " + body[:start] + body[end:]
+    # Dans cette livraison contrôlée par DDL_HASH, les vingt littéraux 3950
+    # désignent les typmods, les prédicats ST_SRID et le cast de vue.
+    body = re.sub(r"\b3950\b", str(srid), body)
     path = trusted_path(schema)
     identifier(schema)
     return f"""
@@ -145,10 +152,13 @@ def main():
     cli.add_argument("--database", required=True)
     cli.add_argument("--schema", required=True)
     cli.add_argument("--groups", nargs=3, metavar=("LECTURE", "PRESTATIONS", "PATRIMOINE"))
+    cli.add_argument("--srid", help="EPSG du schéma neuf (défaut 2154, ou 3942 à 3950)")
     args = cli.parse_args()
+    if args.operation != "install" and args.srid is not None:
+        cli.error("--srid concerne uniquement une installation neuve")
     if args.operation == "permissions" and not args.groups:
         cli.error("permissions exige --groups avec les groupes approuvés par le DBA")
-    body = install(args.schema) if args.operation == "install" else permissions(args.schema, args.groups)
+    body = install(args.schema, args.srid if args.srid is not None else 2154) if args.operation == "install" else permissions(args.schema, args.groups)
     execute(args.database, body)
 
 

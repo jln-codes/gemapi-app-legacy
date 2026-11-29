@@ -42,7 +42,13 @@ Ouvrir `demo/prestations_demo.qgz` ou générer le projet dans le dossier de la 
 /usr/bin/python3 plugin/tools/projet_qgis.py --generer demo/mon_projet.qgz
 ```
 
-La génération utilise le modèle QGZ versionné et le mécanisme XML/ZIP du donneur. Les styles embarqués, les widgets et les relations sont conservés. Une destination de génération doit être neuve. Sur deux copies de travail fictives compatibles, la commande suivante compare les réglages. Ajouter `--appliquer` pour synchroniser avec sauvegarde préalable dans le répertoire fourni.
+Pour générer le projet d’un schéma installé, fournir le service libpq de cet environnement. Le générateur lit ses types PostGIS, y compris lorsque les tables sont vides. Il applique le CRS métier aux couches, au projet, aux références de widgets et aux emprises du modèle de projet. Le service doit désigner le schéma métier `gemapi` pris en charge par le plugin. Le QGZ contient le nom du service. Les paramètres de connexion restent dans la configuration privée libpq du poste.
+
+```sh
+/usr/bin/python3 plugin/tools/projet_qgis.py --generer --service sig_local territoire.qgz
+```
+
+Sans `--service`, la commande reproduit hors ligne le projet de démonstration CC50. La génération utilise le modèle QGZ versionné et le mécanisme XML/ZIP du donneur. Les styles embarqués, les widgets et les relations sont conservés. Une destination de génération doit être neuve. Sur deux copies de travail fictives compatibles, la commande suivante compare les réglages. Ajouter `--appliquer` pour synchroniser avec sauvegarde préalable dans le répertoire fourni.
 
 ```sh
 /usr/bin/python3 plugin/tools/projet_qgis.py --simuler --source demo/prestations_demo.qgz demo/mon_projet.qgz

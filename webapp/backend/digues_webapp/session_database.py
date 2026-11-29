@@ -5,7 +5,7 @@ import os
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
-from .database import MODEL_SIGNATURE, MODEL_STRUCTURE, PostgreSQLConfig, quote_identifier
+from .database import BusinessCRSMetadataError, read_business_crs, MODEL_SIGNATURE, MODEL_STRUCTURE, PostgreSQLConfig, quote_identifier
 
 
 class AccessDenied(Exception):
@@ -111,13 +111,14 @@ def open_individual(login, password, idle_seconds):
             raise AccessDenied
         with connection.transaction():
             check_admission(connection, login, config.schema)
+            read_business_crs(connection, config.schema)
             signature, readable = connection.execute(MODEL_STRUCTURE, (config.schema,)).fetchone()
             if signature != MODEL_SIGNATURE:
                 raise DatabaseUnavailable
             if not readable:
                 raise AccessDenied
         return connection, config.schema
-    except psycopg.Error:
+    except (psycopg.Error, BusinessCRSMetadataError):
         connection.close()
         raise DatabaseUnavailable from None
     except BaseException:

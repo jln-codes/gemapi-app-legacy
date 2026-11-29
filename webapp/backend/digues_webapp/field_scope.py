@@ -29,11 +29,16 @@ def identity(db):
     if fingerprint != MODEL_SIGNATURE or not readable:
         fail(409, "Le modèle courant ne correspond pas au contrat terrain.")
     # L'OID du rôle suit un renommage. Changer la génération avant restauration, réaffectation ou recyclage d'OID.
-    subject = json.dumps([instance, epoch, row["base"], row["schema"], row["role"], fingerprint])
+    components = [instance, epoch, row["base"], row["schema"], row["role"], fingerprint]
+    # Les dossiers antérieurs à CRS-01 proviennent exclusivement de CC50.
+    if db.crs.srid != 3950:
+        components.append(db.crs.srid)
+    subject = json.dumps(components)
     return {
         "instance": instance,
         "generation": epoch,
         "modele": fingerprint,
+        "srid": db.crs.srid,
         "proprietaire": hashlib.sha256(subject.encode()).hexdigest(),
     }
 

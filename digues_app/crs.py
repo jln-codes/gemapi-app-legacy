@@ -84,3 +84,18 @@ def argparse_business_crs(value: str) -> BusinessCRS:
         import argparse
 
         raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+# Le catalogue PostgreSQL décrit aussi les tables vides. Les vues calculées
+# peuvent avoir un type geometry générique et héritent du CRS des tables.
+SCHEMA_SRIDS = """
+    SELECT DISTINCT postgis_typmod_srid(a.atttypmod)
+    FROM pg_catalog.pg_attribute a
+    JOIN pg_catalog.pg_class c ON c.oid=a.attrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+    JOIN pg_catalog.pg_type t ON t.oid=a.atttypid
+    JOIN pg_catalog.pg_extension e ON e.extnamespace=t.typnamespace
+    WHERE n.nspname=%s AND t.typname='geometry' AND e.extname='postgis'
+      AND a.attnum>0 AND NOT a.attisdropped
+      AND (c.relkind IN ('r','p') OR (c.relkind IN ('v','m') AND a.atttypmod>=0))
+"""

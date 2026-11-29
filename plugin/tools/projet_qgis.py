@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 import hashlib
+import re
+import sys
 import shutil
 import tempfile
 from xml.etree import ElementTree as ET
@@ -369,6 +371,113 @@ def compare(source, destination):
     return SyncPlan(source,destination,root,buffer.getvalue(),report,pending)
 
 
+def installed_project(service):
+    """Décliner le projet du schéma gemapi avec le service libpq du poste SIG."""
+    from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform,
+                           QgsCoordinateTransformContext, QgsRectangle, QgsProviderRegistry)
+    from qgis.PyQt.QtXml import QDomDocument
+    sys.path.insert(0, str(ROOT / "plugin"))
+    from gemapi_app.session_data import installed_srid
+
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", service):
+        raise ValueError("Nom du service libpq invalide.")
+    app = QgsApplication.instance()
+    if app is None:
+        QgsApplication.setPrefixPath(os.environ.get("QGIS_PREFIX_PATH", "/usr"), True)
+        app = QgsApplication([], False)
+        app.initQgis()
+    provider = QgsProviderRegistry.instance().providerMetadata("postgres")
+    connection = provider.createConnection(f"service='{service}'", {})
+    srid = installed_srid(connection)
+    template = archive(REFERENCE)
+    root = template["root"]
+    target = QgsCoordinateReferenceSystem.fromEpsgId(srid)
+    source = QgsCoordinateReferenceSystem(root.findtext("projectCrs/spatialrefsys/authid"))
+    transform = QgsCoordinateTransform(source, target, QgsCoordinateTransformContext())
+    document = QDomDocument()
+    element = document.createElement("crs")
+    document.appendChild(element)
+    target.writeXml(element, document)
+    definition = ET.fromstring(document.toString()).find("spatialrefsys")
+
+    def project_extent(node, keys, attributes=True, converter=transform):
+        if node is None:
+            return
+        values = [float(node.get(k) if attributes else node.findtext(k)) for k in keys]
+        if values[0] > values[2] or values[1] > values[3]:
+            return  # rectangle vide QGIS
+        rect = converter.transformBoundingBox(QgsRectangle(*values))
+        for k, val in zip(keys, (rect.xMinimum(), rect.yMinimum(), rect.xMaximum(), rect.yMaximum())):
+            if attributes:
+                node.set(k, repr(val))
+            else:
+                node.find(k).text = repr(val)
+
+    def datasource(value):
+        if not value.startswith(("dbname=", "service=")):
+            return value
+        uri = QgsDataSourceUri(value)
+        if uri.schema() != "gemapi":
+            raise ValueError("Source PostgreSQL inattendue dans le projet de référence.")
+        uri.setConnection(service, uri.database(), "", "", uri.sslMode())
+        if uri.geometryColumn():
+            uri.setSrid(str(srid))
+        return uri.uri(False)
+
+    keys = ("xmin", "ymin", "xmax", "ymax")
+    if target != source:
+        project_extent(root.find("mapcanvas/extent"), keys, False)
+        project_extent(root.find("ProjectViewSettings/DefaultViewExtent"), keys)
+        for item in map_items(root).values():
+            project_extent(item.find("Extent"), keys)
+        for layer in layers(root).values():
+            if layer.findtext("srs/spatialrefsys/authid") == source.authid():
+                project_extent(layer.find("extent"), keys, False)
+        for extent in root.iter("spatial"):
+            if extent.get("crs") == source.authid():
+                project_extent(extent, ("minx", "miny", "maxx", "maxy"))
+                extent.set("crs", target.authid())
+        for parent in root.iter():
+            old = parent.find("spatialrefsys")
+            if old is not None and old.findtext("authid") == source.authid():
+                parent.remove(old)
+                parent.append(deepcopy(definition))
+    # Le modèle de démonstration possède une métadonnée de couche héritée
+    # distincte du type réel (digues_carte). La destination est la même que
+    # celle des autres couches métier, quelle que soit son ancienne étiquette.
+    for layer in layers(root).values():
+        if layer.findtext("provider") != "postgres" or not QgsDataSourceUri(layer.findtext("datasource")).geometryColumn():
+            continue
+        metadata = layer.find("resourceMetadata")
+        if metadata is None:
+            continue
+        crs = metadata.find("crs")
+        if crs is not None:
+            crs.clear()
+            crs.append(deepcopy(definition))
+        for extent in metadata.findall("extent/spatial"):
+            previous = extent.get("crs")
+            if previous and previous != target.authid():
+                old_crs = QgsCoordinateReferenceSystem(previous)
+                old_transform = QgsCoordinateTransform(old_crs, target, QgsCoordinateTransformContext())
+                project_extent(extent, ("minx", "miny", "maxx", "maxy"), converter=old_transform)
+                extent.set("crs", target.authid())
+
+    for node in root.iter():
+        for key, value in node.attrib.items():
+            if value.startswith(("service=", "dbname=")):
+                node.set(key, datasource(value))
+        if node.tag == "datasource" and node.text:
+            node.text = datasource(node.text)
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as output:
+        for entry, data in template["members"]:
+            if entry.filename == template["name"]:
+                data = template["xml"].split(b"<qgis", 1)[0] + ET.tostring(root, encoding="utf-8")
+            output.writestr(entry, data)
+    return buffer.getvalue()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('destination', type=Path)
@@ -380,7 +489,10 @@ def main():
     mode.add_argument('--verifier', action='store_true', help='Contrôler la synchronisation sans écrire.')
     parser.add_argument('--sauvegardes', type=Path, default=ROOT/'audits/synchronisation_qgis')
     parser.add_argument('--rapport', type=Path, help='Écrire explicitement le bilan JSON, sans secrets.')
+    parser.add_argument('--service', help="Détecter le CRS du schéma gemapi via ce service libpq.")
     args = parser.parse_args()
+    if args.service and not args.generer:
+        parser.error("--service accompagne --generer")
     try:
         if args.generer:
             if args.source != REFERENCE or args.rapport:
@@ -390,12 +502,12 @@ def main():
             with tempfile.TemporaryDirectory() as folder:
                 template = Path(folder) / REFERENCE.name
                 shutil.copyfile(REFERENCE, template)
-                plan = compare(REFERENCE, template)
+                payload = installed_project(args.service) if args.service else compare(REFERENCE, template).payload
                 # Publication atomique d'un nouveau fichier dans le même répertoire.
                 with tempfile.NamedTemporaryFile(dir=args.destination.parent, delete=False) as output:
                     staged = Path(output.name)
                     try:
-                        output.write(plan.payload)
+                        output.write(payload)
                         output.flush()
                         os.fsync(output.fileno())
                         output.close()

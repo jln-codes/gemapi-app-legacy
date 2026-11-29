@@ -34,7 +34,7 @@ END $guard$;
     # Défense côté serveur également si le SQL est exécuté par un banc de test.
     check = "DO $$ BEGIN IF current_database() <> " + literal(database) + (
         " THEN RAISE EXCEPTION 'Destination inattendue'; END IF; END $$;\n")
-    parts = [guard, check, install(schema)]
+    parts = [guard, check, install(schema, 3950)]
     for stem in FILES:
         source = (DIRECTORY / (stem + ".sql")).read_text()
         _, begin, data = source.partition("\nBEGIN;\n")

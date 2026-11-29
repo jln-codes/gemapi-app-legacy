@@ -9,11 +9,12 @@
   function checkOwner(expected, actual) {
     if (
       !actual ||
+      (expected.srid ?? 3950) !== (actual.srid ?? 3950) ||
       ["instance", "generation", "modele", "proprietaire"].some(
         (k) => !expected[k] || expected[k] !== actual[k],
       )
     )
-      throw new Error("Le compte, l’instance, le modèle ou la génération diffère du dossier préparé.");
+      throw new Error("Le compte, l’instance, le modèle, le CRS ou la génération diffère du dossier préparé.");
   }
   function install(data, pack) {
     checkOwner(data.identite, pack.identite);

@@ -350,11 +350,11 @@ def build_report_query(filters, include_geometry=False, count_only=False):
                 ", ".join(literal(value, "::uuid") for value in filters["ah"]) + ")"
                 if filters["ah"] else "true")
     child_target = "num_nonnulls(p.mobilier_id,p.cheminement_id,p.vegetation_id)>0"
-    own_wkt = "ST_AsText(p.geom)" if include_geometry else "NULL::text"
+    own_wkt = "ST_AsText(ST_Transform(p.geom,2154))" if include_geometry else "NULL::text"
     reference_wkt = (
         "(SELECT COALESCE(json_agg(json_build_object('famille',r.famille,"
         "'objet_id',r.objet_id::text,'nom',r.nom,'direct',r.direct,"
-        "'wkt',ST_AsText(r.geom)) ORDER BY r.famille,r.objet_id)::text,'[]') "
+        "'wkt',ST_AsText(ST_Transform(r.geom,2154))) ORDER BY r.famille,r.objet_id)::text,'[]') "
         "FROM (SELECT DISTINCT ON (famille,objet_id) famille,objet_id,nom,geom,direct "
         "FROM relations WHERE prestation_id=p.id AND direct ORDER BY famille,objet_id) r)"
         if include_geometry else "'[]'::text")

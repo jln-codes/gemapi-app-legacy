@@ -75,7 +75,7 @@ def assert_capture(dialog, iface, button, vertices, expected_kind):
 
 def expect_invalid(kind, vertices, crs):
     try:
-        geometry_from_vertices(kind, vertices, crs)
+        geometry_from_vertices(kind, vertices, crs, QgsCoordinateReferenceSystem("EPSG:3950"))
     except ValueError:
         pass
     else:
@@ -94,14 +94,14 @@ def main():
     expect_invalid("polygon", [QgsPointXY(0, 0), QgsPointXY(1, 1),
                                QgsPointXY(0, 1), QgsPointXY(1, 0)], crs)
     expect_invalid("point", [QgsPointXY(0, 0)], QgsCoordinateReferenceSystem())
-    transformed = geometry_from_vertices("point", [QgsPointXY(2.3, 48.8)], crs)
+    transformed = geometry_from_vertices("point", [QgsPointXY(2.3, 48.8)], crs, QgsCoordinateReferenceSystem("EPSG:3950"))
     assert transformed.asPoint().x() > 1000000
     for kind, vertices in (
         ("line", [QgsPointXY(2.3, 48.8), QgsPointXY(2.31, 48.81)]),
         ("polygon", [QgsPointXY(2.3, 48.8), QgsPointXY(2.31, 48.8),
                      QgsPointXY(2.31, 48.81)]),
     ):
-        assert not geometry_from_vertices(kind, vertices, crs).isEmpty()
+        assert not geometry_from_vertices(kind, vertices, crs, QgsCoordinateReferenceSystem("EPSG:3950")).isEmpty()
 
     plugin_dir = Path(__file__).resolve().parents[1] / "gemapi_app"
     for form in ("home.ui", "create.ui", "form.ui", "report.ui"):
@@ -114,6 +114,8 @@ def main():
     plugin.session.close()
     class StandInConnection:
         def executeSql(self, query):
+            if "pg_catalog.format_type" in query:
+                return [[3950]]
             if query.startswith("SELECT has_table_privilege"):
                 return [[True, True, True, True]]
             return []
@@ -340,6 +342,8 @@ def main():
 
     class SpatialReadConnection:
         def executeSql(self, query):
+            if "pg_catalog.format_type" in query:
+                return [[3950]]
             if query.startswith("SELECT id::text,nom FROM gemapi."):
                 if "gemapi.ah" in query:
                     return [(patrimony_ids[0], "ZEC proche"),
@@ -544,6 +548,8 @@ def main():
 
     class FakeReadConnection:
         def executeSql(self, query):
+            if "pg_catalog.format_type" in query:
+                return [[3950]]
             if query.startswith("SELECT has_table_privilege"):
                 return [[True, True, True, True]]
             if query.startswith("SELECT DISTINCT annee"):

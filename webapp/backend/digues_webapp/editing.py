@@ -252,7 +252,7 @@ def check_coordinates(geometry):
         fail(422, "Coordonnées longitude/latitude en deux dimensions attendues (100 000 sommets maximum).")
 
 
-def expression(name, value):
+def expression(db, name, value):
     if name in GEOMETRY and value is not None:
         if (
             not isinstance(value, dict)
@@ -261,7 +261,7 @@ def expression(name, value):
         ):
             fail(422, "Géométrie GeoJSON WGS84 attendue.")
         check_coordinates(value)
-        return "ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s::jsonb),4326),3950)", Jsonb(value)
+        return f"ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s::jsonb),4326),{db.crs.srid})", Jsonb(value)
     if not isinstance(value, (str, float, int, bool, type(None))):
         fail(422, "Valeur scalaire attendue.")
     if isinstance(value, float) and not math.isfinite(value) or isinstance(value, str) and "\x00" in value:
@@ -289,7 +289,7 @@ def save(
     columns = list(values)
     terms, args = [], []
     for name, value in values.items():
-        term, arg = expression(name, value)
+        term, arg = expression(db, name, value)
         terms.append(term)
         args.append(arg)
     if identifier is None:

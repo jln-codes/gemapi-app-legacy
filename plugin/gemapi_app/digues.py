@@ -12,6 +12,7 @@ from qgis.core import (Qgis, QgsAction, QgsCoordinateReferenceSystem,
 from qgis.gui import QgsRubberBand
 
 from .record import literal
+from .session_data import installed_srid
 from .watercourse_labels import labels_query_sql
 
 
@@ -270,7 +271,7 @@ class DigueDialog(QDialog):
             wkt, signature = self.store.preview(self.course.currentData(), *self.values())
             geometry = QgsGeometry.fromWkt(wkt)
             length = geometry.length()
-            crs = QgsCoordinateReferenceSystem('EPSG:3950')
+            crs = QgsCoordinateReferenceSystem.fromEpsgId(installed_srid(self.store.connection))
             canvas = self.iface.mapCanvas()
             geometry.transform(QgsCoordinateTransform(crs, canvas.mapSettings().destinationCrs(), QgsProject.instance()))
             self.band = QgsRubberBand(canvas, QgsWkbTypes.LineGeometry)

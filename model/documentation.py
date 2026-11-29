@@ -111,7 +111,7 @@ def build(database, schema, output):
             paragraph("Lecture du dictionnaire", "Heading2"),
             paragraph("Les rubriques suivent l’ordre alphabétique des tables puis des vues. "
                       "Les types, valeurs par défaut et contraintes proviennent du catalogue "
-                      "PostgreSQL. Le modèle utilise EPSG:3950 pour ses géométries typées. "
+                      "PostgreSQL. Les géométries typées portent le CRS choisi à l’installation. "
                       "Les règles transversales et valeurs de référence figurent en annexe.")]
     for name, obj in objects.items():
         is_table = obj["kind"] == "r"

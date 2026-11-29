@@ -110,7 +110,14 @@ def literal(value, cast=""):
     return "E'" + value.replace("\\", "\\\\").replace("'", "''") + "'" + cast
 
 
-def build_insert(values, associations, geometry_wkt=None):
+def geometry_literal(wkt, srid):
+    if not wkt:
+        return "NULL"
+    # Sans préfixe EWKT, PostGIS applique le typmod de la colonne cible.
+    return literal(f"SRID={int(srid)};{wkt}" if srid is not None else wkt)
+
+
+def build_insert(values, associations, geometry_wkt=None, *, srid=None):
     values, associations = validate(values, associations, geometry_wkt)
     casts = {"type_prestation_id": "::uuid", "prestataire_id": "::uuid",
              "statut_id": "::uuid", "technicien_id": "::uuid",
@@ -120,7 +127,7 @@ def build_insert(values, associations, geometry_wkt=None):
     columns = ", ".join((*FIELDS, "geom", *direct_columns))
     # The target geometry column invokes PostGIS's input parser for EWKT.
     # This avoids relying on a PostGIS function in the connection search_path.
-    geom_literal = literal("SRID=3950;" + geometry_wkt) if geometry_wkt else "NULL"
+    geom_literal = geometry_literal(geometry_wkt, srid)
     parameters = ", ".join([*(literal(values[key], casts.get(key, "")) for key in FIELDS), geom_literal,
                             *(literal(direct_values.get(key), "::uuid") for key in direct_columns)])
     return ("WITH new_prestation AS (INSERT INTO gemapi.prestations "
@@ -130,7 +137,7 @@ def build_insert(values, associations, geometry_wkt=None):
 
 def build_update(prestation_id, version, previous_values, values,
                  previous_associations, associations, previous_geometry_wkt,
-                 geometry_wkt):
+                 geometry_wkt, *, srid=None):
     """Build one guarded, atomic edit without writing unchanged fields."""
     uid = str(UUID(str(prestation_id)))
     if not str(version).isdigit():
@@ -145,8 +152,7 @@ def build_update(prestation_id, version, previous_values, values,
     assignments = [f"{key} = {literal(new_values[key], casts.get(key, ''))}"
                    for key in FIELDS if old_values[key] != new_values[key]]
     if previous_geometry_wkt != geometry_wkt:
-        assignments.append("geom = " + (literal("SRID=3950;" + geometry_wkt)
-                                        if geometry_wkt else "NULL"))
+        assignments.append("geom = " + geometry_literal(geometry_wkt, srid))
     old_direct = {LINKS[family][1]: uid for family, uid in old_links}
     new_direct = {LINKS[family][1]: uid for family, uid in new_links}
     for _, column in LINKS.values():

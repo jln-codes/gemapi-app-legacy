@@ -1,11 +1,16 @@
+from contextlib import nullcontext
 import json
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+from fastapi import FastAPI
 
 from pydantic import ValidationError
 
-from digues_webapp.app import app
+from digues_app.crs import EPSG_3950
+from digues_webapp.base_reads import ViewRequest
+from digues_webapp.base_routes import register_base_routes
 from digues_webapp.geopackage import DataGeoPackageError, build_geopackage
 from digues_webapp.models import DataGeoPackageExportRequest
 
@@ -179,28 +184,24 @@ class DataGeoPackageTest(unittest.TestCase):
                     DataGeoPackageExportRequest(**payload)
 
     def test_http_endpoint_replays_complete_view_and_returns_named_download(self):
-        request = DataGeoPackageExportRequest(
-            root="desordres",
-            fields=[{"table": "desordres", "field": "designation"}],
-            entity_classes=["desordres"],
-        )
+        request = ViewRequest(root="desordres", fields=[{"table": "desordres", "field": "designation"}])
+        database = Mock(crs=EPSG_3950)
+        app = FastAPI()
+        register_base_routes(app, lambda _: nullcontext(database), lambda _: None)
         endpoint = next(route.endpoint for route in app.routes
                         if route.path == "/api/data/export-gpkg")
         complete_result = self.result([])
-        connection = object()
         with (
-            patch("digues_webapp.app.execute_view_export", return_value=complete_result) as execute,
-            patch("digues_webapp.app.build_geopackage", return_value=b"gpkg") as build,
+            patch("digues_webapp.base_reads.view", return_value=complete_result) as execute,
+            patch("digues_webapp.base_routes.build_geopackage", return_value=b"gpkg") as build,
         ):
-            response = endpoint(request, connection)
-        execute.assert_called_once_with(
-            connection, "desordres", request.fields, request.hidden_troncon_ids
-        )
-        build.assert_called_once_with(complete_result, ["desordres"])
+            response = endpoint(request, object())
+        execute.assert_called_once_with(database, request, export=True, spatial=True)
+        build.assert_called_once_with(complete_result, ["desordres"], srid=3950, include_unlocated=True)
         self.assertEqual(response.body, b"gpkg")
         self.assertEqual(response.media_type, "application/geopackage+sqlite3")
         self.assertEqual(response.headers["content-disposition"],
-                         'attachment; filename="digues-donnees.gpkg"')
+                         'attachment; filename="gemapi-vue.gpkg"')
 
 
 if __name__ == "__main__":

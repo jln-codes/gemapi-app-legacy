@@ -1,12 +1,13 @@
 """Projections de consultation de Carte. Les noms SQL proviennent de ce catalogue fermé."""
 
 from dataclasses import dataclass
+from functools import cached_property
 from math import isfinite
 
 from fastapi import HTTPException
 from psycopg.rows import dict_row
 
-from .database import quote_identifier
+from .database import quote_identifier, read_business_crs
 
 
 @dataclass(frozen=True)
@@ -273,7 +274,12 @@ def bounds(value):
 class MapReader:
     def __init__(self, session):
         self.db = session.connection
+        self.schema_name = session.schema
         self.schema = quote_identifier(session.schema)
+
+    @cached_property
+    def crs(self):
+        return read_business_crs(self.db, self.schema_name)
 
     def source(self, family):
         return f"{self.schema}.{FAMILIES[family].view or family}"
@@ -332,7 +338,7 @@ class MapReader:
             predicates.append("t.date_fin IS NULL")
         if bbox:
             predicates.append(
-                f"ST_Intersects(t.{spec.geom}, ST_Transform(ST_MakeEnvelope(%(w)s,%(s)s,%(e)s,%(n)s,4326),3950))"
+                f"ST_Intersects(t.{spec.geom}, ST_Transform(ST_MakeEnvelope(%(w)s,%(s)s,%(e)s,%(n)s,4326),{self.crs.srid}))"
             )
             args.update(zip(("w", "s", "e", "n"), bbox))
         if communes:
@@ -658,7 +664,7 @@ class MapReader:
         ]
         return self.rows(
             "SELECT ARRAY[ST_XMin(b),ST_YMin(b),ST_XMax(b),ST_YMax(b)] AS bbox "
-            "FROM (SELECT ST_Extent(ST_Transform(ST_SetSRID(geom,3950),4326)) b FROM ("
+            f"FROM (SELECT ST_Extent(ST_Transform(ST_SetSRID(geom,{self.crs.srid}),4326)) b FROM ("
             + " UNION ALL ".join(parts)
             + ") bounds) merged WHERE b IS NOT NULL"
         )

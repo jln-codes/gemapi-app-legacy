@@ -15,6 +15,7 @@ from qgis.core import (Qgis, QgsAction, QgsDataSourceUri, QgsFeature,
                        QgsLineSymbol, QgsVectorLayer)
 
 
+from .session_data import installed_srid
 from .watercourse_labels import label_sql, labels_query_sql
 
 
@@ -182,7 +183,7 @@ def zoom(iface, layer, fid):
 
 
 def temporary_layer(anchor, name, features, preview=False):
-    layer = QgsVectorLayer('LineString?crs=EPSG:3950',name,'memory')
+    layer = QgsVectorLayer(f"LineString?crs=EPSG:{installed_srid(store_for(anchor).connection)}",name,'memory')
     fields = [QgsField('ah_id',QVariant.String),QgsField('cours_eau_id',QVariant.String),
               QgsField('cours_eau',QVariant.String),QgsField('debut_fraction',QVariant.Double),
               QgsField('fin_fraction',QVariant.Double),QgsField('longueur_m',QVariant.Double),
