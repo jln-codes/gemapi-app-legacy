@@ -6,11 +6,11 @@ Les opérations suivantes exigent le cookie HTTP de la session, son contexte `X-
 
 | Opération | Entrée et résultat |
 | --- | --- |
-| GET `/api/base-summary` | `effectifs` contient les 19 familles, plus `desordres_actifs` et `desordres_archives`. Chaque compteur part de la table racine. `crs` identifie EPSG:3950. |
+| GET `/api/base-summary` | `effectifs` contient les 19 familles, plus `desordres_actifs` et `desordres_archives`. Chaque compteur part de la table racine. `crs.srid` et `crs.label` identifient le CRS métier installé. La démonstration utilise EPSG:3950. |
 | GET `/api/data/view-catalog` | Racines groupées, projection initiale Désordres et descripteurs des champs et familles compatibles. |
 | POST `/api/data/view-query` | `root`, liste ordonnée `fields[{table, field}]` (1–100), `offset`, `page_size` (1–2 000). Base charge 100 lignes à la fois. Réponse avec colonnes, identités, valeurs, total filtré, offset et indicateur de suite. Une identité par ligne, y compris en présence de N:N. |
 | POST `/api/data/export-csv` | Définition du tableau et éventuels `selected_ids`. UTF-8 avec BOM, séparateur point-virgule, première colonne UUID, puis les colonnes choisies. Protection des champs texte interprétables comme formules. |
-| POST `/api/data/export-gpkg` | Même définition. Table `vue_resultats` avec identité, ordre, valeurs et origine de localisation. Les couches spatiales reprennent les coordonnées et les types natifs en EPSG:3950. Un objet sans localisation produit une ligne attributaire. |
+| POST `/api/data/export-gpkg` | Même définition. Table `vue_resultats` avec identité, ordre, valeurs et origine de localisation. Les couches spatiales reprennent les coordonnées, le SRID et les types natifs du schéma installé. Un objet sans localisation produit une ligne attributaire. |
 | GET `/api/desordres/{desordre_id}/pdf` | Fiche d’un désordre, observations, photo disponible, localisation renseignée et tracé disponible du tronçon direct. |
 | GET catalogue et PDF des systèmes, digues, tronçons et aménagements | `/api/{ressource}/{uuid}/desordres/catalogue` puis suffixe `/pdf`. Métadonnées de périmètre, nombre de désordres distincts, identités et motifs de rattachement. Les chemins exacts figurent dans l’inventaire du bilan. |
 | GET `/api/help/documents` et `/api/help/documents/{document_id}` | Index et contenu du guide embarqué. Le serveur choisit le fichier. |

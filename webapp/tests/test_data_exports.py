@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 from fastapi import FastAPI, HTTPException
 
+from digues_app.crs import EPSG_3946
 from digues_webapp.base_reads import EXPORT_LIMIT, ViewRequest
 from digues_webapp.base_routes import register_base_routes
 from digues_webapp.map_reads import MapReader
@@ -15,6 +16,7 @@ class DataCsvExportTest(unittest.TestCase):
     def setUp(self):
         self.database = MapReader(Mock(connection=Mock(), schema="schema de test"))
         self.database.rows = Mock()
+        self.database.crs = EPSG_3946
         self.app = FastAPI()
         register_base_routes(self.app, lambda _: nullcontext(self.database), lambda _: None)
 
@@ -153,7 +155,7 @@ class DataCsvExportTest(unittest.TestCase):
             patch("digues_webapp.base_routes.build_geopackage", return_value=b"gpkg") as build,
         ):
             response = endpoint(request, connection)
-        build.assert_called_once_with(result, ["desordres"], srid=3950, include_unlocated=True)
+        build.assert_called_once_with(result, ["desordres"], srid=3946, include_unlocated=True)
         self.assertEqual(response.status_code, 200)
 
 
