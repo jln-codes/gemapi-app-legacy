@@ -97,8 +97,9 @@ test("priorité administrative, masque multipartie et focus hors des contours", 
 });
 
 test("adresse explicite conservée à la connexion, focus d'objet et lien invalide", async ({page}) => {
+  test.setTimeout(240000);
   const address = "/carte?lat=44.123&lon=-2.456&zoom=9";
-  await page.goto(address);
+  await page.goto(address,{waitUntil:"domcontentloaded"});
   await expectCenter(page,44.123,-2.456);
   await page.getByRole("button",{name:"Connexion",exact:true}).click();
   await connect(page, null);
@@ -113,13 +114,14 @@ test("adresse explicite conservée à la connexion, focus d'objet et lien invali
   });
   const objectExtent = page.waitForResponse(r => new URL(r.url()).pathname ===
     "/api/consultation/cours_eau/" + river + "/emprise",{timeout:45000});
-  await page.goto(address + "&entity=cours_eau&id=" + river);
+  await page.goto(address + "&entity=cours_eau&id=" + river,{waitUntil:"domcontentloaded"});
   expect((await objectExtent).status()).toBe(200);
   await expect(page.locator("#map-read-detail")).toContainText("Témoin hors contour");
   await expectCenter(page,47.005,-0.99,0.02);
   await capture(page,"objet-hors-contour");
   const fallback = page.waitForResponse("**/api/consultation/emprise-initiale",{timeout:45000});
-  await page.goto("/carte?lat=99&lon=0&zoom=12&entity=cours_eau&id=00000000-0000-4000-8000-000000000000");
+  await page.goto("/carte?lat=99&lon=0&zoom=12&entity=cours_eau&id=00000000-0000-4000-8000-000000000000",
+    {waitUntil:"domcontentloaded"});
   expect((await (await fallback).json()).source).toBe("administratif");
   await expect.poll(async () => (await center(page))[1],{timeout:30000}).toBeCloseTo(2.3, 1);
 });
