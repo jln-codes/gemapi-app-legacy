@@ -15,8 +15,8 @@ class EntityNavigationTest(unittest.TestCase):
         offsets = [page.index(f'<script src="/static/js/{name}"') for name in scripts]
         self.assertEqual(offsets, sorted(offsets))
         consultation = (FRONTEND / 'js/map-consultation.js').read_text()
-        self.assertLess(consultation.index('MapEditing.mount('), consultation.index('if(await formEditor.resume())'))
-        self.assertLess(consultation.index('if(await formEditor.resume())'), consultation.index('await inspect(family,id)'))
+        self.assertLess(consultation.index('MapEditing.mount('), consultation.index('await formEditor.resume()'))
+        self.assertLess(consultation.index('await formEditor.resume()'), consultation.index('await inspect(family,id) &&'))
 
     def test_url_selection_uses_canonical_category_without_changing_technical_resources(self):
         script = (FRONTEND / 'js/map.js').read_text()
@@ -67,6 +67,23 @@ const assert = require('node:assert/strict');
 assert.deepEqual(mapViewportFromUrl('?lang=fr&lat=43.62&lon=4.71&zoom=16'),
   {latitude:43.62,longitude:4.71,zoom:16});
 assert.equal(mapViewportFromUrl('?lat=95&lon=4.71&zoom=16'),null);
+"""
+        subprocess.run(["node", "-e", program], check=True, timeout=30, capture_output=True, text=True)
+
+    def test_explicit_position_and_login_search_are_bounded(self):
+        module = FRONTEND / "js" / "entity-navigation.js"
+        program = f"""
+const assert = require('node:assert/strict');
+const Navigation = require({json.dumps(str(module))});
+assert.deepEqual(Navigation.positionFromSearch('?lat=0&lon=0&zoom=0'), {{lat:0,lon:0,zoom:0}});
+for (const invalid of ['lat=90.01&lon=1&zoom=4', 'lat=%20&lon=0&zoom=1',
+    'lat=0&lon=180.1&zoom=8', 'lat=0&lon=0&zoom=25', 'lat=1&lon=0&zoom=1.5', 'lat=0&lon=0']) {{
+  assert.equal(Navigation.positionFromSearch(invalid), null);
+}}
+const query = Navigation.mapSearch('lat=45.5&lon=4.25&zoom=10&entity=cours_eau&id='
+  + '00000000-0000-4000-8000-000000000001&retour=https%3A%2F%2Fexample.test&extra=1');
+assert.equal(query, 'lat=45.5&lon=4.25&zoom=10&entity=cours_eau&id=00000000-0000-4000-8000-000000000001');
+assert.equal(Navigation.mapSearch('entity=/admin&id=bad&next=https://example.test'), '');
 """
         subprocess.run(["node", "-e", program], check=True, timeout=30, capture_output=True, text=True)
 

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from psycopg.rows import dict_row
 
 from .database import quote_identifier, read_business_crs
+from .territoire import CONTOURS
 
 
 @dataclass(frozen=True)
@@ -656,6 +657,29 @@ class MapReader:
                 for row in rows
             ],
         }
+
+    def initial_view(self):
+        # Les installations antérieures au complément territorial gardent leur repli patrimonial.
+        relations = {key: f"{self.schema}.{table}" for key, table in CONTOURS.items()}
+        readable = {
+            row["relation"]
+            for row in self.rows(
+                "SELECT relation FROM unnest(%s::text[]) AS available(relation) "
+                "WHERE has_table_privilege(to_regclass(relation), 'SELECT')",
+                (list(relations.values()),),
+            )
+        }
+        for key, relation in relations.items():
+            if relation in readable:
+                bbox = self.rows(
+                    "SELECT ARRAY[ST_XMin(b),ST_YMin(b),ST_XMax(b),ST_YMax(b)] AS bbox "
+                    f"FROM (SELECT ST_Extent(ST_Transform(geom,4326)) b FROM {relation}) extent "
+                    "WHERE b IS NOT NULL"
+                )
+                if bbox:
+                    return {"bbox": bbox[0]["bbox"], "source": key}
+        extent = self.initial_extent()
+        return {"bbox": extent[0]["bbox"], "source": "patrimoine"} if extent else {"bbox": None, "source": None}
 
     def initial_extent(self):
         parts = [

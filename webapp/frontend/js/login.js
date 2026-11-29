@@ -38,7 +38,8 @@
       channel.postMessage("changed");
       channel.close();
       const origin = new URLSearchParams(location.search).get("retour");
-      location.replace(origin === "base" ? "/base" : "/carte");
+      const search = EntityNavigation.mapSearch(location.search);
+      location.replace(origin === "base" ? "/base" : search ? "/carte?" + search : "/carte");
     } catch {
       status.textContent = "Serveur inaccessible. Vérifiez la connexion.";
     } finally {

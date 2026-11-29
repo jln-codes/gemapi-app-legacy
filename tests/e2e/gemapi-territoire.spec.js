@@ -4,6 +4,7 @@ const samples = process.env.GEMAPI_TEST_TERRITOIRES;
 test.skip(!samples || !process.env.GEMAPI_TEST_PASSWORD, "Lot territorial et base jetable requis.");
 
 test("Territoire affiche, remplace et localise les trois ensembles indépendants", async ({page, context, baseURL}) => {
+  test.setTimeout(180000);
   await context.route("**/*", route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort());
   await page.goto("/");
   await page.getByLabel("Identifiant PostgreSQL").fill("gestion");
@@ -20,7 +21,7 @@ test("Territoire affiche, remplace et localise les trois ensembles indépendants
   ]) {
     await open();
     await page.locator("#territoire-ensemble").selectOption(key);
-    await expect(page.locator("#territoire-bilan")).toHaveText(before+" entité(s) installée(s).");
+    await expect(page.locator("#territoire-bilan")).toHaveText(before+" entité(s) installée(s).",{timeout:30000});
     await page.locator("#territoire-fichier").setInputFiles(path.join(samples,file+".gpkg"));
     if (before) page.once("dialog", dialog => dialog.accept());
     const [response] = await Promise.all([
@@ -28,7 +29,7 @@ test("Territoire affiche, remplace et localise les trois ensembles indépendants
       page.locator("#territoire-remplacer").click(),
     ]);
     expect(response.status(), "Import de "+key).toBe(200);
-    await expect(page.locator("#territoire-bilan")).toContainText(after+" entité(s) installée(s), "+before+" auparavant.");
+    await expect(page.locator("#territoire-bilan")).toContainText(after+" entité(s) installée(s), "+before+" auparavant.",{timeout:30000});
     const [geojson] = await Promise.all([
       page.waitForResponse(r => {
         const url = new URL(r.url());

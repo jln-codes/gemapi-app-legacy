@@ -4780,7 +4780,30 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 #legend-business-layers details { display: block; }
 #legend-business-layers summary { cursor: pointer; font-weight: 650; }
 #legend-business-layers .prestation-status-key { display: block; padding-left: 1.3rem; }
-#map-legend:has(#legend-business-layers details) { max-height: min(62vh, 38rem); overflow: auto; }
+#map-legend { max-height: min(62vh, 38rem); overflow: auto; }
+
+#legend-territories [data-terr-layer] { margin: 0.4rem 0; }
+
+#legend-territories .legend-territory-opacity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 0.15rem 0.5rem;
+  margin: 0.2rem 0 0 1.4rem;
+}
+
+.legend-territory-opacity input {
+  grid-column: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.legend-territory-opacity output {
+  grid-column: 2;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend .territoire-administratif { border-color: #c52222; }
+.legend .territoire-bassin { border-color: #000; }
 .map-read-relation { display: flex; flex-wrap: wrap; gap: .25rem; margin: .25rem 0; }
 .map-read-filters :is(select,input[type=search],button), .map-read-relation button,
 #map-read-detail .entity-form__extensions > button {

@@ -271,7 +271,10 @@
       if (g)
         button(records, "Localiser la géométrie préparée", () => {
           const layer = L.geoJSON(g).addTo(map);
-          if (layer.getBounds().isValid()) map.fitBounds(layer.getBounds());
+          if (layer.getBounds().isValid()) {
+            map.fire("gemapi:focus");
+            map.fitBounds(layer.getBounds());
+          }
           modal.hidden = true;
           const clear = () => layer.remove();
           addEventListener("gemapi:field-lock", clear, { once: true });

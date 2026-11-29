@@ -40,7 +40,11 @@
     return node;
   }
 
-  function attach(map) {
+  function attach(map, incomingPosition) {
+    let incomingTarget;
+    try { incomingTarget = EntityNavigation.fromSearch(location.search); } catch { /* Lien incomplet. */ }
+    let initialFrameDone = false, cameraRevision = 0;
+    map.on("movestart dragstart zoomstart gemapi:focus", () => { cameraRevision++; });
     const main = $("main"), legend = $("#map-legend"), legendButton = $("#toggle-map-legend");
     const form = $("#map-search"), searchButton = $("#toggle-map-search");
     const results = $("#map-results"), editor = $("#editor-panel");
@@ -99,12 +103,12 @@
       if (context !== identity?.context || signal?.aborted) throw cancelled();
       return data;
     }
-    function preference(key, value) {
+    function preference(key, value, type = "boolean") {
       const name = preferenceKey;
       if (!name) return;
       try {
         const prefs = JSON.parse(localStorage.getItem(name) || "{}");
-        if (value === undefined) return typeof prefs[key] === "boolean" ? prefs[key] : undefined;
+        if (value === undefined) return typeof prefs[key] === type ? prefs[key] : undefined;
         prefs[key] = value; localStorage.setItem(name, JSON.stringify(prefs));
       } catch { /* Stockage facultatif. */ }
     }
@@ -241,11 +245,103 @@
     const file = $("#territoire-fichier"), importer = $("#territoire-remplacer");
     let territoryState, territoryGeneration = 0;
     const overlays = new Map();
-    const contourColors = {communes:"#686868", administratif:"#326c40", bassin:"#276a9c"};
+    const territoryRequests = new Map();
+    const {TERRITORY_MASK, TERRITORY_FILL, TERRITORY_OUTLINE} = LeafletLayerOrder.PANES;
+    const territoryStyles = {
+      masque:{source:"administratif", opacity:65},
+      administratif:{source:"administratif", color:"#c52222", opacity:0},
+      bassin:{source:"bassin", color:"#000", opacity:0},
+    };
+    let maskRenderer;
+    const territoryLayers = Object.fromEntries(Object.entries(territoryStyles).map(([key, style]) => {
+      const control = $(`[data-terr-layer="${key}"]`);
+      return [key,{...style, filled:null, layer:null, checkbox:control.querySelector("[data-terr-visible]"),
+        range:control.querySelector("[data-terr-opacity]"), output:control.querySelector("output")}];
+    }));
+
+    function territoryGeometry(key) {
+      if (!territoryRequests.has(key)) {
+        const task = read("/api/territoires/"+key+"?geometrie=true",begin("territoire:"+key)).catch(error => {
+          if (territoryRequests.get(key) === task) territoryRequests.delete(key);
+          throw error;
+        });
+        territoryRequests.set(key,task);
+      }
+      return territoryRequests.get(key);
+    }
+    function maskGeometry(features) {
+      const polygons = features.flatMap(({geometry}) => {
+        if (geometry?.type === "MultiPolygon") return geometry.coordinates;
+        return geometry?.type === "Polygon" ? [geometry.coordinates] : [];
+      }).filter(polygon => polygon[0]?.length >= 4);
+      if (!polygons.length) return null;
+      // Le masque inverse les anneaux extérieurs et recouvre les trous, comme
+      // dans Digues App. Tous les îlots participent au même chemin SVG.
+      const world = [[-180,-90],[180,-90],[180,90],[-180,90],[-180,-90]];
+      return {type:"MultiPolygon", coordinates:[[world, ...polygons.map(([outer]) => outer)],
+        ...polygons.flatMap(polygon => polygon.slice(1).map(hole => [hole]))]};
+    }
+    function setTerritoryOpacity(entry) {
+      entry.output.value = entry.range.value + " %";
+      entry.filled?.setStyle({fillOpacity:Number(entry.range.value) / 100});
+    }
+    async function showTerritoryLayer(key) {
+      const entry = territoryLayers[key];
+      if (!entry.checkbox.checked) {
+        entry.layer?.remove();
+        return null;
+      }
+      const request = territoryGeometry(entry.source);
+      const {features} = await request;
+      if (!entry.checkbox.checked || territoryRequests.get(entry.source) !== request || !features.length) return null;
+      if (!entry.layer) {
+        const data = {type:"FeatureCollection",features};
+        const fillStyle = {className:"territoire-aplat-"+key, stroke:false, fillColor:"#fff", fillRule:"evenodd"};
+        if (key === "masque") {
+          const geometry = maskGeometry(features);
+          if (!geometry) return null;
+          maskRenderer ||= L.svg({pane:TERRITORY_MASK.name, padding:1.1});
+          entry.layer = entry.filled = L.geoJSON(geometry, {pane:TERRITORY_MASK.name, renderer:maskRenderer,
+            interactive:false, style:{...fillStyle,className:"territoire-masque"}});
+        } else {
+          entry.filled = L.geoJSON(data, {pane:TERRITORY_FILL.name, interactive:false, style:fillStyle});
+          const outline = L.geoJSON(data, {pane:TERRITORY_OUTLINE.name, interactive:false,
+            style:{className:"territoire-trait-"+key, color:entry.color, weight:3, fill:false, opacity:1}});
+          entry.layer = L.featureGroup([entry.filled,outline]);
+        }
+      }
+      setTerritoryOpacity(entry);
+      return entry.layer.addTo(map);
+    }
+    for (const [key, entry] of Object.entries(territoryLayers)) {
+      entry.checkbox.onchange = () => {
+        preference("territoire."+key,entry.checkbox.checked);
+        perform(showTerritoryLayer(key));
+        updateImportControls();
+      };
+      entry.range.oninput = () => setTerritoryOpacity(entry);
+      entry.range.onchange = () => preference("territoire."+key+".opacite",Number(entry.range.value));
+    }
+    function resetTerritories() {
+      for (const entry of Object.values(territoryLayers)) {
+        entry.layer?.remove();
+        entry.layer = entry.filled = null;
+        entry.checkbox.checked = false;
+      }
+      territoryRequests.clear();
+    }
+    function loadTerritoryPreferences() {
+      for (const [key, entry] of Object.entries(territoryLayers)) {
+        entry.checkbox.checked = preference("territoire."+key) ?? false;
+        entry.range.value = preference("territoire."+key+".opacite",undefined,"number") ?? entry.opacity;
+        setTerritoryOpacity(entry);
+      }
+    }
     function updateImportControls() {
       importer.disabled = !territoryState?.modifiable || !file.files.length;
       $("#territoire-localiser").disabled = !territoryState?.effectif;
-      $("#territoire-masquer").hidden = !overlays.has(ensemble.value);
+      const contour = territoryLayers[ensemble.value];
+      $("#territoire-masquer").hidden = contour ? !contour.checkbox.checked : !overlays.has(ensemble.value);
     }
     async function territoryStateForSelection() {
       const generation = ++territoryGeneration;
@@ -270,19 +366,35 @@
       if (overlays.has(key)) map.removeLayer(overlays.get(key));
       overlays.delete(key); updateImportControls();
     }
-    $("#territoire-masquer").onclick = () => hideOverlay(ensemble.value);
+    $("#territoire-masquer").onclick = () => {
+      const key = ensemble.value, contour = territoryLayers[key];
+      if (contour) {
+        contour.checkbox.checked = false;
+        contour.checkbox.onchange();
+      } else hideOverlay(key);
+    };
     $("#territoire-localiser").onclick = async () => {
+      const revision = ++cameraRevision;
       const generation = territoryGeneration, key = ensemble.value;
       try {
         bilan.textContent = "Chargement des géométries…";
-        const data = await read("/api/territoires/"+key+"?geometrie=true", begin("affichage-territoire"));
-        if (generation !== territoryGeneration) return;
-        hideOverlay(key);
-        const layer = L.geoJSON({type:"FeatureCollection",features:data.features}, {interactive:false, style:{color:contourColors[key], fillOpacity:0.09}});
-        if (layer.getBounds().isValid()) {
-          overlays.set(key,layer.addTo(map)); map.fitBounds(layer.getBounds(),{padding:[24,24]});
-          closeTerritory();
+        let layer;
+        const contour = territoryLayers[key];
+        if (contour) {
+          contour.checkbox.checked = true;
+          preference("territoire."+key,true);
+          layer = await showTerritoryLayer(key);
+        } else {
+          const data = await read("/api/territoires/"+key+"?geometrie=true",begin("affichage-territoire"));
+          if (generation !== territoryGeneration) return;
+          hideOverlay(key);
+          layer = L.geoJSON({type:"FeatureCollection",features:data.features},
+            {interactive:false, style:{color:"#686868", fillOpacity:0.09}});
+          overlays.set(key,layer.addTo(map));
         }
+        if (generation !== territoryGeneration || !layer?.getBounds().isValid()) return;
+        if (cameraRevision === revision) map.fitBounds(layer.getBounds(),{padding:[24,24],animate:false});
+        closeTerritory();
       } catch (e) { if (generation === territoryGeneration) bilan.textContent=e.message; }
     };
     importer.onclick = async () => {
@@ -298,8 +410,10 @@
         const result = await GemapiEditing.send("/api/territoires/"+key+"?"+params, {
           method:"POST", body:selected, headers:{"If-Match":territoryState.revision,"Content-Type":"application/octet-stream"}
         });
+        window.InterPageBus?.publish("territoire-modifie",key);
+        territoryChanged(key);
         if (generation !== territoryGeneration) return;
-        territoryState=result; hideOverlay(key);
+        territoryState=result;
         bilan.textContent=result.couche+" • "+result.effectif+" entité(s) installée(s), "+result.precedent+" auparavant.";
         if (key === "communes") {
           communes.clear(); pendingCommunes.clear(); $("#open-map-territory").textContent="Toutes les communes";
@@ -310,6 +424,21 @@
         if (generation === territoryGeneration) bilan.textContent=e.message;
       } finally { if (generation === territoryGeneration) updateImportControls(); }
     };
+    function territoryChanged(key) {
+      if (key === "communes") {
+        hideOverlay(key);
+        return;
+      }
+      if (key !== "administratif" && key !== "bassin") return;
+      cancel("territoire:"+key);
+      territoryRequests.delete(key);
+      for (const [name, entry] of Object.entries(territoryLayers)) {
+        if (entry.source !== key) continue;
+        entry.layer?.remove();
+        entry.layer = entry.filled = null;
+        if (entry.checkbox.checked) perform(showTerritoryLayer(name));
+      }
+    }
     function territoireRefresh() {
       territoryCount(); perform(communePage(0)); refresh();
       if (!form.hidden) perform(search());
@@ -385,7 +514,7 @@
     }
     map.on("movestart", () => { viewportVersion++; for (const key of layers.keys()) cancel(key); });
     function syncUrl() {
-      if (!ready || !identity) return;
+      if (!ready || !identity || !initialFrameDone) return;
       let mode = "position";
       try { mode = localStorage.getItem("gemapi:base:vues:"+encodeURIComponent(identity.login)+":url") || mode; } catch {}
       const center = map.getCenter();
@@ -412,12 +541,17 @@
       else location.assign(target.href);
     });
     function fit(box) {
-      if (box) map.fitBounds([[box[1],box[0]],[box[3],box[2]]],{padding:[25,25],maxZoom:17,animate:false});
+      if (!box) return false;
+      map.invalidateSize({pan:false,animate:false});
+      map.fitBounds([[box[1],box[0]],[box[3],box[2]]],{padding:[25,25],maxZoom:17,animate:false});
+      return true;
     }
-    async function zoom(key,id) {
+    async function zoom(key,id,{revision = ++cameraRevision, quiet = false} = {}) {
       const response = await read("/api/consultation/"+key+"/"+id+"/emprise",begin("zoom"));
-      if (response.bbox) fit(response.bbox);
-      else status.textContent = "Cet objet ne porte pas de géométrie. Consultez ses rattachements.";
+      if (revision !== cameraRevision) return false;
+      if (fit(response.bbox)) return true;
+      if (!quiet) status.textContent = "Cet objet ne porte pas de géométrie. Consultez ses rattachements.";
+      return false;
     }
     const heritage = HeritagePanel.createController({
       fetchJson:url => read(url,begin("arbre")), hiddenTronconIds:hiddenTroncons,
@@ -602,6 +736,7 @@
         paintSelection();
       }
       heritage.focusResource(key,id);
+      return true;
     }
     async function search(offset = 0) {
       const params = filters(); params.set("q",form.elements.q.value.trim()); params.set("offset",offset);
@@ -631,6 +766,7 @@
       setPrivateTools(false); heritage.toggleButton.disabled = legendButton.disabled = true;
       for (const item of layers.values()) { item.group.clearLayers(); map.removeLayer(item.group); }
       for (const key of overlays.keys()) hideOverlay(key);
+      resetTerritories();
       layers.clear(); catalogue.clear(); results.replaceChildren(); form.reset();
       form.elements.family.options.length = 1; communes.clear(); pendingCommunes?.clear(); closeTerritory();
       $("#territoire-query").value = ""; $("#open-map-territory").textContent = "Toutes les communes";
@@ -649,7 +785,13 @@
       for (const spec of items) {
         catalogue.set(spec.famille,spec); form.elements.family.add(new Option(spec.titre,spec.famille));
       }
-      const permissions=await GemapiEditing.permissions();
+      loadTerritoryPreferences();
+      buildLegend();
+      legendButton.disabled = heritage.toggleButton.disabled = searchButton.disabled = false;
+      setPrivateTools(true);
+      let permissions = new Map();
+      try { permissions = await GemapiEditing.permissions(); }
+      catch (error) { if (!signal.aborted) report(error); }
       if (signal.aborted) return;
       createList.replaceChildren();
       for (const [label, keys] of Object.entries(createGroups)) {
@@ -676,7 +818,7 @@
         refresh();if(!heritage.panel.hidden)perform(heritage.reload());
         if(active?.id===item?.id && !host.querySelector("#terrain-edition"))perform(inspect(item.famille,item.id));
       });
-      buildLegend(); legendButton.disabled = heritage.toggleButton.disabled = searchButton.disabled = false; setPrivateTools(true);
+      window.InterPageBus?.subscribe("territoire-modifie",territoryChanged);
       window.InterPageBus?.subscribe("request-selection",publishSelection);
       window.InterPageBus?.subscribe("base-selection",item => {
         if (HeritageSelectionSync.readPreference() && catalogue.has(item?.famille)
@@ -689,22 +831,28 @@
       window.InterPageBus?.subscribe("locate-selection", item => {
         if (catalogue.has(item?.famille)) perform(zoom(item.famille,item.id));
       });
-      const link = new URLSearchParams(location.search);
-      const position = ["lat","lon","zoom"].map(key => link.has(key) && link.get(key) !== "" ? Number(link.get(key)) : NaN);
+      ready = true;
       try {
-        if (position.every(Number.isFinite) && Math.abs(position[0]) <= 90 && Math.abs(position[1]) <= 180
-            && Number.isInteger(position[2]) && position[2] >= 0 && position[2] <= map.getMaxZoom())
-          map.setView(position.slice(0,2),position[2]);
-        else fit((await read("/api/consultation/emprise-initiale",signal)).bbox);
+        if (await formEditor.resume()) return;
+        if (initialFrameDone || signal.aborted || cameraRevision) return;
+        if (incomingTarget) {
+          const family = canonical(incomingTarget.entityClass), id = incomingTarget.id;
+          try {
+            if (await inspect(family,id) && !cameraRevision && !signal.aborted &&
+                await zoom(family,id,{revision:0,quiet:true})) return;
+          } catch (error) { report(error); }
+        }
+        if (incomingPosition || cameraRevision || signal.aborted) return;
+        const initial = await read("/api/consultation/emprise-initiale",signal);
+        if (!cameraRevision && !signal.aborted) fit(initial.bbox);
+      } finally {
+        if (!signal.aborted) {
+          initialFrameDone = true;
+          refresh(); syncUrl();
+          for (const [key,entry] of Object.entries(territoryLayers))
+            if (entry.checkbox.checked) perform(showTerritoryLayer(key));
+        }
       }
-      catch (err) { if (signal.aborted) return; report(err); }
-      ready = true; refresh(); syncUrl();
-      if(await formEditor.resume()) return;
-      const family = canonical(link.get("entity")), id = link.get("id");
-      if (catalogue.has(family) && /^[0-9a-f-]{36}$/i.test(id || "")) {
-        await inspect(family,id); await zoom(family,id);
-      }
-
     }
     window.FieldTerrain?.mount(map,()=>active && {famille:active.famille,id:active.id},()=>{
       refresh();

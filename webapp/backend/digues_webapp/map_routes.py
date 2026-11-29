@@ -64,8 +64,7 @@ def register_map_routes(app, auth):
 
     @app.get("/api/consultation/emprise-initiale")
     def carte_emprise_initiale(db=read):
-        rows = db.initial_extent()
-        return {"bbox": rows[0]["bbox"] if rows else None}
+        return db.initial_view()
 
     def collection(key):
         def carte_collection(

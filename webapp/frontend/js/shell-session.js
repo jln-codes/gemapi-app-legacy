@@ -6,7 +6,8 @@
   const notice = document.querySelector(".technical-access-status");
   const status = document.querySelector("#status");
   const channel = new BroadcastChannel("gemapi-session");
-  let identity = null;
+  const incomingSearch = location.search;
+  let identity = null, hasAuthenticated = false;
   let generation = 0;
   let retry;
   let lastActivity = 0;
@@ -49,6 +50,7 @@
       const changed = next && next.context !== identity?.context;
       identity = next;
       if (changed) {
+        hasAuthenticated = true;
         const source = document.body.dataset.interface === "map" ? "map" : "data";
         const bus = window.InterPageBusFactory?.createBus(source, {BroadcastChannelClass: BroadcastChannel,
           channelName: "gemapi:carte-base:" + next.context});
@@ -90,8 +92,10 @@
   }
   button.addEventListener("click", async () => {
     if (!identity) {
-      if (button.dataset.state === "anonymous" && navigator.onLine)
-        location.assign(location.pathname === "/base" ? "/?retour=base" : "/");
+      if (button.dataset.state === "anonymous" && navigator.onLine) {
+        const search = hasAuthenticated ? "" : window.EntityNavigation?.mapSearch(incomingSearch);
+        location.assign(location.pathname === "/base" ? "/?retour=base" : search ? "/?" + search : "/");
+      }
       return;
     }
     button.disabled = true;

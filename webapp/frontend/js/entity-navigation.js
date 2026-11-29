@@ -42,6 +42,28 @@
     return target(entityClass, id);
   }
 
+  function positionFromSearch(search, maxZoom = 24) {
+    const params = new URLSearchParams(search);
+    const [lat, lon, zoom] = ["lat", "lon", "zoom"].map(name => {
+      const value = params.get(name);
+      return value?.trim() ? Number(value) : NaN;
+    });
+    return Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lon) && Math.abs(lon) <= 180
+      && Number.isInteger(zoom) && zoom >= 0 && zoom <= maxZoom ? {lat, lon, zoom} : null;
+  }
+
+  function mapSearch(search) {
+    const result = new URLSearchParams(positionFromSearch(search) || {});
+    try {
+      const entity = fromSearch(search);
+      if (entity) {
+        result.set("entity", entity.entityClass);
+        result.set("id", entity.id);
+      }
+    } catch { /* Une cible invalide ne fait pas partie du lien de retour. */ }
+    return result.toString();
+  }
+
   function mapUrl(entityClass, id, {
     runtime = globalThis.BusinessRuntime,
     origin = globalThis.location?.origin || "http://localhost",
@@ -77,5 +99,5 @@
     return `${url.pathname}${url.search}${url.hash}`;
   }
 
-  return { ENTITY_CLASSES, automaticUrl, fromSearch, mapUrl, target };
+  return { ENTITY_CLASSES, automaticUrl, fromSearch, mapSearch, mapUrl, positionFromSearch, target };
 });

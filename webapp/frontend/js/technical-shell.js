@@ -12,7 +12,10 @@
   const mapElement = document.querySelector("#map");
   if (!mapElement) return;
 
-  const map = L.map(mapElement, { editable: true }).setView([46.8, 2.5], 6);
+  const map = L.map(mapElement, { editable: true });
+  const incomingPosition = EntityNavigation.positionFromSearch(location.search);
+  const center = incomingPosition ? [incomingPosition.lat, incomingPosition.lon] : [46.8, 2.5];
+  map.setView(center, incomingPosition?.zoom ?? 6, {animate:false});
   map.attributionControl.setPrefix(false);
   LeafletLayerOrder.install(map);
   const panel = document.querySelector("#pwa-settings-panel");
@@ -56,7 +59,10 @@
       L.marker(latLng, { pane, interactive: false, keyboard: false,
         icon: L.divIcon({ className: "user-position-marker", iconSize: [18, 18] }),
       }).addTo(position);
-      if (first) map.setView(latLng, Math.max(map.getZoom(), 16));
+      if (first) {
+        map.fire("gemapi:focus");
+        map.setView(latLng, Math.max(map.getZoom(), 16));
+      }
     },
   });
   const updateLocate = () => {
@@ -73,5 +79,5 @@
   standalone.addEventListener("change", updateLocate);
   addEventListener("pagehide", tracking.stop);
   updateLocate();
-  window.MapConsultation?.attach(map);
+  window.MapConsultation?.attach(map, incomingPosition);
 })();

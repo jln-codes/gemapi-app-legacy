@@ -160,6 +160,59 @@ def verify_http(db, srid, controls, folder):
         )
 
 
+def verify_initial_extent(db, srid):
+    # Géométries disjointes construites en longitude/latitude puis projetées dans le schéma testé.
+    route = "/api/consultation/emprise-initiale"
+    contours = {
+        "contour_administratif": (2.2, 48.7, 2.4, 48.9),
+        "bassin_hydrographique": (4.6, 45.5, 4.8, 45.7),
+    }
+
+    def add_contour(table):
+        db.execute(
+            sql.SQL("INSERT INTO {} (id,geom) VALUES (1,ST_Multi(ST_Transform("
+                    "ST_MakeEnvelope(%s,%s,%s,%s,4326),%s)))").format(sql.Identifier(table)),
+            (*contours[table], srid),
+        )
+
+    with Fixture().login("lecture") as api:
+        def assert_extent(source, expected=None):
+            response = api.get(route)
+            assert response.status_code == 200, response.text
+            assert response.headers["cache-control"] == "private, no-store"
+            result = response.json()
+            assert result["source"] == source
+            if expected is None:
+                assert result["bbox"] is None
+            else:
+                for actual, coordinate in zip(result["bbox"], expected, strict=True):
+                    assert abs(actual - coordinate) < 1e-7
+
+        assert_extent(None)
+        add_contour("contour_administratif")
+        assert_extent("administratif", contours["contour_administratif"])
+        add_contour("bassin_hydrographique")
+        assert_extent("administratif", contours["contour_administratif"])
+        db.execute("DELETE FROM contour_administratif")
+        assert_extent("bassin", contours["bassin_hydrographique"])
+        river = db.execute(
+            "INSERT INTO cours_eau(nom,source,direction,geom) VALUES "
+            "('Cadrage','Synthétique',true,ST_Transform(ST_GeomFromText("
+            "'MULTILINESTRING((-1 47,-0.98 47.01))',4326),%s)) RETURNING id",
+            (srid,),
+        ).fetchone()[0]
+        assert_extent("bassin", contours["bassin_hydrographique"])
+        db.execute("DELETE FROM bassin_hydrographique")
+        payload = api.get(route).json()
+        assert payload["source"] == "patrimoine"
+        west, south, east, north = payload["bbox"]
+        assert -1.01 < west <= -1 + 1e-8 and -0.98 - 1e-8 <= east < -0.97
+        assert 46.99 < south <= 47 + 1e-8 and 47.01 - 1e-8 <= north < 47.02
+        db.execute("DELETE FROM cours_eau WHERE id=%s", (river,))
+        assert_extent(None)
+    print(f"EPSG:{srid} cadrage vide, administratif, bassin et patrimoine", flush=True)
+
+
 def verify_sql(db, srid):
     river = db.execute(
         """INSERT INTO cours_eau(nom,source,direction,geom)
@@ -263,6 +316,8 @@ def qualify(srid, options, folder):
         ]
         selected = [c for c in controls if c["srid"] == srid]
         assert read_business_crs(db, SCHEMA).srid == srid  # Tables métier encore vides.
+        if srid in (2154, 3950):
+            verify_initial_extent(db, srid)
         verify_http(db, srid, selected, folder)
         for other in (4326, 3950 if srid == 2154 else 2154):
             with db.transaction(force_rollback=True):

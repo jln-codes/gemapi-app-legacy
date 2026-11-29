@@ -19,9 +19,28 @@ class Fixture(DisposableDemo, unittest.TestCase):
     pass
 
 
+def prepare_camera_fixture():
+    Fixture.admin.execute(
+        """INSERT INTO contour_administratif(id,geom) VALUES
+        (1,ST_Transform(ST_GeomFromText(
+        'MULTIPOLYGON(((2 48,2.4 48,2.4 48.4,2 48.4,2 48),
+        (2.1 48.1,2.1 48.2,2.2 48.2,2.2 48.1,2.1 48.1)),
+        ((2.5 48.1,2.6 48.1,2.6 48.2,2.5 48.2,2.5 48.1)))',4326),3950));
+        INSERT INTO bassin_hydrographique(id,geom) VALUES
+        (1,ST_Multi(ST_Transform(ST_MakeEnvelope(4.6,45.5,4.8,45.7,4326),3950)));
+        INSERT INTO cours_eau(nom,source,direction,geom) VALUES
+        ('Témoin hors contour','Synthétique',true,ST_Transform(
+        ST_GeomFromText('MULTILINESTRING((-1 47,-0.98 47.01))',4326),3950)),
+        ('Témoin dans le recouvrement','Synthétique',true,ST_Transform(
+        ST_GeomFromText('MULTILINESTRING((2.29 48.22,2.34 48.27))',4326),3950))"""
+    )
+
+
 def main():
     try:
         Fixture.setUpClass()
+        if os.getenv("GEMAPI_TEST_CADRAGE"):
+            prepare_camera_fixture()
         # Le navigateur interroge la base dès la fin du chargement de la démo.
         Fixture.admin.execute("ANALYZE")
         for user, group in zip(("lecteur", "prestataire", "gestion"), GROUPS):
