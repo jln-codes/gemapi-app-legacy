@@ -161,7 +161,7 @@ Après autorisation, automatiser la construction des images applicatives avec Gi
 
 ## Intégration de l’interface et des projections
 
-UI-01 (`56f8e92`, `ae0df48`) et UI-02 (`2b80041`) apportent le bandeau commun, les menus ancrés, la navigation et la sélection patrimoniale. INTEGRATION-01 a fusionné les cinq commits CRS-01 jusqu’à `6bfd64c` sur cette interface, à `4c1dbbc`. Les nouvelles installations utilisent Lambert-93 par défaut ou CC42 à CC50 sur demande. La webapp et QGIS détectent le CRS installé. La démonstration actuelle utilise CC50. La qualification intégrée couvre les dix installations PostgreSQL et projets QGIS, 34 parcours Chromium groupés sur CC50, les essais dédiés GPS et terrain sur Lambert-93 et CC50, le préremplissage et l’expiration de session, ainsi que trois parcours UI-02 sous Firefox.
+UI-01 (`56f8e92`, `ae0df48`) et UI-02 (`2b80041`) apportent le bandeau commun, les menus ancrés, la navigation et la sélection patrimoniale. INTEGRATION-01 a fusionné les cinq commits CRS-01 jusqu’à `6bfd64c` sur cette interface, à `4c1dbbc`. Les nouvelles installations utilisent Lambert-93 par défaut ou CC42 à CC50 sur demande. La webapp et QGIS détectent le CRS installé. La démonstration permanente des Hauts-de-France utilise CC50. La qualification intégrée couvre les dix installations PostgreSQL et projets QGIS, 34 parcours Chromium groupés sur CC50, les essais dédiés GPS et terrain sur Lambert-93 et CC50, le préremplissage et l’expiration de session, ainsi que trois parcours UI-02 sous Firefox.
 
 ## GEMAPI-TERRITOIRE-01 — Gestion territoriale
 
@@ -171,13 +171,13 @@ Le lot de Montagny (64 communes et deux contours distincts) a été qualifié su
 
 Lors du raccordement des services environnementaux, employer par défaut le bassin hydrographique, puis le territoire administratif à défaut. Qualifier ce choix séparément pour les pluviomètres, les polygones de Thiessen, les prévisions météo et les stations hydrométriques. La caméra ne détermine aucune emprise fournisseur. Reprendre le moteur de stations optimisé de Digues App à partir de `ebd35689`, qui consulte Hub’Eau sans passer par le graphe TOPAGE pour le catalogue cartographique. Étudier séparément les usages exigeant une sélection amont/aval et la politique de cache. L’ouverture des services relève de leur qualification dédiée.
 
-## Prochains chantiers de démonstration
+## Démonstration de Montagny et validation locale
 
-DEMO-02 pourra partir du worktree principal de gemapi-dev sur `development`. Les services environnementaux, les réponses perdues après commit, la recette physique PWA et GPS, QGIS-02 à QGIS-04, INIT-10 et DEPLOY-01 gardent leurs propres critères de qualification.
+DEMO-02 livre sur `development` la candidate de Montagny en Lambert-93. Les trois GeoPackages validés fournissent les 64 communes, le contour administratif et le bassin hydrographique. Les six cours d’eau du scénario reprennent des formes et des noms de l’ancien réseau fictif. La fourniture et la qualification du réseau réel relèvent du responsable.
 
 | Chantier | Résultat attendu | Qualification attendue |
 |---|---|---|
-| **DEMO-02** | Remplacer directement le jeu de démonstration par un jeu simplifié près de Lyon en **EPSG:2154**, avec une couverture pluviométrique suffisante. L’ancien jeu reste accessible dans gemapi-app-sirs et dans l’historique Git de gemapi-dev. | Viser 2 à 3 digues, 2 à 3 zones d’expansion des crues (ZEC), 2 à 3 sites terrestres et des objets associés couvrant les possibilités du DDL. Réduire fortement les chevauchements. Conserver environ 100 prestations. Prévoir environ 100 désordres, 1 à 2 observations par désordre et 1 à 2 photographies par observation pour la recette des rapports et de leurs performances. |
+| **DEMO-02** | 2 systèmes, 3 digues, 7 tronçons, 3 aménagements et 3 sites. Les 100 prestations conservent leurs UUID. Les 100 désordres, les 161 observations et leurs 215 illustrations couvrent les parcours de suivi. | Examiner la carte, les fiches et les rapports de la candidate locale. Le remplacement de la démonstration permanente CC50 attend la validation humaine et la sauvegarde conjointe de la base et des médias. |
 | **Panneau Patrimoine** | Afficher dans l’arbre uniquement les cours d’eau portant effectivement des objets métier. Maintenir l’ensemble des cours d’eau dans la couche cartographique et dans Vues. | Tester un cours d’eau avec rattachement et un cours d’eau sans rattachement dans les trois parcours. |
 
-Les sources prévues pour DEMO-02 se trouvent dans `~/Projects/demo-search/montagny_export/` et se nomment `bassin_versant.gpkg`, `communes.gpkg` et `territoire_administratif.gpkg`. Leur reprise relève du chantier futur.
+Le clone contient les GeoPackages, leurs exports SQL et les médias. Les reconstructions indépendantes, le projet QGIS, les essais web et la procédure de bascule sont décrits dans le [bilan local DEMO-02](../audits/GEMAPI-DEMO-02.md). Les services environnementaux, les réponses perdues après commit, la recette physique PWA et GPS, QGIS-02 à QGIS-04, INIT-10 et DEPLOY-01 gardent leurs propres critères de qualification.
