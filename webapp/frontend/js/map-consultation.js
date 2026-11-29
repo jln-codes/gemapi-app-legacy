@@ -195,6 +195,7 @@
     const toolsList = toolsMenu.querySelector("#tools-menu-list");
     for (const action of toolsList.querySelectorAll("[data-tool-action]")) {
       if (action.dataset.toolAction === "territoire-administratif") action.onclick = () => { openTools(false); openTerritory(); };
+      else if (action.dataset.toolAction === "offline-consultation") {action.removeAttribute("data-capability");action.onclick=()=>{openTools(false);window.FieldTerrain?.show();};}
       else if (action.dataset.toolAction === "disorder-catalogue") action.onclick = () => {
         openTools(false); setSearchOpen(true); form.elements.family.value = "desordres"; form.elements.q.value = ""; perform(search());
       };
@@ -558,6 +559,11 @@
       }
 
     }
+    window.FieldTerrain?.mount(map,()=>active && {famille:active.famille,id:active.id},()=>{
+      refresh();
+      if (!heritage.panel.hidden) perform(heritage.reload());
+      if (active && !host.querySelector("#terrain-edition")) perform(inspect(active.famille,active.id));
+    });
     addEventListener("gemapi:session",event => perform(start(event.detail)));
   }
   window.MapConsultation = {attach};

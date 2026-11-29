@@ -1116,7 +1116,34 @@
         });
       });
     }
-    return { open, inspect, read, replace, markStale, clear, close,
+    // Format terrain chiffré, dans une base distincte par coffre. Transaction commune aux octets et à l'intention.
+    function sealedRead(mediaId) {
+      return transaction("readonly", (_rows, meta, done, tx, guard) => {
+        const request = mediaId ? tx.objectStore("photoMedia").get(mediaId) : meta.get("terrain-chiffre-v1");
+        request.onsuccess = guard(() => done(request.result || null));
+      });
+    }
+    function sealedWrite(expected, sealed, media = []) {
+      return transaction("readwrite", (_rows, meta, done, tx, guard) => {
+        const key = "terrain-chiffre-v1";
+        const manifest = meta.get(key);
+        manifest.onsuccess = guard(() => {
+          if ((manifest.result?.revision || 0) !== expected)
+            throw new Error("Le dossier a changé dans un autre onglet.");
+          const photos = tx.objectStore("photoMedia");
+          for (const item of media) {
+            const existing = photos.getKey(item.id);
+            existing.onsuccess = guard(() => {
+              if (existing.result === undefined)
+                photos.add({ mediaLocalRef: item.id, photoId: item.id, sealed: item.sealed });
+            });
+          }
+          meta.put({ key, revision: expected + 1, sealed });
+          done(expected + 1);
+        });
+      });
+    }
+    return { open, inspect, read, replace, markStale, clear, close, sealedRead, sealedWrite,
       readPhotoQualityPolicy, writePhotoQualityPolicy,
       enqueue, editUpdate, enqueueCreate, editCreate, enqueuePhotoCreate, editPhotoCreate, photoEligibility,
       enqueuePhotoLocalisation, editPhotoLocalisation, photoLocalisationEligibility,

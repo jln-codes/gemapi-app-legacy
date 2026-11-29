@@ -126,8 +126,8 @@ def describe(db, key):
     return result
 
 
-def options(db, key, field, query, offset, selected):
-    ref = next((c["reference"] for c in describe(db, key) if c["name"] == field), None)
+def options(db, key, field, query, offset, selected, *, descriptor=None):
+    ref = next((c["reference"] for c in (descriptor if descriptor is not None else describe(db, key)) if c["name"] == field), None)
     if key == "desordres" and field.startswith("liens_") and field[6:] in DISORDER_LINKS:
         ref = field[6:]
     if key == "ouvrages_hydrauliques" and field.startswith("lien_"):
@@ -149,9 +149,14 @@ def options(db, key, field, query, offset, selected):
     constraint = (
         "AND t.type_troncon_id='BERGE'" if key == "ouvrages_hydrauliques" and field == "lien_berge_id" else ""
     )
+    projection = ""
+    reference_join = ""
+    if descriptor is not None:
+        reference_join = f"JOIN {db.schema}.{quote_identifier(ref)} original ON original.id=t.id"
+        projection = ", encode(sha256(record_send(original)), 'hex') AS revision"
     return db.rows(
-        f"""SELECT t.id::text AS id, coalesce({title},t.id::text) AS label
-        FROM {source} t WHERE (%s::text IS NULL OR t.id::text=%s)
+        f"""SELECT t.id::text AS id, coalesce({title},t.id::text) AS label {projection}
+        FROM {source} t {reference_join} WHERE (%s::text IS NULL OR t.id::text=%s)
         AND (strpos(lower(coalesce({title},'')),lower(%s))>0 OR t.id::text=%s) {constraint}
         ORDER BY 2,1 OFFSET %s LIMIT 51""",
         (selected, selected, query, query, offset),

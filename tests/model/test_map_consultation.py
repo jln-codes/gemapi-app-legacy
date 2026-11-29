@@ -101,6 +101,7 @@ class DisposableDemo:
                 "AUTH_ORIGIN": ORIGIN,
                 "MEDIA_ROOT": str(ROOT / "demo"),
                 "MEDIA_BACKEND": "filesystem",
+                "FIELD_INSTANCE_ID": str(uuid4()), "FIELD_DATA_EPOCH": str(uuid4()),
             },
             clear=True,
         )

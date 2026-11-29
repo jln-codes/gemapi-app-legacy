@@ -147,7 +147,7 @@ class Sessions:
             self._close(key, session)
 
     @contextmanager
-    def transaction(self, token, *, expected=None, activity=False, readonly=False):
+    def transaction(self, token, *, expected=None, activity=False, readonly=False, serializable=False):
         key = digest(token)
         with self.lock:
             session = self.active.get(key)
@@ -168,6 +168,8 @@ class Sessions:
                 with conn.transaction():
                     if readonly:
                         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+                    elif serializable:
+                        conn.execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
                     database.check_admission(conn, session.login, session.schema)
                     yield session
                     if session.revoked or self.expired(session):

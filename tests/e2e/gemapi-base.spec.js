@@ -12,7 +12,10 @@ async function openBase(page,user) {
   await page.getByLabel("Mot de passe").fill(password);
   await page.getByRole("button",{name:"Se connecter"}).click();
   await page.waitForURL("**/carte");
+  await expect(page.locator("#toggle-tools-menu")).toBeVisible({timeout:30000});
+  const summary=page.waitForResponse(r=>r.request().method()==="GET" && new URL(r.url()).pathname==="/api/base-summary");
   await page.goto("/base");
+  expect((await summary).status()).toBe(200);
   await expect(page.locator("#family-statistics section")).toHaveCount(8,{timeout:15000});
 }
 async function capture(page,name) {

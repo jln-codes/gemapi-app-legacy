@@ -433,16 +433,20 @@
           </div>
           <section class="offline-consultation-section" aria-labelledby="offline-scope-title">
             <h2 id="offline-scope-title">Périmètre local</h2>
-            <p class="field-help">
-              Préparez les données nécessaires avant de partir sur le terrain.<br>
-              Les données préparées resteront consultables sans connexion.
-            </p>
-            <p class="field-help">Limites : 1 à 20 tronçons et 2 000 objets maximum. Tout dépassement est refusé sans troncature.</p>
-            <p id="offline-status" role="status" aria-live="polite">Aucun périmètre préparé</p>
-            <div class="editor-actions offline-consultation-actions">
-              <button id="clear-offline" type="button" class="secondary">Effacer les données locales</button>
-              <button id="prepare-offline" type="button">Préparer la sélection actuelle</button>
+            <div id="field-access-controls">
+              <label>Code personnel du dossier <input type="password" autocomplete="off" autocapitalize="none" spellcheck="false" id="field-code"></label>
+              <button type="button" id="field-unlock">Déverrouiller</button>
+              <button type="button" id="field-enrol" hidden>Créer mon dossier</button>
+              <output id="field-code-issued" hidden></output>
             </div>
+            <div class="editor-actions offline-consultation-actions" id="field-actions" hidden>
+              <button id="prepare-offline" type="button">Préparer la fiche sélectionnée</button>
+              <button id="field-lock" type="button">Verrouiller</button>
+            </div>
+            <p id="offline-status" role="status" aria-live="polite">Dossier verrouillé.</p>
+            <small id="field-storage"></small>
+            <div id="field-records"></div>
+            <div id="field-editor" hidden></div>
           </section>
           <section id="offline-operations" class="offline-consultation-section" aria-labelledby="offline-sync-title">
             <h2 id="offline-sync-title">Synchronisation</h2>
@@ -530,11 +534,11 @@
     <script type="application/x-business-script" data-business-src="/static/js/resource-events.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/resource-concurrency.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/resource-mutation.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/local-projection.js"></script>
+    <script src="/static/js/local-projection.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/data-view-default.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/offline-consultation.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/resource-server-transport.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/offline-operations.js"></script>
+    <script src="/static/js/offline-operations.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/map-feature-store.js"></script>
     <script src="/static/js/disorder-urgency-style.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/observation-parent-map-invalidation.js"></script>
@@ -587,6 +591,9 @@
     <script src="/static/js/shell-session.js"></script>
     <script src="/static/js/editing.js"></script>
     <script src="/static/js/map-editing.js"></script>
+    <script src="/static/js/field-vault.js"></script>
+    <script src="/static/js/field-operations.js"></script>
+    <script src="/static/js/field-terrain.js"></script>
     <script src="/static/js/map-consultation.js"></script>
     <script src="/static/js/technical-shell.js"></script>
   </body>

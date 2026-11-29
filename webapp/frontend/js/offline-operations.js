@@ -2,6 +2,7 @@
   const api = factory();
   if (typeof module === "object" && module.exports) { module.exports = api; return; }
   root.OfflineOperations = api;
+  if (!root.OfflineRuntime) return;
   const engine = api.createEngine({
     store: root.OfflineRuntime.store,
     catchUp: () => root.ResourceEventTransport.synchronize(),
@@ -162,6 +163,10 @@
       && Object.entries(changes).every(([key, value]) => FIELDS[resource].includes(key)
         && (value === null || (resource === "observations" && key === "nombre_desordres"
           ? Number.isSafeInteger(value) && value >= 0 && value <= 2147483647 : typeof value === "string")));
+  }
+  function coordinateReplay(locks, name, run, { wait = false } = {}) {
+    if (!locks) return Promise.reject(new Error("Web Locks indisponible. Les intentions sont conservées."));
+    return locks.request(name, { ifAvailable: !wait }, lock => lock ? run() : undefined);
   }
   function createEngine({ store, catchUp, recoverPinned, fetchImpl, headers, publish, integrated = async () => {}, locks, now = Date.now }) {
     let running, synced = 0, message = "", retryAt = 0, failures = 0;
@@ -390,8 +395,7 @@
       if (!locks) { message = "Web Locks indisponible : replay désactivé, intentions conservées."; return Promise.resolve(); }
       if (!force && retryAt > now()) return Promise.resolve();
       if (globalThis.BusinessRuntime && (!globalThis.BusinessRuntime.isActive() || !globalThis.BusinessRuntime.can("offline.write"))) return Promise.resolve();
-      running = locks.request(globalThis.BusinessRuntime?.coordinationKey("offline-replay") || "digues-app:offline-replay", { ifAvailable: true }, async lock => {
-        if (!lock) return;
+      running = coordinateReplay(locks,globalThis.BusinessRuntime?.coordinationKey("offline-replay") || "digues-app:offline-replay", async () => {
         try { await run(force); failures = 0; retryAt = 0; message = ""; }
         catch (error) { failures += 1; retryAt = now() + Math.min(300000, 15000 * 2 ** Math.min(failures - 1, 5)); message = `Reprise différée : ${error.message}`; }
       }).finally(() => { running = null; });
@@ -417,5 +421,5 @@
     return { submit, submitCreate, synchronize, summary, supported: (resource, changes) => !!locks && supported(resource, changes),
       discard: id => store.removeOperation(id, true) };
   }
-  return { createEngine, supported, FIELDS, statusLabel, photoReasonLabel };
+  return { createEngine, coordinateReplay, supported, FIELDS, statusLabel, photoReasonLabel };
 });

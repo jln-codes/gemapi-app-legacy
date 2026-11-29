@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .edit_media import register_media_routes
-from . import editing
+from . import editing, field_scope
 from .map_reads import FAMILIES, MapReader, fail
 from .protected_routes import PROTECTED_ROUTES
 
@@ -43,6 +43,7 @@ class Changes(BaseModel):
     liens: list[LinkChange] | None = Field(default=None, max_length=200)
     repere: FirstReference | None = None
     creation_id: UUID | None = None
+    references: dict[str, dict[str, str]] = Field(default_factory=dict, max_length=64)
     signature: str | None = Field(default=None, max_length=32)
 
 
@@ -84,9 +85,13 @@ def register_edit_routes(app, auth):
                 auth.token(request),
                 expected=request.headers.get("X-Gemapi-Context", ""),
                 readonly=readonly,
+                serializable=not readonly and "x-gemapi-terrain" in request.headers,
                 activity=True,
             ) as session:
-                yield MapReader(session)
+                reader = MapReader(session)
+                if "x-gemapi-terrain" in request.headers:
+                    field_scope.check_replay(reader, request)
+                yield reader
         except (
             psycopg.errors.SerializationFailure,
             psycopg.errors.DeadlockDetected,
@@ -108,6 +113,17 @@ def register_edit_routes(app, auth):
             fail(422, "PostGIS ne peut pas traiter cette géométrie.")
 
     register_media_routes(app, access, origin)
+
+    @app.get("/api/terrain/identite")
+    def edition_terrain_identite(request: Request):
+        with access(request, True) as db:
+            return field_scope.identity(db)
+
+    @app.get("/api/terrain/preparation/{famille}/{id}")
+    def edition_terrain_preparation(request: Request, famille: str, id: UUID):
+        with access(request, True) as db:
+            return field_scope.prepare(db, famille, id)
+
 
     @app.get("/api/edition/capacites")
     def edition_capacites(request: Request):
@@ -153,6 +169,8 @@ def register_edit_routes(app, auth):
             allowed = editing.capabilities(db)[key]
             if not allowed["edition" if identifier else "creation"]:
                 fail(403, "Droits insuffisants sur cette famille.")
+            if request.headers.get("X-Gemapi-Terrain") is not None:
+                field_scope.check_references(db, key, body)
             if (
                 key == "ah_sections"
                 and identifier is None

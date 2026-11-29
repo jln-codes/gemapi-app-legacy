@@ -108,7 +108,7 @@
       ...(kind === "select" ? { options } : {}),
     };
   }
-  function attachOptions(input, url, isCurrent, onError) {
+  function attachOptions(input, url, isCurrent, onError, read = send) {
     const search = document.createElement("input");
     search.type = "search";
     search.placeholder = "Filtrer les choix";
@@ -122,7 +122,7 @@
     async function load(start) {
       const seq = ++generation;
       try {
-        const result = await send(url + "?" + new URLSearchParams({ q: search.value, offset: start }));
+        const result = await read(url + "?" + new URLSearchParams({ q: search.value, offset: start }));
         if (!isCurrent() || seq !== generation) return;
         const selected = [...input.selectedOptions].filter((o) => o.value);
         if (!start) input.replaceChildren(new Option("—", ""), ...selected);
@@ -144,7 +144,7 @@
       timer = setTimeout(() => load(0), 180);
     };
     if (input.value)
-      send(url + "?" + new URLSearchParams({ id: input.value }))
+      read(url + "?" + new URLSearchParams({ id: input.value }))
         .then((r) => {
           if (isCurrent() && r.items[0]?.id === input.value)
             input.selectedOptions[0].textContent = r.items[0].label;

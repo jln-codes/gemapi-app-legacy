@@ -1,4 +1,4 @@
-// Seul le shell technique est disponible hors ligne. Aucune file métier n'est ouverte.
+// La session PostgreSQL gouverne les échanges réseau. Le dossier personnel se déverrouille localement.
 (() => {
   "use strict";
   const button = document.querySelector("#session-logout");

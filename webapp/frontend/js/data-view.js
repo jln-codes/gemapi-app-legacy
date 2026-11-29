@@ -247,7 +247,7 @@
     const bus=window.InterPageBus;
     bus?.subscribe(HeritageSelectionSync.EVENT_TYPE,s=>{ if (selectionSync.checked) void heritage.applySelection(s); });
     bus?.subscribe("edition-validee",item=>{
-      if (!detail.getState().editing && selected?.id===item?.id) void detail.open(selected.key,selected.id);
+      if (selected && !detail.getState().editing && (item?.terrain || selected.id===item?.id)) void detail.open(selected.key,selected.id);
       if (central==="views") void builder.refresh();
       if (!heritage.panel.hidden) void heritage.reload();
       void refreshStatistics();

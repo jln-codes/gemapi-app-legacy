@@ -1,8 +1,7 @@
 /* Les hôtes Carte, le formulaire à sections, le dessin Leaflet et le relevé GPS sont ceux du socle. */
 (() => {
   "use strict";
-  const api = GemapiEditing;
-  function mount({ map, host, panel, onReturn, onSave }) {
+  function mount({ map, host, panel, onReturn, onSave, api = GemapiEditing, formId = "terrain-edition" }) {
     let current = null,
       generation = 0;
     function discard(force = false) {
@@ -91,7 +90,7 @@
       };
       const view = EntityFormView.create({
         descriptor,
-        id: "terrain-edition",
+        id: formId,
         onClose: close,
         onCancel: close,
         onSubmit: save,
@@ -99,6 +98,7 @@
       const live = () => current === editor && seq === generation;
       const changed = () => {
         editor.dirty = true;
+        if (api.local) editor.hold?.();
       };
       const editor = {
         dirty: false,
@@ -239,7 +239,7 @@
           }),
         );
       }
-      if (state) {
+      if (state && !api.local) {
         for (const slot of Object.keys(files)) {
           const detach = api.button(
             "Détacher " + (slot === "original" ? "l’original" : slot.replace("_", " ")),
@@ -433,6 +433,9 @@
           container: geometry.methods,
           geometryType: () => geometry.type.value,
           ownerId: key,
+          onState: (state) => {
+            if (state.phase !== "idle") changed();
+          },
           getOriginal: () => state?.champs[geom.name] || null,
           canStart: () => canStart() && !draft.isDrawing(),
           onConfirm: (g) => draft.acceptGeometry(g),
@@ -470,7 +473,7 @@
             values[name] = [...input.selectedOptions].map((o) => [o.value, o.textContent]);
           else values[name] = [input.value, input.selectedOptions?.[0]?.textContent];
         }
-        api.preserve(owner, "carte", {
+        return api.preserve(owner, "carte", {
           key,
           id,
           creationId,
@@ -602,10 +605,11 @@
         }
       }
     }
-    addEventListener("gemapi:suspend-edition", () => current?.hold?.());
+    if (!api.local) addEventListener("gemapi:suspend-edition", () => current?.hold?.());
     return {
       open,
       discard,
+      hold: () => current?.hold?.(),
       async resume() {
         const held = api.recover(api.owner(), "carte");
         if (!held) return false;
