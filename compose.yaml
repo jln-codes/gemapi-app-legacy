@@ -28,6 +28,17 @@ services:
       MEDIA_BACKEND: filesystem
       MEDIA_ROOT: /var/lib/gemapi/media
       BASEMAP_RASTER_URL: http://basemap:8788
+      BASEMAP_ADMIN_URL: ${BASEMAP_ADMIN_URL:-}
+      BASEMAP_ADMIN_TOKEN: ${BASEMAP_ADMIN_TOKEN:-}
+      LIDAR_INTERNAL_TOKEN: ${LIDAR_INTERNAL_TOKEN:-}
+      LIDAR_PROTOTYPE_ENABLED: ${LIDAR_PROTOTYPE_ENABLED:-0}
+      DIGUES_ENVIRONMENT: ${DIGUES_ENVIRONMENT:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      ARPEGE_API_KEY: ${ARPEGE_API_KEY:-}
+      AROME_API_KEY: ${AROME_API_KEY:-}
+      LEGIFRANCE_ENV: ${LEGIFRANCE_ENV:-sandbox}
+      LEGIFRANCE_CLIENT_ID: ${LEGIFRANCE_CLIENT_ID:-}
+      LEGIFRANCE_CLIENT_SECRET: ${LEGIFRANCE_CLIENT_SECRET:-}
     volumes:
       - media:/var/lib/gemapi/media
 
@@ -38,6 +49,8 @@ services:
       BASEMAP_CATALOG_FILE: /srv/plan-ign-raster/basemaps.toml
       CARTOGRAPHIC_CACHE_PRODUCTS_FILE: /srv/plan-ign-raster/cartographic_caches.json
       CACHE_GENERATION: ${BASEMAP_CACHE_GENERATION:-2026-09}
+      BASEMAP_ADMIN_TOKEN: ${BASEMAP_ADMIN_TOKEN:-}
+      LIDAR_INTERNAL_TOKEN: ${LIDAR_INTERNAL_TOKEN:-}
     volumes:
       - basemap-cache:/var/cache/digues-app/basemaps
       - ./webapp/backend/digues_webapp/basemaps.toml:/srv/plan-ign-raster/basemaps.toml:ro
