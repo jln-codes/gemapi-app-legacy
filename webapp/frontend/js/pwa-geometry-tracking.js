@@ -510,6 +510,12 @@
       setDisabled(value) { disabled = Boolean(value); render(); },
       isActive: () => controller.getState().phase !== "idle",
       getState: controller.getState,
+      restoreSuspended(snapshot) {
+        if (!snapshot || snapshot.phase==="idle") return false;
+        const restored=controller.restore({...snapshot,schemaVersion:2});
+        if(restored)render();
+        return restored;
+      },
       destroy() {
         if (destroyed) return;
         controller.suspend();

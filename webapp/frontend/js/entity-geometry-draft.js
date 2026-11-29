@@ -818,6 +818,15 @@
     updateStatus();
     return { start, stop, confirm: confirmDraft, reset, changeType,
       renderOriginal, acceptGeometry, dispose, updateStatus, draftGeometry,
+      capture() { return { type: selectedType, vertices: vertices.map(({lat,lng})=>({lat,lng})), changed, drawing }; },
+      restore(snapshot) {
+        if (!snapshot || !permitted(snapshot.type) || !canStart()) return;
+        selectedType=snapshot.type;typeControl.value=selectedType;
+        if(snapshot.drawing)start();
+        vertices=snapshot.vertices.map(({lat,lng})=>({lat,lng}));changed=snapshot.changed;
+        redraw();updateStatus();
+        if(snapshot.drawing) setStatus("Dessin repris. Vérifiez les sommets avant enregistrement.");
+      },
       setContract, clearContract, validate, canAcquire, contractVersion: () => contract?.contractVersion,
       isDrawing: () => drawing, isChanged: () => changed };
   }

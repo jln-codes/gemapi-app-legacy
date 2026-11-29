@@ -106,53 +106,40 @@ class MapUiContractTest(unittest.TestCase):
         self.assertNotIn("Désordres polygonaux", self.page)
 
     def test_troncon_and_disorder_creation_explain_and_enforce_geometry(self):
-        source = (FRONTEND / "js" / "map.js").read_text(encoding="utf-8")
-        self.assertIn("LineString obligatoire", self.page)
-        self.assertIn("Géométrie obligatoire du désordre", self.page)
-        self.assertIn("if (!provisionalTronconLayer)", source)
-        self.assertIn(
-            "Dessinez ou restaurez une LineString avant de créer le tronçon.",
-            source,
-        )
-        self.assertIn("if (!provisionalDesordreLayer)", source)
-        self.assertIn(
-            "Dessinez ou restaurez la géométrie avant de créer le désordre.",
-            source,
-        )
+        from digues_webapp.editing import fields, FIXED_TYPES
+
+        for family in ("troncons", "desordres"):
+            self.assertIn("geometry", fields(family))
+            self.assertNotIn(family, FIXED_TYPES)
+        self.assertIn("geometry_reperage", fields("troncons"))
+        view = (FRONTEND / "js" / "entity-form-view.js").read_text()
+        self.assertIn("Géométrie facultative", view)
+        self.assertIn("Géométrie obligatoire", view)
+        editor = (FRONTEND / "js" / "map-editing.js").read_text()
+        self.assertIn("geom?.required", editor)
+        self.assertIn("draft?.isDrawing()", editor)
 
     def test_entity_forms_share_presentation_without_merging_panel_types(self):
-        data_page = (FRONTEND / "data.html").read_text(encoding="utf-8")
-        self.assertIn('class="disorder-form entity-editor-form"', self.page)
-        self.assertIn('class="data-entity-detail-form entity-editor-form"', data_page)
-        for filename in (
-            "cheminement-editor.js", "zone-stockage-editor.js",
-            "mobilier-editor.js", "ouvrage-particulier-editor.js",
-            "prestation-editor.js", "reseau-technique-editor.js",
-            "vegetation-editor.js",
-        ):
-            source = (FRONTEND / "js" / filename).read_text(encoding="utf-8")
-            for class_name in (
-                "entity-editor-form", "entity-form-fields",
-                "entity-form-status", "entity-geometry-section",
-                "entity-form-actions",
-            ):
-                self.assertIn(class_name, source, filename)
-        ah = (FRONTEND / "js" / "amenagement-hydraulique-editor.js").read_text(encoding="utf-8")
-        for class_name in ("entity-editor-form", "entity-form-fields", "entity-form-status", "entity-form-actions"):
-            self.assertIn(class_name, ah)
-        self.assertNotIn("entity-geometry-section", ah)
+        data_page = (FRONTEND / "data.html").read_text()
+        self.assertIn('id="business-editor-content"', self.page)
+        self.assertIn('src="/static/js/map-editing.js"', self.page)
+        self.assertIn('src="/static/js/base-editing.js"', data_page)
+        self.assertIn('class="data-page"', data_page)
+        source = (FRONTEND / "js" / "entity-form-view.js").read_text()
+        for section in ("identification", "attachments", "geometry", "characteristics", "actions"):
+            self.assertIn(section, source)
+        self.assertIn('role", "status"', source)
+        self.assertIn('EntityFormView.create', (FRONTEND / "js" / "map-editing.js").read_text())
+        self.assertIn('base-detail__grid', (FRONTEND / "js" / "base-editing.js").read_text())
         base_styles, _responsive_styles = self.styles.split(
             "/* Responsive et container queries", 1
         )
-        for selector in (
-            ".entity-editor-form", ".entity-form-fields", ".entity-form-status",
-            ".entity-geometry-status", ".entity-form-actions",
-        ):
-            self.assertIn(selector, base_styles)
-        self.assertIn(
-            "body.pwa-standalone .geometry-editor > .geometry-method-button",
-            base_styles,
-        )
+        forms_styles = (FRONTEND / "css" / "entity-forms.css").read_text()
+        for selector in (".entity-form", ".entity-form__field", ".entity-form__message",
+                         ".entity-form__geometry", ".entity-form__actions"):
+            self.assertIn(selector, forms_styles)
+        self.assertIn("body.pwa-standalone .entity-form__geometry-methods .geometry-method-button",
+                      forms_styles)
         self.assertIn(".app-modal-dialog", (
             FRONTEND / "css" / "modal.css"
         ).read_text(encoding="utf-8"))

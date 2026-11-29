@@ -1,6 +1,8 @@
 """Recette Chromium sur boucle locale avec la base éphémère des tests HTTP."""
 from contextlib import closing
 import os
+from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -28,7 +30,9 @@ def main():
             listener.listen()
             port=listener.getsockname()[1]
             origin=f"http://127.0.0.1:{port}"
-            env=dict(os.environ,AUTH_ORIGIN=origin,AUTH_ATTEMPTS_PER_MINUTE="100",GEMAPI_E2E_URL=origin,
+            media = Path(folder) / "medias"
+            shutil.copytree(ROOT / "demo" / "photos", media / "photos")
+            env=dict(os.environ,MEDIA_ROOT=str(media),AUTH_ORIGIN=origin,AUTH_ATTEMPTS_PER_MINUTE="100",GEMAPI_E2E_URL=origin,
                      GEMAPI_TEST_PASSWORD=Fixture.password)
             server=subprocess.Popen([sys.executable,"-m","uvicorn","digues_webapp.app:app","--fd",str(listener.fileno()),
                                      "--no-access-log"],cwd=ROOT,env=env,pass_fds=(listener.fileno(),))
@@ -39,7 +43,7 @@ def main():
                     except OSError:
                         time.sleep(.3)
                 subprocess.run(["npx","--no-install","playwright","test","--workers=1",
-                                "--output="+folder,*(sys.argv[1:] or ["gemapi-base.spec.js","gemapi-carte.spec.js","gemapi-shell.spec.js"])],
+                                "--output="+str(Path(folder) / "resultats"),*(sys.argv[1:] or ["gemapi-base.spec.js","gemapi-carte.spec.js","gemapi-shell.spec.js"])],
                                check=True,cwd=ROOT,env=env)
             finally:
                 server.terminate()

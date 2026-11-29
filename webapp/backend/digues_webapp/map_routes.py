@@ -41,7 +41,7 @@ def register_map_routes(app, auth):
     @app.middleware("http")
     async def private_reads(request, call_next):
         response = await call_next(request)
-        if getattr(request.scope.get("route"), "name", "").startswith(("carte_", "base_")):
+        if getattr(request.scope.get("route"), "name", "").startswith(("carte_", "base_", "edition_")):
             response.headers.update(PRIVATE)
         return response
 

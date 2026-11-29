@@ -12,7 +12,7 @@
     panel = rootElement.querySelector("#data-entity-detail"), fetchJson = Repository.fetchJson,
     getSource = () => "statistics", onShow = () => {}, onReady = () => {}, onClose = () => {},
     onMutationConfirmed = () => {}, createView = View.create, createEditor = options => root.BaseDetailEditor.create(options),
-    readOnly = false, definitions = Registry.definitions, onLocate, readExtensions,
+    readOnly = false, canEditResource = null, definitions = Registry.definitions, onLocate, readExtensions,
     repository = Repository.create({ request: fetchJson }) } = {}) {
     const document = panel.ownerDocument;
     let current = null, target = null, source = "statistics", generation = 0, capturedRuntime;
@@ -25,7 +25,7 @@
     const live = (token = generation) => token === generation && capturedRuntime === root.BusinessRuntime && active() && !panel.hidden;
     const view = createView({ panel, document, onBack: back, onClose: close, onEdit: startEditing,
       onMap: showMap, onNavigate: navigate, onObservations: toggleObservations, onCreateObservation: createObservation });
-    const editor = !readOnly && createEditor({ host: view.editorHost, request: fetchJson, onMutationConfirmed,
+    const editor = (!readOnly || canEditResource) && createEditor({ host: view.editorHost, request: fetchJson, onMutationConfirmed,
       contextActions: [view.back, view.map], onClose: close, onManageReperage: manageReperage,
       onReturn: returnFromEditor, onNavigate: (resource, id) => {
         editing = false; return navigate(resource, id);
@@ -41,7 +41,7 @@
     function sync() {
       const state = getState();
       view.sync({ loading, editing, pending: state.pending || editing && editor.isBlocked(),
-        canEdit: Boolean(current) && can("business.update"), canCreate: can("business.create"),
+        canEdit: Boolean(current) && (canEditResource ? canEditResource(current.resource) : can("business.update")), canCreate: can("business.create"),
         canMap: canMap() });
     }
     function canMap() {
@@ -123,6 +123,7 @@
     }
     function close({ force = false } = {}) {
       if (!force && !allowLeave()) return false;
+      if (force && canEditResource) editor?.close(true);
       generation++; disposeExtensions(); stack.length = 0;
       current = target = null; loading = editing = stale = false; panel.hidden = true;
       onClose({ source });
@@ -131,7 +132,7 @@
       return true;
     }
     async function startEditing() {
-      if (!current || loading || !can("business.update") || !allowLeave()) return false;
+      if (!current || loading || !(canEditResource ? canEditResource(current.resource) : can("business.update")) || !allowLeave()) return false;
       const detail = current, token = generation;
       readScroll = view.scroll.scrollTop; editing = true;
       // Editors must not run alongside mutable children in the read view.

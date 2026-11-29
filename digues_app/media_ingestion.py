@@ -457,14 +457,14 @@ class FilesystemMediaStorage:
         return manifest
 
     @contextmanager
-    def incoming(self):
+    def incoming(self, *, named=False):
         from contextlib import nullcontext
         with (namespace_lease(self.root,self.business_database_id) if self.business_database_id else nullcontext()):
             descriptor, name = tempfile.mkstemp(dir=self._dir("incoming"), suffix=".part")
             try:
                 with os.fdopen(descriptor, "w+b") as stream:
                     fcntl.flock(stream, fcntl.LOCK_EX)
-                    yield stream
+                    yield (stream, Path(name)) if named else stream
             finally:
                 Path(name).unlink(missing_ok=True)
 

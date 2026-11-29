@@ -686,13 +686,18 @@ class VigicruesEndpointTest(unittest.TestCase):
             route for route in app.routes
             if route.path == "/api/hydrometrie/sites"
         )
-        collection = {"type": "FeatureCollection", "features": []}
-        with patch(
-            "digues_webapp.app.fetch_hydrometric_sites",
-            return_value=collection,
-        ) as fetch_sites:
-            self.assertEqual(route.endpoint(FakeConnection()), collection)
-        fetch_sites.assert_called_once()
+        from fastapi import HTTPException
+        from digues_webapp.hydrometry import fetch_hydrometric_sites
+
+        with self.assertRaises(HTTPException) as denied:
+            route.endpoint()
+        self.assertEqual(denied.exception.status_code, 403)
+        connection = FakeConnection()
+        with patch("digues_webapp.hydrometry.fetch_hydrometric_territorial_dataset",
+                   return_value={"sites": [], "cache_date": "2026-09-07"}) as fetch_sites:
+            self.assertEqual(fetch_hydrometric_sites(connection), {
+                "type": "FeatureCollection", "features": [], "cache_date": "2026-09-07"})
+        fetch_sites.assert_called_once_with(connection)
         self.assertEqual(route.methods, {"GET"})
         self.assertFalse(route.deprecated)
 

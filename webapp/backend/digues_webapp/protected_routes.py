@@ -1,4 +1,4 @@
-"""Inventaire des 144 entrées héritées, fermées sauf lecture explicitement montée.
+"""Inventaire des 144 entrées héritées, fermées sauf opération explicitement qualifiée.
 
 Les permissions indiquées sont celles retrouvées dans le donneur. Une entrée
 à None reste à cartographier avec la décision d’accès.

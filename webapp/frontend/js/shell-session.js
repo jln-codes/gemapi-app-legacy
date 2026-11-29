@@ -14,6 +14,7 @@
   const options = {credentials: "same-origin", cache: "no-store"};
 
   function clear() {
+    if(identity) window.dispatchEvent(new Event("gemapi:suspend-edition"));
     generation++;
     clearTimeout(retry);
     window.InterPageBus?.close();

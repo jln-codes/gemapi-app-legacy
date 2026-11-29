@@ -2,7 +2,7 @@
 
 **Chantiers terminés sur `development`.** INIT-00 figure dans `b9fe3b1`. Le bilan `e0240ff` clôt INIT-01 à INIT-04. Le bilan `56c1f49` clôt INIT-05, INIT-06 et QGIS-01, issus de la livraison SIG `90bf36947be15f834905f20f73148adc9c45d197`. PUBLICATION-01 a achevé la préparation locale de la publication à `1d417bd`. L’étude INIT-06B est archivée à `9e2a29a`. La révision applicative `be358bc` met en œuvre le [contrat d’authentification](docs/GEMAPI-AUTH.md).
 
-**Point d’arrêt après INIT-07C.** MODEL-07 est validé à `972bd0e`. Carte et Base consultent la v0.7.0 sous la connexion individuelle. Sur 144 couples historiques, 44 servent la consultation et 100 restent fermés. L’écriture, SQL/IA et le hors ligne métier demandent une qualification dédiée. Le responsable valide visuellement Base avant INIT-08. [Bilan Carte](audits/GEMAPI-INIT-07B.md) · [Bilan Base](audits/GEMAPI-INIT-07C.md)
+**Chantiers de saisie.** MODEL-07 est validé à `972bd0e` et INIT-07C à `8b0b347`. Sur les 144 couples historiques, 44 servent la consultation et INIT-08 adapte 28 écritures au modèle v0.7.0. Chaque mutation s’exécute dans la session PostgreSQL individuelle, avec contrôle de concurrence et des droits communs. Le responsable autorise INIT-09 sous réserve de qualification d’INIT-08 et demande un déverrouillage personnel chiffré pour le terrain. Les conditions figurent dans le [contrat des mutations](docs/GEMAPI-MUTATIONS.md).
 
 ## Périmètre et sources
 

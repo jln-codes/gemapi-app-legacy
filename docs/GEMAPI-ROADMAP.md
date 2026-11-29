@@ -106,7 +106,7 @@ La v0.7.0 alimente 16 couches, les fiches de 21 familles, quatre branches patrim
 
 ### INIT-07C — Relier les tableaux et fiches de Base
 
-**Livraison locale pour validation humaine.** Statistiques, Vues, Patrimoine, fiches de consultation, aide et restitutions CSV, GeoPackage et PDF sont raccordés au modèle v0.7.0. Les 19 racines des Vues conservent une ligne par identité. Les objets à cinq parents apparaissent dans Éléments patrimoniaux. La [recette INIT-07C](../audits/GEMAPI-INIT-07C.md) détaille les contrôles et limites. INIT-08 attend une décision du responsable.
+**Livraison locale pour validation humaine.** Statistiques, Vues, Patrimoine, fiches de consultation, aide et restitutions CSV, GeoPackage et PDF sont raccordés au modèle v0.7.0. Les 19 racines des Vues conservent une ligne par identité. Les objets à cinq parents apparaissent dans Éléments patrimoniaux. La [recette INIT-07C](../audits/GEMAPI-INIT-07C.md) détaille les contrôles et limites. Le responsable a validé INIT-07C à `8b0b347` et autorisé INIT-08 puis INIT-09 sous condition de qualification intermédiaire.
 
 La refonte de la démonstration constitue un chantier ultérieur. Simplifier et enrichir le jeu fictif pour mieux couvrir les possibilités du DDL, et retenir un territoire disposant d’une couverture pluviométrique suffisante.
 
@@ -119,6 +119,9 @@ La refonte de la démonstration constitue un chantier ultérieur. Simplifier et 
 **Arrêt et décision humaine.** Un champ analogue à un champ Digues ne suffit pas à définir une couche, un parent, une couleur de classement ou une limite territoriale. Soumettre le seul point ambigu et poursuivre les lectures établies.
 
 ### 08 — Adapter formulaires et édition en ligne
+
+Le [contrat des écritures](GEMAPI-MUTATIONS.md) et la [recette INIT-08](../audits/GEMAPI-INIT-08.md) suivent les formulaires Carte/Base, les opérations ouvertes et les réserves. Le verrouillage au niveau de la ligne et les contraintes du modèle protègent les mutations en ligne.
+
 
 **Objectif et périmètre.** Adapter un parcours à la fois, du formulaire aux mutations SQL et aux invalidations. Inclure création, correction des géométries, coordonnées/GPS et médias selon les règles livrées. Conserver l’ergonomie d’édition et la protection des brouillons.
 

@@ -17,6 +17,7 @@ import psycopg
 from psycopg import sql
 from fastapi.testclient import TestClient
 from digues_webapp.app import create_app
+from digues_webapp.edit_routes import OPEN_WRITES
 from digues_webapp.base_routes import OPEN_BASE
 from digues_webapp.map_routes import OPEN_HISTORICAL
 from digues_webapp.protected_routes import PROTECTED_ROUTES
@@ -157,7 +158,7 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
         self.assertFalse(OPEN_HISTORICAL & OPEN_BASE)
         self.assertLessEqual(OPEN_HISTORICAL | OPEN_BASE, PROTECTED_ROUTES.keys())
         with self.login("lecture") as c:
-            for method, template in PROTECTED_ROUTES.keys() - OPEN_HISTORICAL - OPEN_BASE:
+            for method, template in PROTECTED_ROUTES.keys() - OPEN_HISTORICAL - OPEN_BASE - OPEN_WRITES:
                 path = re.sub(r"\{[^}]+\}", str(uuid4()), template)
                 self.assertEqual(c.request(method, path).status_code, 403, (method, path))
             for path in (

@@ -201,6 +201,14 @@
       else action.remove();
     }
     toolsMenu.hidden = true; legendButton.after(toolsMenu);
+    const createMenu=commandTemplate.content.querySelector(".create-menu"), createList=createMenu.querySelector("[role=menu]");
+    const createToggle=createMenu.querySelector("#toggle-create-menu");
+    function openCreate(open) {createList.hidden=!open;createToggle.setAttribute("aria-expanded",String(open));}
+    createMenu.hidden=true; toolsMenu.before(createMenu);
+    createToggle.onclick=()=>openCreate(createList.hidden);
+    document.addEventListener("click",e=>{if(!createMenu.contains(e.target))openCreate(false);});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape" && !createList.hidden){openCreate(false);createToggle.focus();}});
+
     function openTools(open) {
       toolsList.hidden = !open; toolsToggle.setAttribute("aria-expanded",String(open));
     }
@@ -379,17 +387,25 @@
     $("#close-lightbox").onclick = closePhoto;
     $("#previous-photo").onclick = () => void showPhoto(photoIndex-1);
     $("#next-photo").onclick = () => void showPhoto(photoIndex+1);
-    function closeDetail() {
+    const formEditor=MapEditing.mount({map,host,panel:editor,
+      onReturn:(key,id)=>{closeDetail();if(id)perform(inspect(key,id));},
+      onSave:(key,id)=>{
+        closeDetail();refresh();if(!heritage.panel.hidden)perform(heritage.reload());
+        window.InterPageBus?.publish("edition-validee",{famille:key,id});
+        if(id)perform(inspect(key,id));
+      }});
+    function closeDetail(force=false) {
+      if (!formEditor.discard(force===true)) return false;
       closePhoto(); gallery = []; active = null; selectionGeometry = null; descendants = [];
       cancel("detail"); cancel("zoom"); highlight.clearLayers(); host.replaceChildren(); host.hidden = editor.hidden = true;
-      main.classList.remove("editor-open"); map.invalidateSize();
+      main.classList.remove("editor-open"); map.invalidateSize(); return true;
     }
     function publishSelection() {
       if (active) window.InterPageBus?.publish("map-selection", {famille:active.famille,id:active.id,libelle:active.libelle});
     }
     async function inspect(key,id,{focusDetail = false} = {}) {
       if (!catalogue.has(key)) return;
-      closeDetail(); const signal = begin("detail");
+      if (!closeDetail()) return; const signal = begin("detail");
       const data = await read(catalogue.get(key).fiche+encodeURIComponent(id),signal);
       active = data;
       if (status) status.textContent = "";
@@ -412,6 +428,8 @@
       map.invalidateSize(); paintSelection(); publishSelection();
       if (data.geometry || ["systemes","digues","ah"].includes(key))
         view.extensions.append(button(data.geometry ? "Localiser" : "Localiser les descendants",() => perform(zoom(key,id))));
+      if (GemapiEditing.capabilities.get(key)?.edition)
+        view.extensions.prepend(button("Modifier",()=>perform(formEditor.open(key,id))));
       if (key === "photos") {
         gallery.push(data); view.extensions.append(button("Voir la photographie",() => void showPhoto(0)));
       }
@@ -487,7 +505,7 @@
       ready = false; viewportVersion++; clearTimeout(timer); identity = null; preferenceKey = null; queue = Promise.resolve();
       map.getContainer().setAttribute("aria-busy","false");
       for (const slot of requests.keys()) cancel(slot);
-      closeDetail(); setTree(false); heritage.reset(); setLegend(false);
+      closeDetail(true); createMenu.hidden=true; openCreate(false); setTree(false); heritage.reset(); setLegend(false);
       setSearchOpen(false); searchButton.hidden = true;
       heritage.toggleButton.hidden = legendButton.hidden = toolsMenu.hidden = true; openTools(false);
       for (const item of layers.values()) { item.group.clearLayers(); map.removeLayer(item.group); }
@@ -509,6 +527,18 @@
       for (const spec of items) {
         catalogue.set(spec.famille,spec); form.elements.family.add(new Option(spec.titre,spec.famille));
       }
+      const permissions=await GemapiEditing.permissions();
+      if (signal.aborted) return;
+      createList.replaceChildren();
+      for (const [key,rights] of permissions) if(rights.creation){
+        const entry=button(catalogue.get(key).titre,()=>{openCreate(false);if(closeDetail())perform(formEditor.open(key));});
+        entry.setAttribute("role","menuitem");entry.dataset.createType=key;createList.append(entry);
+      }
+      createMenu.hidden=!createList.children.length;
+      window.InterPageBus?.subscribe("edition-validee",item=>{
+        refresh();if(!heritage.panel.hidden)perform(heritage.reload());
+        if(active?.id===item?.id && !host.querySelector("#terrain-edition"))perform(inspect(item.famille,item.id));
+      });
       buildLegend(); legendButton.hidden = heritage.toggleButton.hidden = toolsMenu.hidden = searchButton.hidden = false;
       window.InterPageBus?.subscribe("request-selection",publishSelection);
       window.InterPageBus?.subscribe(HeritageSelectionSync.EVENT_TYPE, selection => {
@@ -520,6 +550,7 @@
       try { fit((await read("/api/consultation/emprise-initiale",signal)).bbox); }
       catch (err) { if (signal.aborted) return; report(err); }
       ready = true; refresh();
+      if(await formEditor.resume()) return;
       const link = new URLSearchParams(location.search);
       const family = canonical(link.get("entity")), id = link.get("id");
       if (catalogue.has(family) && /^[0-9a-f-]{36}$/i.test(id || "")) {

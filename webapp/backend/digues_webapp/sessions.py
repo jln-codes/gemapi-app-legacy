@@ -177,7 +177,8 @@ class Sessions:
             except (database.AccessDenied, NoSession):
                 self._close(key, session)
                 raise
-            except psycopg.errors.QueryCanceled:
+            except (psycopg.errors.QueryCanceled, psycopg.errors.SerializationFailure,
+                    psycopg.errors.DeadlockDetected, psycopg.errors.LockNotAvailable):
                 # Le bloc transactionnel a déjà restauré la connexion.
                 raise
             except (database.DatabaseUnavailable, psycopg.OperationalError, psycopg.InterfaceError,

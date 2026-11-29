@@ -127,7 +127,15 @@
     history.replaceState(history.state,"",current);
   }
   const detail = BaseDetailController.createController({
-    definitions, readOnly:true, repository:{read}, readExtensions:extensions, onLocate:locate,
+    definitions, readOnly:true, createEditor:BaseEditing.create,
+    canEditResource:key=>Boolean(GemapiEditing.capabilities.get(key)?.edition),
+    onMutationConfirmed:item=>{
+      if (central==="views") void builder.refresh();
+      if (!heritage.panel.hidden) void heritage.reload();
+      void refreshStatistics();
+      window.InterPageBus?.publish("edition-validee",item);
+    },
+    repository:{read}, readExtensions:extensions, onLocate:locate,
     getSource:() => central, onShow:() => { revokePhoto(); setMode("detail"); },
     onReady:({entityClass:key,entityId:id}) => { selected = {key,id}; syncUrl(); },
     onClose:({source}) => { revokePhoto(); selected = null; syncUrl(); setMode(source);
@@ -191,7 +199,19 @@
   }
   communeInput.addEventListener("focus",suggestCommunes);
   communeInput.addEventListener("input",suggestCommunes);
+  let statsCatalog=null, statsGeneration=0;
+  async function refreshStatistics() {
+    const identity=account, generation=++statsGeneration;
+    if (!identity || !statsCatalog) return;
+    try {
+      const data=await json("/api/base-summary");
+      if (identity===account && generation===statsGeneration) renderStatistics(statsCatalog,data);
+    } catch(e) {
+      if (identity===account && generation===statsGeneration) status.textContent=e.message;
+    }
+  }
   function reset() {
+    statsCatalog=null;++statsGeneration;
     clearTimeout(communeTimer); communeList.replaceChildren();
     account=null; preferenceKey=null; BaseAccess.reset(null); selected=scope=null;
     focusedRow=null; revokePhoto(); privateControls.forEach(c => c.hidden=true);
@@ -216,6 +236,7 @@
     urlMode.value=loadSetting(preferenceKey+":url") || "position";
     const mapCatalog=await json("/api/consultation/catalogue-carte");
     const catalog=await json("/api/data/view-catalog");
+    await GemapiEditing.permissions();
     if (identity !== account) return;
     for (const item of mapCatalog) {
       const table=catalog.tables.find(t=>t.id===item.famille);
@@ -225,22 +246,34 @@
     privateControls.forEach(c=>c.hidden=false); notice.hidden=true; workspace.hidden=false;
     const bus=window.InterPageBus;
     bus?.subscribe(HeritageSelectionSync.EVENT_TYPE,s=>{ if (selectionSync.checked) void heritage.applySelection(s); });
+    bus?.subscribe("edition-validee",item=>{
+      if (!detail.getState().editing && selected?.id===item?.id) void detail.open(selected.key,selected.id);
+      if (central==="views") void builder.refresh();
+      if (!heritage.panel.hidden) void heritage.reload();
+      void refreshStatistics();
+    });
     bus?.subscribe("map-selection",s=>{
       if (selectionSync.checked && definitions[s?.famille] && central !== "detail") void detail.open(s.famille,s.id);
     });
     let link;
     try { link=EntityNavigation.fromSearch(location.search); } catch { status.textContent="Lien de consultation invalide."; }
     const back=history.state?.baseReturn;
-    if (back?.context===identity.context && definitions[back.key]) {
+    const draft=GemapiEditing.recover(GemapiEditing.owner(),"base");
+    if(draft && definitions[draft.key] && GemapiEditing.capabilities.get(draft.key)?.edition) {
+      await detail.open(draft.key,draft.id);
+      if(account===identity) await detail.startEditing();
+    } else if (back?.context===identity.context && definitions[back.key]) {
       history.replaceState({...history.state,baseReturn:null},"");
       setMode("views"); await builder.restore(back.view);
       focusedRow=back.row; await detail.open(back.key,back.id,"views");
     } else if (link && definitions[canonical(link.entityClass)]) void detail.open(canonical(link.entityClass),link.id);
     else if (selectionSync.checked) bus?.publish("request-selection",null);
-    const data=await json("/api/base-summary");
     if (identity !== account) return;
+    statsCatalog=catalog;await refreshStatistics();
+  }
+  function renderStatistics(catalog,data) {
     $("#base-summary-crs").textContent=data.crs.label; $("#base-summary").hidden=false;
-    const grid=$("#family-statistics");
+    const grid=$("#family-statistics");grid.replaceChildren();
     for (const group of new Set(catalog.roots.map(r=>r.group))) {
       const section=document.createElement("section"); section.className="base-summary";
       const title=document.createElement("h2"); title.textContent=group;

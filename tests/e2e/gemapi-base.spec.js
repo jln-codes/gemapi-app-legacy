@@ -51,7 +51,10 @@ test("statistiques, racines, filtres, sélection, exports, fiche et retour à la
     const download=page.waitForEvent("download"); await page.locator("#data-view-export-"+kind).click();
     expect((await download).suggestedFilename()).toContain(kind);
   }
+  const sitesLoaded=page.waitForResponse(r=>r.url().endsWith("/api/data/view-query") && r.request().postDataJSON()?.root==="sites_terrestres");
   await root.selectOption("sites_terrestres");
+  expect((await sitesLoaded).status()).toBe(200);
+  await expect(rows).toHaveCount(12);
   const link=rows.first().getByRole("button",{name:"Fiche",exact:true}); const id=await link.getAttribute("data-entity-id");
   await link.click(); await expect(page.locator("#data-entity-detail-read")).toContainText("Géométrie propre");
   await capture(page,"fiche-site");
