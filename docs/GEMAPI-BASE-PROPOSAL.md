@@ -12,6 +12,14 @@ Paramètres permet de synchroniser la sélection patrimoniale, de choisir l’ou
 
 Les paramètres, plafonds et restitutions ouverts figurent au [contrat HTTP](GEMAPI-READ-CONTRACTS-PROPOSAL.md) et au [bilan de recette](../audits/GEMAPI-INIT-07C.md).
 
+## Présentation des fiches dans Base
+
+Les fiches desktop partagent leur en-tête, leurs sections et le dimensionnement des champs suivant la largeur disponible. Les valeurs courtes se regroupent sur une ligne. Les commentaires et les relations longues disposent de la largeur de la section. La recherche d’un sélecteur apparaît lorsque ses résultats dépassent la première page. Les formulaires de terrain restent propres à Carte.
+
+Le suivi se limite aux observations directement rattachées à l’objet. Le catalogue Base indique les familles et clés concernées, issues des douze relations du modèle. Le contrat privé `GET /api/base/suivi/{famille}/{id}` renvoie vingt entrées et le prochain `offset`. Pour une famille observable, il trie les observations par date puis identifiant décroissants. Pour une observation, il renvoie ses photographies et une indication de présence du média. Les commandes de création et d’édition réutilisent les capacités PostgreSQL, les routes de mutation et leurs révisions.
+
+Les photographies se chargent au dépliage de leur observation. Les miniatures visibles utilisent `GET /api/photos/{id}/content?miniature=true`. L’appel sans paramètre fournit l’original. Les deux réponses sont privées et sans cache. Les médias propres à une prestation gardent leurs routes et leur section distinctes. Le retour à la fiche restaure les observations dépliées et le nombre de lignes déjà affiché.
+
 ## Proposition historique INIT-07A
 
 **Proposition pour validation.** L’entrée Base garde Statistiques, Vues, Requêtes SQL, Outils et l’onglet Patrimoine. Le constructeur de Vues offre déjà choix de racine, colonnes, filtres et export. La fiche garde son contrôleur et ses sections. Le premier raccordement proposé consiste à remplacer leurs descripteurs Digues et les sources SQL de leurs lignes.

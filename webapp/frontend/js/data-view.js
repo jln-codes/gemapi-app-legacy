@@ -15,8 +15,9 @@
   function saveSetting(key,value) {
     try { localStorage.setItem(key,value); } catch { /* Session courante en mémoire. */ }
   }
-  let account, preferenceKey, central = "statistics", scope, selected, remoteSelection, photoUrl, focusedRow;
+  let account, preferenceKey, central = "statistics", scope, selected, remoteSelection, focusedRow;
   const {request,json} = BaseAccess;
+  const followup = BaseFollowup.create({request,json});
   const prefs = {
     load() { try { return JSON.parse(localStorage.getItem(preferenceKey) || "null"); } catch { return null; } },
     save(p) { try { if (preferenceKey) localStorage.setItem(preferenceKey,JSON.stringify(p)); } catch {} },
@@ -39,10 +40,6 @@
     }
     return true;
   }
-  function revokePhoto() {
-    if (photoUrl) URL.revokeObjectURL(photoUrl);
-    photoUrl = null;
-  }
   async function read(key,id) {
     const def = definitions[key];
     const data = await json(def.fiche + encodeURIComponent(id));
@@ -53,41 +50,30 @@
       localisation:"Localisation",id:"Identifiant",urgence_recente:"Urgence récente",origine_mesures:"Origine des mesures"};
     const legacy = BaseDetailRegistry.definitions[key]?.fields || [];
     for (const [name,value] of Object.entries(values)) {
-      if (value == null || value === "" || /^photo_[12]_presente$/.test(name) ||
+      if (value == null || value === "" || /^photo_[12]_presente$/.test(name) || ["id_cible", "famille_cible"].includes(name) ||
+          (name.endsWith("_id") && links.items.some(link => link.id === value)) ||
           (name.endsWith("_id") && values[name.slice(0,-3)] != null)) continue;
       const known = legacy.find(f => f.key === name);
       const section = ["version","cree_le","modifie_par","date_modification","id"].includes(name) ? "technical"
         : name === "localisation" ? "geometry" : ["designation","intitule","nom","libelle"].includes(name)
         ? "identification" : "characteristics";
-      fields.push({key:name,section,label:captions[name] || def.labels?.[name] || known?.label ||
-        name[0].toUpperCase()+name.slice(1).replaceAll("_"," "),
-        format:typeof value === "boolean" ? "boolean" : name.startsWith("date_") ? "date" : "text"});
+      fields.push({key:name,section,label:BaseDetailView.fieldLabel(name,captions[name] || def.labels?.[name] || known?.label),
+        format:typeof value === "boolean" ? "boolean" : name.startsWith("date_") ? "date" :
+          typeof value === "number" ? "number" : "text", reference:name.endsWith("_id")});
     }
     return {resource:key,id, definition:def,payload:data,values,fields,links,relations:{},errors:[],
       title:data.libelle,subtitle:def.group || "Consultation",map:data.localisable};
   }
-  function extensions(view,item,navigate,isCurrent) {
-    const {resource:key,id,payload} = item;
-    function showMedia(slot,url,label) {
-      const button = view.button(label,async () => {
-        try {
-          const res = await request(url);
-          if (!res.ok) throw new Error("Photographie indisponible.");
-          const blob = await res.blob(); if (!isCurrent()) return;
-          revokePhoto(); photoUrl = URL.createObjectURL(blob);
-          const image = view.node("img","base-photo-preview"); image.alt = label; image.src = photoUrl;
-          slot.querySelector("img")?.remove(); slot.append(image);
-        } catch (e) { if (isCurrent()) view.error.textContent = e.message; }
-      });
-      slot.append(button);
-    }
-    if (key === "photos") showMedia(view.slot("photo","Photographie"),`/api/photos/${id}/content`,"Afficher la photographie");
-    if (key === "prestations") for (const n of [1,2]) {
-      if (payload.champs["photo_"+n+"_presente"])
-        showMedia(view.slot("photo","Photographies"),`/api/consultation/prestations/${id}/photos/${n}`,"Photographie "+n);
-    }
+  function extensions(view,item,navigate,isCurrent,createRelated) {
+    const {resource:key,id} = item;
+    followup.open({view,item,navigate,isCurrent,createRelated,
+      canCreate:key => Boolean(GemapiEditing.capabilities.get(key)?.creation),
+      canEdit:key => Boolean(GemapiEditing.capabilities.get(key)?.edition),
+      editRelated:async (key,id) => { if (await navigate(key,id)) await detail.startEditing(); }});
     function append(page) {
       for (const row of page.items) {
+        if ((item.definition.observationParent && row.famille === "observations" && row.liens.includes("Enfant direct")) ||
+            (key === "observations" && row.famille === "photos")) continue;
         const block = view.slot(row.liens.join("-"),row.liens.join(" · "));
         const entry = view.node("div","base-relation");
         entry.append(view.button(definitions[row.famille].label+" · "+row.libelle,() => navigate(row.famille,row.id)));
@@ -136,7 +122,7 @@
       window.InterPageBus?.publish("edition-validee",item);
     },
     repository:{read}, readExtensions:extensions, onLocate:locate,
-    getSource:() => central, onShow:() => { revokePhoto(); setMode("detail"); },
+    getSource:() => central, onShow:() => { followup.clear(); setMode("detail"); },
     onReady:({entityClass:key,entityId:id}) => {
       selected = {key,id};
       scope = {resource:key,item:{id}};
@@ -145,7 +131,7 @@
       const received = remoteSelection?.famille === key && remoteSelection.id === id;
       if (selectionSync.checked && !received) window.InterPageBus?.publish("base-selection",{famille:key,id});
     },
-    onClose:({source}) => { revokePhoto(); selected = null; syncUrl(); setMode(source);
+    onClose:({source}) => { followup.clear(); selected = null; syncUrl(); setMode(source);
       if (focusedRow) workspace.querySelector(`button[data-entity-id="${CSS.escape(focusedRow)}"]`)?.focus(); },
   });
   const heritage = HeritagePanel.createController({
@@ -168,7 +154,7 @@
   new ResizeObserver(() => navigation.setLayout(workspace.clientWidth,innerHeight)).observe(workspace);
   DisorderReports.createCatalogueController({button:$('[data-tool-action=disorder-catalogue]'),status,
     getScope:() => selected ? {resource:selected.key,item:selected} : scope, getContext:() => account?.context,fetchImpl:request,onInvoke:() => navigation.close("tools")});
-  function openMode(mode) { if (central === "detail") detail.close(); setMode(mode); }
+  function openMode(mode) { if (central === "detail" && !detail.close()) return; setMode(mode); }
   statsButton.onclick = () => openMode("statistics");
   viewsButton.onclick = () => openMode(central === "views" ? "statistics" : "views");
   $("#toggle-queries").disabled = true; $("#toggle-queries").title = "Qualification SQL à venir";
@@ -235,7 +221,7 @@
     statsCatalog=null;++statsGeneration;
     clearTimeout(communeTimer); communeList.replaceChildren();
     account=null; preferenceKey=null; BaseAccess.reset(null); selected=scope=remoteSelection=null;
-    focusedRow=null; revokePhoto(); privateControls.forEach(c => c.disabled=true);
+    focusedRow=null; followup.clear(); privateControls.forEach(c => c.disabled=true);
     $(".settings-menu").open=false;
     urlMode.value="position";
     workspace.hidden=true;
@@ -264,13 +250,16 @@
     for (const item of mapCatalog) {
       const table=catalog.tables.find(t=>t.id===item.famille);
       definitions[item.famille]={label:item.titre,fiche:item.fiche,sections:BaseDetailRegistry.SECTIONS,
+        observationParent:catalog.observation_parents?.[item.famille],
         group:catalog.roots.find(r=>r.id===item.famille)?.group,labels:Object.fromEntries((table?.fields || []).map(f=>[f.id,f.label]))};
     }
     privateControls.forEach(c=>c.disabled=false); workspace.hidden=false;
     const bus=window.InterPageBus;
     bus?.subscribe(HeritageSelectionSync.EVENT_TYPE,s=>{ if (selectionSync.checked) void heritage.applySelection(s); });
     bus?.subscribe("edition-validee",item=>{
-      if (selected && !detail.getState().editing && (item?.terrain || selected.id===item?.id)) void detail.open(selected.key,selected.id);
+      const related = ["observations","photos"].includes(item?.famille) &&
+        (definitions[selected?.key]?.observationParent || selected?.key === "observations");
+      if (selected && !detail.getState().editing && (item?.terrain || selected.id===item?.id || related)) void detail.reloadCurrent();
       if (central==="views") void builder.refresh();
       if (!heritage.panel.hidden) void heritage.reload();
       void refreshStatistics();
@@ -286,7 +275,10 @@
     try { link=EntityNavigation.fromSearch(location.search); } catch { status.textContent="Lien de consultation invalide."; }
     const back=history.state?.baseReturn;
     const draft=GemapiEditing.recover(GemapiEditing.owner(),"base");
-    if(draft && definitions[draft.key] && GemapiEditing.capabilities.get(draft.key)?.edition) {
+    if (draft?.parent && definitions[draft.parent.key] && GemapiEditing.capabilities.get(draft.key)?.creation) {
+      await detail.open(draft.parent.key,draft.parent.id);
+      if (account === identity) await detail.createRelated(draft.key,draft.fixed);
+    } else if(draft && definitions[draft.key] && GemapiEditing.capabilities.get(draft.key)?.edition) {
       await detail.open(draft.key,draft.id);
       if(account===identity) await detail.startEditing();
     } else if (back?.context===identity.context && definitions[back.key]) {

@@ -108,11 +108,12 @@
       ...(kind === "select" ? { options } : {}),
     };
   }
-  function attachOptions(input, url, isCurrent, onError, read = send) {
+  function attachOptions(input, url, isCurrent, onError, read = send, {compact = false, label} = {}) {
     const search = document.createElement("input");
     search.type = "search";
     search.placeholder = "Filtrer les choix";
-    search.setAttribute("aria-label", "Filtrer " + input.getAttribute("aria-labelledby"));
+    search.setAttribute("aria-label", "Filtrer " + (label || input.getAttribute("aria-labelledby")));
+    search.hidden = compact;
     const more = button("Suite des choix", () => load(offset));
     input.after(search, more);
     more.hidden = true;
@@ -132,6 +133,7 @@
           else input.add(new Option(item.label, item.id));
         }
         offset = result.suite;
+        if (compact && result.suite !== null) search.hidden = false;
         more.hidden = offset === null;
       } catch (err) {
         if (isCurrent()) onError(err.message);

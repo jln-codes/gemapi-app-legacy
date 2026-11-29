@@ -24,7 +24,8 @@
     const active = () => root.BusinessRuntime?.isActive?.() !== false;
     const live = (token = generation) => token === generation && capturedRuntime === root.BusinessRuntime && active() && !panel.hidden;
     const view = createView({ panel, document, onBack: back, onClose: close, onEdit: startEditing,
-      onMap: showMap, onNavigate: navigate, onObservations: toggleObservations, onCreateObservation: createObservation });
+      onMap: showMap, onNavigate: navigate, onObservations: toggleObservations, onCreateObservation: createObservation,
+      inlineEditing: Boolean(canEditResource) });
     const editor = (!readOnly || canEditResource) && createEditor({ host: view.editorHost, request: fetchJson, onMutationConfirmed,
       contextActions: [view.back, view.map], onClose: close, onManageReperage: manageReperage,
       onReturn: returnFromEditor, onNavigate: (resource, id) => {
@@ -61,14 +62,20 @@
       reperageSummary?.dispose(); characteristics?.dispose(); inverse?.clear();
       reperageSummary = characteristics = inverse = null;
     }
-    function snapshot() { return target && { ...target, scroll: view.scroll.hidden ? readScroll : view.scroll.scrollTop, followupOpen: !view.observationList.hidden }; }
+    function followupState() {
+      const rows = Array.from(view.extensions?.querySelectorAll?.("[data-observation-id]") || []);
+      return { observations: rows.filter(row => row.open).map(row => row.dataset.observationId), observationCount: rows.length };
+    }
+    function snapshot() { return target && { ...target, scroll: view.scroll.hidden ? readScroll : view.scroll.scrollTop,
+      followupOpen: !view.observationList.hidden, ...followupState() }; }
     async function load(options = {}) {
       const operation = performLoad(options);
       currentRead = operation;
       try { return await operation; }
       finally { if (currentRead === operation) currentRead = null; }
     }
-    async function performLoad({ scroll = 0, focus = true, propagateError = false, followupOpen = false } = {}) {
+    async function performLoad({ scroll = 0, focus = true, propagateError = false, followupOpen = false,
+      observations = [], observationCount = 0 } = {}) {
       const token = ++generation, selected = { ...target };
       const previous = current?.id === selected.id && current.resource === selected.resource ? current : null;
       loading = true; stale = false;
@@ -81,7 +88,9 @@
       try {
         const detail = await repository.read(selected.resource, selected.id);
         if (!live(token)) return false;
-        current = detail; view.grid.hidden = false;
+        current = detail;
+        if (readOnly) detail.followupState = { observations, observationCount, scroll };
+        view.grid.hidden = false;
         view.render(detail); mountExtensions(detail, token); view.scroll.scrollTop = scroll;
         if (followupOpen && detail.definition.observations) {
           view.observationList.hidden = false; view.observationsToggle.setAttribute("aria-expanded", "true");
@@ -113,7 +122,8 @@
       capturedRuntime = root.BusinessRuntime;
       target = { resource, id: identifier }; panel.hidden = false;
       onShow({ source, entityClass: resource, entityId: identifier });
-      return load({ scroll: restore?.scroll || 0, followupOpen: restore?.followupOpen || false });
+      return load({ scroll: restore?.scroll || 0, followupOpen: restore?.followupOpen || false,
+        observations: restore?.observations, observationCount: restore?.observationCount });
     }
     function navigate(resource, id) { return open(resource, id, source, [], { internal: true }); }
     function back() {
@@ -133,32 +143,42 @@
     }
     async function startEditing() {
       if (!current || loading || !(canEditResource ? canEditResource(current.resource) : can("business.update")) || !allowLeave()) return false;
+      return openEditor(current.resource, current.id);
+    }
+    function createRelated(resource, fixed) {
+      if (!readOnly || !current || loading || !allowLeave()) return false;
+      return openEditor(resource, null, {fixed, parent: {key:current.resource,id:current.id}});
+    }
+    async function openEditor(resource, id, options) {
       const detail = current, token = generation;
       readScroll = view.scroll.scrollTop; editing = true;
       // Editors must not run alongside mutable children in the read view.
       disposeExtensions(); sync();
       try {
-        const opened = await editor.open(detail.resource, detail.id);
+        const opened = await editor.open(resource, id, options);
         if (!live(token)) { editor.close(); return false; }
         if (!opened) {
           view.error.textContent = "La modification n’a pas pu être ouverte.";
           // Keep a failed editor visible if it owns an active draft/uncertain result.
-          if (!editor.hasDraft() && editor.close()) { editing = false; mountExtensions(detail, token); }
+          if (!editor.hasDraft() && editor.close()) { editing = false; if (!readOnly) mountExtensions(detail, token); }
         }
         return opened;
       } catch (error) {
         if (live(token)) {
           view.error.textContent = error.message;
-          if (!editor.hasDraft() && !editor.isBlocked() && editor.close()) { editing = false; mountExtensions(detail, token); }
+          if (!editor.hasDraft() && !editor.isBlocked() && editor.close()) { editing = false; if (!readOnly) mountExtensions(detail, token); }
         }
         return false;
       } finally { if (live(token)) sync(); }
     }
-    async function returnFromEditor() {
+    async function returnFromEditor(result) {
       if (!target || !active()) return false;
       editing = false;
-      const result = await load({ scroll: readScroll, focus: false });
-      if (result) view.edit.focus(); return result;
+      if (readOnly && result?.saved === false) {
+        sync(); view.scroll.scrollTop = readScroll; return true;
+      }
+      const loaded = await load({ scroll: readScroll, focus: false, ...followupState() });
+      if (loaded) view.edit.focus(); return loaded;
     }
     function showMap() {
       if (!canMap() || !allowLeave()) return false;
@@ -203,7 +223,7 @@
     }
     function mountExtensions(detail, token) {
       const isCurrent = () => live(token) && current === detail && !editing;
-      if (readOnly) { readExtensions?.(view, detail, navigate, isCurrent); return; }
+      if (readOnly) { readExtensions?.(view, detail, navigate, () => live(token) && current === detail, createRelated); return; }
       if (Object.hasOwn(detail.payload, "geometry") && root.EntityGeometryDraft) {
         const geometry = view.slot("geometry-details", "Coordonnées et repérage détaillés", { collapsed: true, parent: view.slots.get("geometry") });
         let rendered = false;
@@ -270,7 +290,7 @@
     async function reloadCurrent({ propagateError = false } = {}) {
       if (!target) return false;
       if (editing || hasDraft() || extensionPending()) return markStale() && false;
-      return load({ scroll: view.scroll.scrollTop, focus: false, propagateError, followupOpen: !view.observationList.hidden });
+      return load({ scroll: view.scroll.scrollTop, focus: false, propagateError, followupOpen: !view.observationList.hidden, ...followupState() });
     }
     async function invalidate(mutation) {
       if (loading && currentRead) {
@@ -297,7 +317,7 @@
     });
     root.addEventListener?.("beforeunload", event => { if (hasDraft() || extensionPending()) { event.preventDefault(); event.returnValue = ""; } });
     root.addEventListener?.("digues-app:context-closed", () => { if (!panel.hidden) close({ force: true }); });
-    return { open, close, back, navigate, startEditing, reloadCurrent, invalidate, isAffectedBy, markStale, hasDraft, getState,
+    return { open, close, back, navigate, startEditing, createRelated, reloadCurrent, invalidate, isAffectedBy, markStale, hasDraft, getState,
       getSource: () => source, getView: () => view };
   }
   return { createController };

@@ -8,6 +8,21 @@
 })(globalThis, function (Registry, Repository) {
   "use strict";
   const states = { notLoaded: "Non chargé", unset: "Non renseigné", empty: "Vide", unresolved: "Valeur non résolue", error: "Indisponible" };
+  const longText = /^(commentaire|description|evolution|suite|photo_[12]_commentaire)$/;
+  const labels = {urgence_id:"Urgence", suite_apporter_id:"Suite à apporter", type_id:"Type", cote_id:"Côté",
+    position_id:"Position", source_id:"Source", prestataire_id:"Prestataire", technicien_id:"Technicien",
+    systeme_endiguement_id:"Système d’endiguement", date_observation:"Date d’observation", date_photo:"Date de prise de vue",
+    evolution:"Évolution", nombre_desordres:"Nombre de désordres"};
+  function fieldLabel(name, fallback) {
+    return labels[name] || (fallback?.match(/(?:\bid\b|^Identifiant du |^Identifiant de )/i) ? undefined : fallback)
+      || name.replace(/_id$/, "").replaceAll("_", " ").replace(/^./, char => char.toLocaleUpperCase("fr"));
+  }
+  function fieldSize(name, kind, reference = false) {
+    if (kind === "textarea" || kind === "relations" || kind === "file" || longText.test(name)) return "wide";
+    if (kind === "boolean" || kind === "date" || kind === "number") return "short";
+    if (reference || kind === "reference") return "reference";
+    return "text";
+  }
   function format(spec, result) {
     if (result.state !== "value") return states[result.state] || "Non renseigné";
     let value = result.value;
@@ -20,7 +35,8 @@
     } else if (Array.isArray(value)) value = value.join(" · ");
     return `${value}${spec.unit ? ` ${spec.unit}` : ""}`;
   }
-  function create({ panel, document: doc = panel.ownerDocument, onBack, onClose, onEdit, onMap, onNavigate, onObservations, onCreateObservation }) {
+  function create({ panel, document: doc = panel.ownerDocument, onBack, onClose, onEdit, onMap, onNavigate, onObservations, onCreateObservation,
+    inlineEditing = false }) {
     const node = (tag, className, text) => {
       const element = doc.createElement(tag);
       if (className) element.className = className;
@@ -106,7 +122,8 @@
         if (group.key === "historical") block.append(node("p", "base-detail__help", "Valeurs renseignées conservées, complémentaires au profil habituel de ce type."));
         const list = node("dl", "base-detail__properties");
         for (const spec of entries) {
-          const row = node("div"), term = node("dt", null, spec.label), output = node("dd");
+          const row = node("div", inlineEditing ? "base-field--" + fieldSize(spec.key,spec.format,spec.reference) : ""),
+            term = node("dt", null, spec.label), output = node("dd");
           output.dataset.field = spec.key; row.append(term, output); list.append(row);
           properties.set(spec.key, { spec, output });
         }
@@ -129,15 +146,15 @@
     function sync({ loading = false, editing = false, pending = false, canEdit = false, canCreate = false, canMap = false } = {}) {
       panel.setAttribute("aria-busy", String(loading || pending));
       panel.dataset.mode = editing ? "edit" : "read";
-      header.hidden = editing;
+      header.hidden = editing && !inlineEditing;
       subtitle.textContent = loading ? "Chargement…" : editing ? "Édition" : contextualSubtitle;
-      back.disabled = close.disabled = pending; map.disabled = pending || loading;
-      map.hidden = !canMap; edit.hidden = !canEdit || editing; edit.disabled = loading || pending;
+      back.disabled = close.disabled = pending; map.disabled = pending || loading || editing;
+      map.hidden = !canMap; edit.hidden = !canEdit || editing && !inlineEditing; edit.disabled = loading || pending || editing;
       createObservation.hidden = !canCreate;
       scroll.hidden = editing; editorHost.hidden = !editing;
     }
     return { node, button, panel, header, actions, title, subtitle, status, error, back, close, map, edit, scroll, grid, extensions, followup,
       followupActions, observationList, observationsToggle, editorHost, slots, slot, render, updateProperties, sync };
   }
-  return { create, format };
+  return { create, format, fieldSize, fieldLabel };
 });

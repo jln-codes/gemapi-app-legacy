@@ -1,6 +1,7 @@
 """Lectures privées de Carte sur la connexion du demandeur."""
 
 from contextlib import contextmanager
+from io import BytesIO
 import os
 from pathlib import Path as FilePath
 from uuid import UUID
@@ -8,6 +9,7 @@ from uuid import UUID
 import psycopg
 from fastapi import Depends, Path, Query, Request
 from fastapi.responses import Response
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .map_reads import FAMILIES, INITIAL, LAYERS, MapReader, bounds, fail
 
@@ -164,11 +166,11 @@ def register_map_routes(app, auth):
         return {"bbox": rows[0]["bbox"] if rows else None}
 
     @app.get("/api/photos/{photo_id}/content")
-    def carte_photo(photo_id: UUID, db=read):
+    def carte_photo(photo_id: UUID, miniature: bool = False, db=read):
         rows = db.rows(f"SELECT storage_key FROM {db.schema}.photos WHERE id=%s", (photo_id,))
         if not rows or not rows[0]["storage_key"]:
             fail(404, "Photographie indisponible.")
-        return photo_content(rows[0]["storage_key"])
+        return photo_content(rows[0]["storage_key"], miniature)
 
     @app.get("/api/consultation/prestations/{id}/photos/{numero}")
     def carte_photo_prestation(id: UUID, numero: int = Path(ge=1, le=2), db=read):
@@ -198,7 +200,7 @@ def register_map_routes(app, auth):
     return contextmanager(reader)
 
 
-def photo_content(key):
+def photo_content(key, miniature=False):
     configured = os.getenv("MEDIA_ROOT")
     if not configured or os.getenv("MEDIA_BACKEND") != "filesystem":
         fail(404, "Photographie indisponible.")
@@ -218,8 +220,23 @@ def photo_content(key):
         fail(404, "Photographie indisponible.")
     if len(data) > 16 * 1024 * 1024:
         fail(413, "Photographie trop volumineuse.")
+    media_type = types[path.suffix.lower()]
+    if miniature:
+        try:
+            with Image.open(BytesIO(data)) as image:
+                if image.width * image.height > 25_000_000:
+                    fail(413, "Photographie trop volumineuse.")
+                image.draft("RGB", (256, 256))
+                image = ImageOps.exif_transpose(image)
+                image.thumbnail((256, 256))
+                thumbnail = BytesIO()
+                image.convert("RGB").save(thumbnail, "JPEG")
+                data = thumbnail.getvalue()
+                media_type = "image/jpeg"
+        except (UnidentifiedImageError, Image.DecompressionBombError, OSError):
+            fail(404, "Photographie indisponible.")
     return Response(
         data,
-        media_type=types[path.suffix.lower()],
+        media_type=media_type,
         headers={**PRIVATE, "X-Content-Type-Options": "nosniff"},
     )

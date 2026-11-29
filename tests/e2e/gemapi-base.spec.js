@@ -124,3 +124,172 @@ test("arbre, catalogue, accès autonome au suivi et changement de compte",async(
   await other.getByRole("button", {name:"Déconnexion",exact:true}).click();
   await expect(page.getByText("Connectez-vous pour consulter le patrimoine.", {exact:true})).toBeVisible();
 });
+
+const ficheId = suffix => `00000000-0000-4000-8000-000000000${suffix}`;
+async function directFiche(page,key,id) {
+  await page.goto(`/base?entity=${key}&id=${id}`,{waitUntil:"domcontentloaded"});
+  await expect(page.locator("#data-entity-detail[aria-busy='false']")).toBeVisible({timeout:45000});
+}
+
+test("Fiches de Base, suivi chronologique, médias différés et trois profils",async({page})=>{
+  test.skip(!process.env.GEMAPI_TEST_BASE_FICHES,"Jeu de qualification des fiches requis.");
+  test.setTimeout(240000);
+  const media = [];
+  page.on("request",req=>{if (/\/api\/photos\/[^/]+\/content/.test(req.url())) media.push(new URL(req.url()));});
+  await openBase(page,"lecteur");
+  await directFiche(page,"desordres",ficheId(810));
+  const timeline = page.locator("[data-section=suivi]");
+  const cards = timeline.locator("[data-observation-id]");
+  await expect(cards).toHaveCount(20);
+  await expect(cards.nth(0).locator("summary")).toContainText("21/12/2024");
+  await expect(cards.nth(1).locator("summary")).toContainText("Suivi précédent");
+  await expect(timeline.getByRole("button",{name:"Ajouter une observation"})).toHaveCount(0);
+  expect(media).toHaveLength(0);
+  await timeline.getByRole("button",{name:"Afficher la suite"}).click();
+  await expect(cards).toHaveCount(24);
+  const recent = cards.nth(0), previous = cards.nth(1);
+  await recent.locator("summary").click();
+  await previous.locator("summary").click();
+  await expect(recent.locator("figure")).toHaveCount(2);
+  await expect(previous.locator("figure")).toHaveCount(2);
+  await expect(recent.locator("figcaption").filter({hasText:"précédente"})).toHaveCount(0);
+  const original = recent.getByRole("button",{name:"Ouvrir en grand · Vue récente A"});
+  await original.scrollIntoViewIfNeeded();
+  await expect(original.locator("img")).toBeVisible({timeout:30000});
+  expect(media.every(url=>url.searchParams.has("miniature"))).toBe(true);
+  const dimensions = await original.locator("img").evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight));
+  expect(dimensions).toBeLessThanOrEqual(256);
+  await original.click();
+  const preview=page.getByRole("dialog",{name:"Vue récente A"});
+  await expect(preview.locator("img")).toBeVisible();
+  expect(await preview.locator("img").evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight))).toBeGreaterThan(dimensions);
+  await preview.getByRole("button",{name:"Taille réelle"}).click();
+  await expect(preview).toHaveAttribute("data-original-size", "");
+  await preview.getByRole("button",{name:"Fermer"}).click();
+  const unavailable=previous.getByRole("button",{name:"Ouvrir en grand · Vue précédente indisponible"});
+  await unavailable.scrollIntoViewIfNeeded();
+  await expect(unavailable).toBeDisabled();
+  await expect(unavailable).toContainText("Photographie indisponible");
+  await capture(page,"fiche-suivi-bureau");
+  await recent.getByRole("button",{name:"Ouvrir l’observation"}).click();
+  await expect(page.locator("[data-section=photos] figure")).toHaveCount(2);
+  await page.locator("#data-entity-detail-back").click();
+  await expect(page.locator(`[data-observation-id="${ficheId(811)}"]`)).toHaveAttribute("open", "");
+  await directFiche(page,"sites_terrestres",ficheId(813));
+  await page.locator("[data-observation-id] summary").click();
+  await expect(page.getByText("Aucune photographie.")).toBeVisible();
+  await directFiche(page,"sites_terrestres",ficheId(814));
+  await expect(page.getByText("Aucune observation.")).toBeVisible();
+  const checks = await page.evaluate(async () => {
+    const catalog = await BaseAccess.json("/api/data/view-catalog");
+    const system = (await BaseAccess.json("/api/consultation/recherche?famille=systemes&q=")).items[0];
+    const refused = await BaseAccess.request(`/api/base/suivi/systemes/${system.id}`);
+    return {parents:Object.keys(catalog.observation_parents).sort(), id:system.id, status:refused.status,
+      cache:refused.headers.get("cache-control")};
+  });
+  expect(checks.parents).toEqual(["ah_ouvrage","ah_sections","ah_stockage","cheminements","desordres","equipements_mesure",
+    "mobilier","ouvrages_hydrauliques","ouvrages_particuliers","sites_terrestres","troncons","vegetation"]);
+  expect(checks.status).toBe(404);
+  expect(checks.cache).toContain("no-store");
+  await directFiche(page,"systemes",checks.id);
+  await expect(page.locator("[data-section=suivi]")).toHaveCount(0);
+  await page.getByRole("button",{name:"Déconnexion",exact:true}).click();
+  await openBase(page,"prestataire");
+  await directFiche(page,"sites_terrestres",ficheId(813));
+  await expect(page.getByText("Observation directe du site")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Ajouter une observation"})).toHaveCount(0);
+});
+
+test("Fiches de Base, création, édition, annulation et largeur disponible",async({page})=>{
+  test.skip(!process.env.GEMAPI_TEST_BASE_FICHES,"Jeu de qualification des fiches requis.");
+  test.setTimeout(240000);
+  await openBase(page,"gestion");
+  await directFiche(page,"desordres",ficheId(810));
+  const pane=page.locator("#data-entity-detail"), editor=pane.locator(".base-detail-editor"), title=pane.locator("h1");
+  await expect(title).toContainText("Désordre de qualification");
+  await pane.getByRole("button",{name:"Modifier",exact:true}).click();
+  await expect(editor.locator('input[name="date_debut"]')).toBeVisible();
+  await expect(title).toContainText("Désordre de qualification");
+  const measure=formLocator=>formLocator.evaluate(form=>{
+    const box=selector=>form.querySelector(selector).getBoundingClientRect().toJSON();
+    return {form:box(".base-editor-fields"),start:box('[name="date_debut"]'),end:box('[name="date_fin"]'),
+      comment:box('[name="commentaire"]'), overflow:form.scrollWidth>form.clientWidth+1};
+  });
+  const desktop=await measure(editor);
+  expect(Math.abs(desktop.start.y-desktop.end.y)).toBeLessThan(2);
+  expect(desktop.start.width).toBeLessThan(desktop.form.width / 2);
+  expect(desktop.comment.width).toBeGreaterThan(desktop.form.width * .94);
+  expect(desktop.overflow).toBe(false);
+  await capture(page,"fiche-edition-bureau");
+  if (process.env.GEMAPI_BASE_CAPTURES)
+    require("node:fs").writeFileSync(path.join(process.env.GEMAPI_BASE_CAPTURES,"fiches-disposition-bureau.json"),JSON.stringify(desktop,null,2));
+  await editor.locator('[name="commentaire"]').fill("Modification annulée");
+  page.once("dialog",d=>d.accept());
+  await editor.getByRole("button",{name:"Annuler"}).click();
+  await expect(pane.locator('[data-field="commentaire"]')).toHaveText("Commentaire de qualification");
+  await pane.getByRole("button",{name:"Ajouter une observation"}).click();
+  await expect(editor.locator('[name="desordre_id"]')).toHaveCount(0);
+  await editor.locator('[name="designation"]').fill("Observation créée dans Base");
+  await editor.locator('[name="date_observation"]').fill("2025-01-17");
+  await editor.locator('[name="urgence_id"]').focus();
+  await expect(editor.locator('[name="urgence_id"] option').nth(1)).toBeAttached();
+  await expect(editor.getByRole("searchbox",{name:"Filtrer Urgence"})).toBeHidden();
+  await editor.getByRole("button",{name:"Enregistrer"}).click();
+  const observation=pane.locator("[data-observation-id]").filter({hasText:"Observation créée dans Base"});
+  await observation.locator("summary").click();
+  await observation.getByRole("button",{name:"Modifier l’observation"}).click();
+  await editor.locator('[name="desordre_id"]').focus();
+  await expect(editor.locator('.base-editor-field:has([name="desordre_id"])').getByRole("searchbox")).toBeVisible();
+  await editor.locator('[name="evolution"]').fill("Évolution modifiée dans Base");
+  await editor.getByRole("button",{name:"Enregistrer"}).click();
+  await expect(pane.locator('[data-field="evolution"]')).toHaveText("Évolution modifiée dans Base");
+  await pane.getByRole("button",{name:"Ajouter une photographie"}).click();
+  await editor.locator('[name="designation"]').fill("Photographie ajoutée dans Base");
+  const fixture = require("node:fs").readdirSync(path.join(__dirname,"../../demo/photos")).find(name=>name.endsWith(".jpg"));
+  await editor.locator('[name="original"]').setInputFiles(path.join(__dirname,"../../demo/photos",fixture));
+  await editor.getByRole("button",{name:"Enregistrer"}).click();
+  const figure=pane.locator("figure").filter({hasText:"Photographie ajoutée dans Base"});
+  await expect(figure).toBeVisible({timeout:30000});
+  await figure.getByRole("button",{name:"Modifier la photographie"}).click();
+  await editor.locator('[name="photographe"]').fill("Photographe de qualification");
+  await editor.getByRole("button",{name:"Enregistrer"}).click();
+  await expect(pane.locator('[data-field="photographe"]')).toHaveText("Photographe de qualification");
+  await pane.getByRole("button",{name:"Retour",exact:true}).click();
+  await expect(pane.locator("figure")).toHaveCount(1);
+  await pane.getByRole("button",{name:"Retour",exact:true}).click();
+  await expect(title).toContainText("Désordre de qualification");
+  await expect(observation).toHaveAttribute("open", "");
+  await capture(page,"fiche-suivi-modifie");
+});
+
+test.describe("Fenêtre étroite",()=>{
+  test.use({viewport:{width:720,height:900}});
+  test("Fiches de Base, édition à 720 px",async({page})=>{
+    test.skip(!process.env.GEMAPI_TEST_BASE_FICHES,"Jeu de qualification des fiches requis.");
+    const errors = [];
+    page.on("pageerror",error => errors.push(error.message));
+    await page.goto("/?retour=base");
+    await page.getByLabel("Identifiant PostgreSQL").fill("gestion");
+    await page.getByLabel("Mot de passe").fill(password);
+    await page.getByRole("button",{name:"Se connecter"}).click();
+    await page.waitForURL("**/base");
+    await expect(page.locator("#family-statistics section")).toHaveCount(8,{timeout:30000})
+      .catch(async error => { throw new Error(`${error.message}\n${errors.join("\n")}\n${await page.locator("#status").textContent()}`); });
+    await directFiche(page,"desordres",ficheId(810));
+    await page.locator("#data-entity-detail-edit").click();
+    const form=page.locator(".base-detail-editor");
+    await expect(form).toBeVisible();
+    const sizes=await form.evaluate(form=>{
+      const panel=form.closest(".base-detail__editor-host");
+      return {width:form.clientWidth, scrollWidth:panel.scrollWidth, clientWidth:panel.clientWidth,
+        date:form.querySelector('[name="date_debut"]').getBoundingClientRect().width};
+    });
+    expect(sizes.scrollWidth).toBeLessThanOrEqual(sizes.clientWidth+1);
+    expect(sizes.date).toBeLessThanOrEqual(sizes.width);
+    await capture(page,"fiche-edition-720");
+    if (process.env.GEMAPI_BASE_CAPTURES)
+      require("node:fs").writeFileSync(path.join(process.env.GEMAPI_BASE_CAPTURES,"fiches-disposition-720.json"),JSON.stringify(sizes,null,2));
+    await form.getByRole("button",{name:"Annuler"}).click();
+    await expect(page.locator("#data-entity-detail-read")).toBeVisible();
+  });
+});
