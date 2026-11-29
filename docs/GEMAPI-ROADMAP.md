@@ -135,7 +135,7 @@ Le [contrat des écritures](GEMAPI-MUTATIONS.md) et la [recette INIT-08](../audi
 
 **Objectif et périmètre.** Qualifier successivement préparation de périmètre, consultation IndexedDB, création/modification autorisée, photo locale, reconnexion et rattrapage du journal. Maintenir l’isolation du terrain par instance, utilisateur et génération des données.
 
-INIT-09 devra établir l’identité durable des brouillons et originaux, la politique de déverrouillage hors ligne sur appareil partagé, la réauthentification, la réévaluation des droits et la résolution des conflits avant tout replay.
+Le dossier personnel chiffré accueille les fiches préparées, brouillons, intentions et originaux. Le replay confirmé vérifie l’identité PostgreSQL, la génération et les droits. La résolution automatique des émissions sans reçu reste suspendue pour arbitrage. Les essais sur appareils physiques restent à effectuer. [Contrat terrain](GEMAPI-TERRAIN.md) · [Recette INIT-09](../audits/GEMAPI-INIT-09.md)
 
 **Prérequis et dépendances.** 04 pour le SW et les cartes locales, 07–08 pour un parcours en ligne de référence et la concurrence SQL. Valider le périmètre préparé, les mutations éligibles, la durée des accès locaux, la conservation des originaux et le traitement humain d’un conflit.
 
