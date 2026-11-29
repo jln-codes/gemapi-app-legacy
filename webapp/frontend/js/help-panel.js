@@ -5,7 +5,8 @@
     return;
   }
   root.HelpPanel = api;
-  api.mount({ root, documentTarget: root.document, fetchImpl: root.fetch.bind(root) });
+  if (!root.document.currentScript?.hasAttribute("data-session-scoped"))
+    api.mount({ root, documentTarget: root.document, fetchImpl: root.fetch.bind(root) });
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
@@ -139,7 +140,7 @@
     modal.innerHTML = `
       <section class="help-dialog">
         <header class="help-header editor-title">
-          <div><strong id="help-title">Aide</strong><span>Documentation publique de Digues App</span></div>
+          <div><strong id="help-title">Aide</strong><span>Documentation de l’application</span></div>
           <button id="close-help" class="icon-button" type="button" aria-label="Fermer l’aide">×</button>
         </header>
         <div class="help-list-view">

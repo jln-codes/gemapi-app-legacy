@@ -48,23 +48,17 @@ class DataViewTest(unittest.TestCase):
 
     def test_view_switcher_stays_in_reserved_header_actions_without_clipping(self):
         navigation = self.header_script.split(
-            '<nav class="main-navigation"', 2
-        )[2].split("</nav>", 1)[0]  # Business header, not the separate admin navigation.
+            '<nav class="main-navigation"', 1
+        )[1].split("</nav>", 1)[0]
         self.assertNotIn('${interfaceToggle(interfaceType, config)}', navigation)
         self.assertLess(navigation.index("${commands}"), navigation.index("${settings()}"))
         self.assertLess(navigation.index("${settings()}"), navigation.index('id="toggle-ai"'))
         actions = self.header_script.split('<div class="header-actions"', 1)[1].split(
             '<p id="status"', 1
         )[0]
-        self.assertLess(
-            actions.index('${interfaceToggle(interfaceType, config)}'),
-            actions.index('id="open-business-session"'),
-        )
-        self.assertLess(
-            actions.index('id="open-business-session"'),
-            actions.index('id="network-status"'),
-        )
-
+        self.assertLess(actions.index('id="toggle-map-search"'), actions.index('${interfaceToggle(interfaceType, config)}'))
+        self.assertLess(actions.index('${interfaceToggle(interfaceType, config)}'), actions.index('id="network-status"'))
+        self.assertIn('id="session-logout"', navigation)
         group_rule = self.app_css.split(".header-navigation", 1)[1].split(
             "}", 1
         )[0]
@@ -123,8 +117,8 @@ class DataViewTest(unittest.TestCase):
         self.assertIn("Système de coordonnées", self.data_page)
         self.assertNotIn('id="base-summary"', self.map_page)
         self.assertNotIn("RGF93 / CC50", self.data_page)
-        self.assertIn('BusinessRuntime.fetch("/api/base-summary")', self.data_script)
-        self.assertIn("baseSummaryCrs.textContent = summary.crs.label", self.data_script)
+        self.assertIn('json("/api/base-summary")', self.data_script)
+        self.assertIn('$("#base-summary-crs").textContent=data.crs.label', self.data_script)
 
         base_rule = self.app_css.split(".base-summary {", 1)[1].split("}", 1)[0]
         grid_rule = self.app_css.split(".base-summary-grid {", 1)[1].split("}", 1)[0]
@@ -160,11 +154,10 @@ class DataViewTest(unittest.TestCase):
             self.assertIn(script, self.map_page)
             self.assertIn(script, self.data_page)
         self.assertIn("HeritagePanel.createController", self.data_script)
-        self.assertIn("AiPanel.createController", self.data_script)
-        self.assertIn('fetch("/api/config")', self.data_script)
-        self.assertIn(
-            'additionalCompatiblePairs: [["heritage", "ai"]]', self.data_script
-        )
+        self.assertIn('data-business-src="/static/js/ai-panel.js"', self.data_page)
+        self.assertNotIn("AiPanel.createController", self.data_script)
+        self.assertIn('data-business-src="/static/js/sql-tool.js"', self.data_page)
+        self.assertIn("BaseAccess", self.data_script)
 
     def test_data_heritage_panel_overlays_the_workspace(self):
         data_workspace_rule = self.app_css.split(".data-workspace {", 1)[1].split(
@@ -195,9 +188,9 @@ class DataViewTest(unittest.TestCase):
         self.assertIn('aria-controls="data-view-builder-workspace"', self.header_script)
         self.assertIn('id="data-view-builder-workspace"', self.data_page)
         self.assertNotIn('id="data-placeholder"', self.data_page)
-        self.assertIn('viewBuilderController.setOpen(centralMode === "views")', self.data_script)
+        self.assertIn('builder.setOpen(mode === "views")', self.data_script)
         self.assertIn(
-            "viewBuilderController.setHiddenTronconIds(nextHiddenTronconIds)",
+            "builder.setHiddenTronconIds(ids)",
             self.data_script,
         )
 

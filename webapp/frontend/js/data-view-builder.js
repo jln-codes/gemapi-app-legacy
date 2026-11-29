@@ -54,7 +54,7 @@
       throw new Error("Catalogue de vues invalide.");
     }
     const roots = payload.roots.map((item) => ({
-      id: String(item.id), label: String(item.label),
+      id: String(item.id), label: String(item.label), ...(item.group ? {group:item.group} : {}),
     }));
     const rootIds = new Set(roots.map((item) => item.id));
     const defaultRoot = String(payload.default_root || "");
@@ -218,6 +218,7 @@
     hiddenTronconIds = new Set(),
     onOpenEntity = () => {},
     onDatasetChange = () => {},
+    preference,
   } = {}) {
     const byId = (identifier) => rootElement.querySelector(`#${identifier}`);
     const workspace = byId("data-view-builder-workspace");
@@ -256,8 +257,11 @@
     let initialized = false;
     let needsRefresh = false;
     let catalogStale = false;
+    const filters = byId("view-filters");
+    let chosenRoot = "", sort = null, descending = false;
+    let criteria = {}, picked = new Set(), catalogVersion = 0;
     function currentRoot() {
-      return inferRoot(catalog, selectedFields);
+      return chosenRoot || inferRoot(catalog, selectedFields);
     }
 
     function fillFieldSelect() {
@@ -298,6 +302,18 @@
 
     function renderSelectedFields() {
       fieldList.replaceChildren();
+      if (filters) {
+        const select = filters.elements.column;
+        const previous = select.value;
+        select.replaceChildren(new Option("Choisir…", ""));
+        selectedFields.forEach((f,i) => {
+          const table = catalog.tables.find(t => t.id === f.table);
+          const field = table?.fields.find(c => c.id === f.field);
+          select.add(new Option((table?.label || f.table) + " · " + (field?.label || f.field),i));
+        });
+        select.value = [...select.options].some(o => o.value === previous) ? previous : "";
+        filters.elements.archive.closest("label").hidden = currentRoot() !== "desordres";
+      }
       selectedFields.forEach((selection, index) => {
         const tableDefinition = catalog.tables.find((item) => item.id === selection.table);
         const field = tableDefinition?.fields.find((item) => item.id === selection.field);
@@ -309,6 +325,7 @@
         remove.textContent = "×";
         remove.setAttribute("aria-label", `Retirer ${chip.textContent}`);
         remove.addEventListener("click", () => {
+          if (filters) resetCriteria();
           selectedFields = removeSelectedField(selectedFields, index);
           renderSelectedFields();
           fillTableSelect();
@@ -322,16 +339,35 @@
     function renderResult() {
       const rows = result.rows || [];
       tableHead.replaceChildren();
-      (result.columns || []).forEach((column) => {
+      if (filters) tableHead.append(documentTarget.createElement("th"));
+      (result.columns || []).forEach((column,index) => {
         const heading = documentTarget.createElement("th");
         heading.scope = "col";
         heading.textContent = column.label;
+        if (filters) {
+          const button = documentTarget.createElement("button");
+          button.type = "button"; button.textContent = column.label;
+          heading.setAttribute("aria-sort",sort === index ? descending ? "descending" : "ascending" : "none");
+          button.addEventListener("click", () => { descending = sort === index && !descending; sort = index; void query(); });
+          heading.replaceChildren(button);
+        }
         if (column.navigable) heading.className = "data-entity-column";
         tableHead.append(heading);
       });
       tableBody.replaceChildren();
       rows.forEach((row) => {
         const tableRow = documentTarget.createElement("tr");
+        if (filters) {
+          const cell = documentTarget.createElement("td");
+          const checkbox = documentTarget.createElement("input");
+          checkbox.type = "checkbox"; checkbox.checked = picked.has(row.id);
+          checkbox.setAttribute("aria-label", "Sélectionner la ligne " + (row.values[0] ?? row.id));
+          checkbox.onchange = () => { if (checkbox.checked) picked.add(row.id); else picked.delete(row.id); publishDataset(); };
+          const link = documentTarget.createElement("button");
+          link.type = "button"; link.className = "data-entity-link"; link.textContent = "Fiche";
+          link.dataset.entityId = row.id; link.onclick = () => onOpenEntity(currentRoot(),row.id);
+          cell.append(checkbox,link); tableRow.append(cell);
+        }
         (row.values || []).forEach((value, index) => {
           const cell = documentTarget.createElement("td");
           const displayValue = value == null || value === "" ? "—" : String(value);
@@ -355,7 +391,7 @@
               openButton.textContent = entityValue == null || entityValue === ""
                 ? displayValue : String(entityValue);
               openButton.addEventListener("click", () => onOpenEntity(
-                column.source_class, String(entity.id), row.entities,
+                column.source_class, String(entity.id), row.entities, row.id,
               ));
               cell.append(openButton);
             });
@@ -377,20 +413,21 @@
       const total = Number(result.total || 0);
       status.textContent = hasFields
         ? `${rows.length} ligne(s) chargée(s) sur ${total}` : "";
-      const entityClasses = new Set(
-        (result.columns || []).map((column) => column.source_class),
-      );
-      if (GEOGRAPHIC_CLASSES.has(result.granularity)) {
-        entityClasses.add(result.granularity);
-      }
+      publishDataset();
+      return rows;
+    }
+
+    function publishDataset() {
+      const entityClasses = new Set((result.columns || []).map(column => column.source_class));
+      if (GEOGRAPHIC_CLASSES.has(result.granularity)) entityClasses.add(result.granularity);
       onDatasetChange({
+        selection: filters ? { ...criteria, sort, descending, selected_ids: [...picked] } : null,
         root: currentRoot(),
         fields: selectedFields,
         hiddenTronconIds: [...hiddenTronconIds],
         columns: result.columns || [],
         entityClasses: [...entityClasses],
       });
-      return rows;
     }
 
     async function loadNextBatch(generation = requestSequence, propagateError = false) {
@@ -410,7 +447,8 @@
           fields: activeDefinition.fields,
           hidden_troncon_ids: [...activeDefinition.hiddenTronconIds],
           offset: requestedOffset,
-          page_size: PAGE_SIZE,
+          ...(filters ? {...criteria, sort, descending} : {}),
+          page_size: filters ? 100 : PAGE_SIZE,
         }),
       })
         .then((payload) => {
@@ -459,6 +497,8 @@
       needsRefresh = false;
       requestSequence += 1;
       const generation = requestSequence;
+      onDatasetChange({fields:[],entityClasses:[]});
+      if (filters && initialized) preference?.save({root:currentRoot(),fields:selectedFields});
       result = { columns: [], rows: [] };
       nextOffset = 0;
       loaded = false;
@@ -514,22 +554,40 @@
         rootSelect.disabled = true;
         fieldSelect.disabled = true;
         addButton.disabled = true;
+        const version = ++catalogVersion;
         catalogPromise = fetchJson("/api/data/view-catalog")
           .then((payload) => {
+            if (version !== catalogVersion) return;
             catalog = normalizeCatalog(payload);
             catalogStale = false;
             rootSelect.replaceChildren();
+            const groups = new Map();
             catalog.roots.forEach((rootDefinition) => {
               const option = documentTarget.createElement("option");
               option.value = rootDefinition.id;
               option.textContent = rootDefinition.label;
-              rootSelect.append(option);
+              if (!rootDefinition.group) rootSelect.append(option);
+              else {
+                if (!groups.has(rootDefinition.group)) {
+                  const group = documentTarget.createElement("optgroup");
+                  group.label = rootDefinition.group; groups.set(group.label,group); rootSelect.append(group);
+                }
+                groups.get(rootDefinition.group).append(option);
+              }
             });
-            rootSelect.disabled = true;
+            rootSelect.disabled = !filters;
             if (!initialized) {
               // Apply once, never restore an intentionally emptied selection.
               if (!selectedFields.length && catalog.defaultView) {
                 selectedFields = catalog.defaultView.fields.map(field => ({ ...field }));
+              }
+              if (filters) {
+                chosenRoot = catalog.defaultRoot;
+                const saved = preference?.load();
+                if (catalog.roots.some(r => r.id === saved?.root) && Array.isArray(saved.fields)
+                    && saved.fields.every(f => tablesForRoot(catalog,saved.root).some(t => t.id === f.table && t.fields.some(col => col.id === f.field)))) {
+                  chosenRoot = saved.root; selectedFields = saved.fields;
+                }
               }
               initialized = true;
               needsRefresh = true;
@@ -542,6 +600,7 @@
             return catalog;
           })
           .catch((error) => {
+            if (version !== catalogVersion) return;
             catalogPromise = null;
             empty.textContent = error.message;
             status.textContent = "Catalogue indisponible";
@@ -577,6 +636,22 @@
       return value;
     }
 
+    function resetCriteria() {
+      filters?.reset(); criteria = {}; sort = null; descending = false; picked.clear();
+    }
+    filters?.addEventListener("submit", event => {
+      event.preventDefault(); picked.clear();
+      criteria = {search:filters.elements.search.value.trim(), commune:filters.elements.commune.value.trim(), archive:currentRoot() === "desordres" ? filters.elements.archive.value : "tous",
+        filter_column:filters.elements.column.value === "" ? null : Number(filters.elements.column.value),
+        filter_value:filters.elements.value.value};
+      void query();
+    });
+    if (filters) rootSelect.addEventListener("change", () => {
+      chosenRoot = rootSelect.value; resetCriteria();
+      const table = catalog.tables.find(t => t.id === chosenRoot);
+      selectedFields = table.fields.slice(0,4).map(f => ({table:chosenRoot,field:f.id}));
+      renderSelectedFields(); fillTableSelect(chosenRoot); void query();
+    });
     tableSelect.addEventListener("change", fillFieldSelect);
     addButton.addEventListener("click", () => {
       if (!tableSelect.value || !fieldSelect.value) return;
@@ -625,6 +700,32 @@
 
     renderResult();
     return {
+      snapshot() {
+        return {root:currentRoot(), fields:selectedFields, criteria, sort, descending,
+          picked:[...picked], loaded:result.rows.length, scroll:scrollContainer.scrollTop, hidden:[...hiddenTronconIds]};
+      },
+      async restore(saved) {
+        if (!saved || !filters) return;
+        await loadCatalog();
+        if (!catalog.roots.some(r => r.id === saved.root) || !Array.isArray(saved.fields) ||
+            !saved.fields.every(f => tablesForRoot(catalog,saved.root).some(t => t.id === f.table && t.fields.some(col => col.id === f.field)))) return;
+        chosenRoot=saved.root; selectedFields=saved.fields; criteria=saved.criteria || {};
+        sort=saved.sort; descending=saved.descending; picked=new Set(saved.picked); hiddenTronconIds=new Set(saved.hidden);
+        renderSelectedFields(); fillTableSelect(chosenRoot);
+        filters.elements.column.value=criteria.filter_column ?? "";
+        filters.elements.search.value=criteria.search || ""; filters.elements.value.value=criteria.filter_value || "";
+        filters.elements.commune.value=criteria.commune || "";
+        filters.elements.archive.value=criteria.archive || "tous";
+        await query(true);
+        while (open && result.has_next && result.rows.length < saved.loaded) await loadNextBatch(requestSequence,true);
+        scrollContainer.scrollTop=saved.scroll;
+      },
+      reset() {
+        ++requestSequence; ++catalogVersion; catalogPromise = null; initialized = false; open = false;
+        selectedFields = []; chosenRoot = ""; result = {columns:[],rows:[]}; resetCriteria();
+        catalog = {roots:[],tables:[]}; activeDefinition = null; loadingRequest = null; hiddenTronconIds.clear();
+        workspace.hidden = true; rootSelect.replaceChildren(); fillTableSelect(); renderSelectedFields(); renderResult();
+      },
       dependsOn,
       invalidate,
       loadCatalog,

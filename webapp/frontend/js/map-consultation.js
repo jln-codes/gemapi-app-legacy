@@ -170,7 +170,7 @@
       $("#territoire-current-state").textContent = pendingCommunes.size ? pendingCommunes.size+" commune(s) sélectionnée(s)" : "Toutes les communes";
     }
     async function communePage(offset) {
-      const signal = begin("communes");
+      const signal = begin("recherche-territoriale");
       if (!offset) choices.replaceChildren();
       const params = new URLSearchParams({q:$("#territoire-query").value.trim(),offset});
       const rows = await read("/api/territoire-administratif?"+params,signal);
@@ -219,7 +219,7 @@
       $("#territoire-query").value = ""; $("#territoire-query").focus(); territoryCount(); perform(communePage(0));
     }
     function closeTerritory() {
-      cancel("communes"); territory.hidden = true; choices.replaceChildren(); $("#territoire-current-state").textContent = "";
+      cancel("recherche-territoriale"); territory.hidden = true; choices.replaceChildren(); $("#territoire-current-state").textContent = "";
     }
     $("#open-map-territory").onclick = openTerritory;
     $("#close-territoire-modal").onclick = $("#cancel-territoire-modal").onclick = closeTerritory;
@@ -295,7 +295,11 @@
       fetchJson:url => read(url,begin("arbre")), hiddenTronconIds:hiddenTroncons,
       canZoom:() => Boolean(identity),
       onZoom:(kind,item,ids,resource) => perform(zoom(canonical(resource),item.id)),
-      onVisibilityChange:() => paint("troncons"),
+      onVisibilityChange:(_ids, selection, {origin}) => {
+        paint("troncons");
+        if (origin === "user" && HeritageSelectionSync.readPreference())
+          window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE, selection);
+      },
       onSelection:({item,resource}) => inspect(canonical(resource),item.id),
     });
     function setTree(open) {
@@ -507,12 +511,20 @@
       }
       buildLegend(); legendButton.hidden = heritage.toggleButton.hidden = toolsMenu.hidden = searchButton.hidden = false;
       window.InterPageBus?.subscribe("request-selection",publishSelection);
+      window.InterPageBus?.subscribe(HeritageSelectionSync.EVENT_TYPE, selection => {
+        if (HeritageSelectionSync.readPreference()) perform(heritage.applySelection(selection));
+      });
       window.InterPageBus?.subscribe("locate-selection", item => {
-        if (active && item?.famille === active.famille && item.id === active.id) perform(zoom(item.famille,item.id));
+        if (catalogue.has(item?.famille)) perform(zoom(item.famille,item.id));
       });
       try { fit((await read("/api/consultation/emprise-initiale",signal)).bbox); }
       catch (err) { if (signal.aborted) return; report(err); }
       ready = true; refresh();
+      const link = new URLSearchParams(location.search);
+      const family = canonical(link.get("entity")), id = link.get("id");
+      if (catalogue.has(family) && /^[0-9a-f-]{36}$/i.test(id || "")) {
+        await inspect(family,id); await zoom(family,id);
+      }
 
     }
     addEventListener("gemapi:session",event => perform(start(event.detail)));

@@ -43,6 +43,7 @@ const SHELL_URLS = [
   "/static/js/data-gpkg-export.js",
   "/static/js/data-view-builder.js",
   "/static/js/data-view.js",
+  "/static/js/base-access.js",
   "/static/js/disorder-reports.js",
   "/static/js/disorder-urgency-style.js",
   "/static/js/entity-editor-shell.js",

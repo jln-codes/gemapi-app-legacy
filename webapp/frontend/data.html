@@ -20,12 +20,12 @@
 
       <section class="technical-access-status app-modal-dialog" aria-labelledby="access-title">
         <header class="app-modal-header"><h1 id="access-title">Accès aux données</h1></header>
-        <div class="app-modal-body"><p>L’accès aux données est fermé dans cette version.</p></div>
+        <div class="app-modal-body"><p>Connectez-vous pour consulter le patrimoine.</p></div>
       </section>
       <div id="app-workspace" hidden class="data-workspace">
         <section id="data-statistics-view" class="data-statistics-view" aria-labelledby="data-statistics-title">
           <h1 id="data-statistics-title">Statistiques</h1>
-          <p>Le tableau de statistiques sera disponible prochainement.</p>
+          <div id="family-statistics"></div>
         </section>
         <section id="data-view-builder-workspace" class="data-view-builder-workspace" aria-label="Constructeur de vues" hidden>
           <section id="base-summary" class="base-summary" aria-labelledby="base-summary-title" hidden>
@@ -39,8 +39,8 @@
           </section>
           <section class="data-view-builder" aria-label="Construire une vue">
             <div class="data-view-builder-controls">
-              <label hidden>
-                Regrouper par
+              <label>
+                Famille racine
                 <select id="data-view-root"></select>
               </label>
               <label>
@@ -71,7 +71,15 @@
             <header class="data-view-result-header">
               <h2 id="data-view-result-title">Tableau résultant</h2>
               <p id="data-view-result-status" role="status"></p>
-              <button type="button" data-tool-action="offline-consultation">Synchronisation locale</button>
+              <form id="view-filters" class="data-view-builder-controls">
+                <label>Recherche <input name="search" maxlength="128" type="search"></label>
+                <label>Colonne <select name="column"></select></label>
+                <label>Commune (INSEE) <input name="commune" list="view-communes" maxlength="5" pattern="[0-9A-Za-z]{5}" autocomplete="off"></label>
+                <datalist id="view-communes"></datalist>
+                <label>Valeur exacte <input name="value" maxlength="128"></label>
+                <label>État <select name="archive"><option value="tous">Tous</option><option value="actifs">Actifs</option><option value="archives">Archivés</option></select></label>
+                <button type="submit">Filtrer</button>
+              </form>
             </header>
             <div class="data-view-result-scroll data-grid-scroll">
               <table id="data-view-result-table" class="data-grid-table" hidden>
@@ -225,8 +233,8 @@
       </div>
     </div>
     <script data-session-scoped src="/static/js/inter-page-bus.js" data-source="data"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/top-navigation.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/help-panel.js"></script>
+    <script src="/static/js/top-navigation.js"></script>
+    <script src="/static/js/help-panel.js" data-session-scoped></script>
     <script type="application/x-business-script" data-business-src="/static/js/reference-data.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/relation-selector.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/entity-form-view.js"></script>
@@ -240,8 +248,8 @@
     <script type="application/x-business-script" data-business-src="/static/js/amenagement-hydraulique-form.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/zone-stockage-form.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/prestation-form.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/heritage-panel.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/heritage-selection-sync.js"></script>
+    <script src="/static/js/heritage-panel.js"></script>
+    <script src="/static/js/heritage-selection-sync.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/interface-coordination.js" data-interface="data"></script>
     <script type="application/x-business-script" data-business-src="/static/js/resource-invalidation.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/resource-events.js"></script>
@@ -255,9 +263,9 @@
     <script type="application/x-business-script" data-business-src="/static/js/data-resource-invalidators.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/ai-panel.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/sql-tool.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/data-gpkg-export.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/data-view-builder.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/entity-navigation.js"></script>
+    <script src="/static/js/data-gpkg-export.js"></script>
+    <script src="/static/js/data-view-builder.js"></script>
+    <script src="/static/js/entity-navigation.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/disorder-related-objects.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/observation-form.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/observation-parent-list.js"></script>
@@ -273,13 +281,14 @@
     <script type="application/x-business-script" data-business-src="/static/js/photo-file.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/photo-offline.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/observation-create.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/disorder-reports.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/base-detail-registry.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/base-detail-repository.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/base-detail-view.js"></script>
+    <script src="/static/js/disorder-reports.js"></script>
+    <script src="/static/js/base-detail-registry.js"></script>
+    <script src="/static/js/base-detail-repository.js"></script>
+    <script src="/static/js/base-detail-view.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/base-detail-editor.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/base-detail-controller.js"></script>
-    <script type="application/x-business-script" data-business-src="/static/js/data-view.js"></script>
+    <script src="/static/js/base-detail-controller.js"></script>
+    <script src="/static/js/base-access.js"></script>
+    <script src="/static/js/data-view.js"></script>
     <script src="/static/js/pwa.js"></script>
     <script src="/static/js/shell-session.js"></script>
     <script src="/static/js/technical-shell.js"></script>

@@ -233,7 +233,7 @@
     const technical = header.parentElement?.hasAttribute("data-technical-shell");
     const commands = technical ? (interfaceType === "map"
       ? '<button id="open-technical-basemaps" type="button" class="menu-button" aria-expanded="false" aria-controls="pwa-settings-panel">Fonds de carte</button><button id="toggle-map-legend" class="menu-button" type="button" aria-controls="map-legend" aria-expanded="false" hidden>Légende</button>'
-      : "") : (interfaceType === "map" ? mapCommands() : dataCommands());
+      : `<span class="base-commands" hidden>${dataCommands()}</span>`) : (interfaceType === "map" ? mapCommands() : dataCommands());
     header.innerHTML = `
       <div class="app-brand">
         <img src="/branding/cartouche.png" alt="gemapi.dev" width="1200" height="400">
@@ -243,7 +243,7 @@
           <nav class="main-navigation" aria-label="Navigation ${interfaceType === "map" ? "principale" : "Données"}">
             ${commands}
             ${technical ? '<a class="menu-button" id="session-login" href="/" hidden>Connexion</a><button type="button" class="menu-button" id="session-logout" hidden>Déconnexion</button>' : ""}
-            ${technical ? "" : settings()}
+            ${technical && interfaceType === "data" ? `<span class="base-settings" hidden>${settings()}</span>` : technical ? "" : settings()}
             <button ${technical ? "hidden" : ""} id="toggle-ai" type="button" class="menu-button"
               aria-controls="ai-panel" aria-expanded="false">Assistant IA</button>
             <button ${technical ? "hidden" : ""} id="toggle-help" type="button" class="menu-button"
@@ -330,7 +330,7 @@
       urlModeSelect.closest("label").hidden = !runtime;
       urlModeStatus.hidden = !runtime;
       urlModeSelect.value = runtime?.urlMode?.() || "position";
-      urlModeSelect.addEventListener("change", () => {
+      if (runtime) urlModeSelect.addEventListener("change", () => {
         try {
           runtime.setUrlMode(urlModeSelect.value);
           urlModeStatus.textContent = "";

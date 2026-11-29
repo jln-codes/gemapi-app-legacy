@@ -98,7 +98,7 @@
     function render(detail) {
       primary.replaceChildren(); context.replaceChildren(); extensions.replaceChildren();
       slots.clear(); properties.clear();
-      const fields = Registry.fields(detail.resource, detail.values);
+      const fields = detail.fields || Registry.fields(detail.resource, detail.values);
       for (const group of detail.definition.sections) {
         const entries = fields.filter(spec => spec.section === group.key);
         if (!entries.length) continue;
@@ -114,7 +114,7 @@
       }
       followupActions.replaceChildren(observationsToggle, createObservation);
       observationList.replaceChildren(); observationList.hidden = true; observationsToggle.setAttribute("aria-expanded", "false");
-      followup.hidden = !detail.definition.observations && !["troncons", "desordres"].includes(detail.resource);
+      followup.hidden = Boolean(detail.fields) || !detail.definition.observations && !["troncons", "desordres"].includes(detail.resource);
       observationsToggle.hidden = !detail.definition.observations;
       updateProperties(detail); error.textContent = detail.errors.length ? "Certaines informations complémentaires n’ont pas pu être chargées. Les données disponibles restent consultables." : "";
       const invalidity = detail.values.invalidity_causes;

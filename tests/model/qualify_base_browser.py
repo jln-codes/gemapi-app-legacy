@@ -1,0 +1,52 @@
+"""Recette Chromium sur boucle locale avec la base éphémère des tests HTTP."""
+from contextlib import closing
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from urllib.request import urlopen
+
+from psycopg import sql
+from test_map_consultation import DisposableDemo, GROUPS, ROOT
+
+
+class Fixture(DisposableDemo, unittest.TestCase):
+    pass
+
+
+def main():
+    try:
+        Fixture.setUpClass()
+        for user, group in zip(("lecteur", "prestataire", "gestion"), GROUPS):
+            Fixture.admin.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE {}").format(
+                sql.Identifier(user), sql.Literal(Fixture.password), sql.Identifier(group)))
+        with closing(socket.socket()) as listener, tempfile.TemporaryDirectory(prefix="gemapi-browser-") as folder:
+            listener.bind(("127.0.0.1",0))
+            listener.listen()
+            port=listener.getsockname()[1]
+            origin=f"http://127.0.0.1:{port}"
+            env=dict(os.environ,AUTH_ORIGIN=origin,AUTH_ATTEMPTS_PER_MINUTE="100",GEMAPI_E2E_URL=origin,
+                     GEMAPI_TEST_PASSWORD=Fixture.password)
+            server=subprocess.Popen([sys.executable,"-m","uvicorn","digues_webapp.app:app","--fd",str(listener.fileno()),
+                                     "--no-access-log"],cwd=ROOT,env=env,pass_fds=(listener.fileno(),))
+            try:
+                for _ in range(30):
+                    try:
+                        with urlopen(origin+"/api/health",timeout=1): break
+                    except OSError:
+                        time.sleep(.3)
+                subprocess.run(["npx","--no-install","playwright","test","--workers=1",
+                                "--output="+folder,*(sys.argv[1:] or ["gemapi-base.spec.js","gemapi-carte.spec.js","gemapi-shell.spec.js"])],
+                               check=True,cwd=ROOT,env=env)
+            finally:
+                server.terminate()
+                server.wait(timeout=30)
+    finally:
+        Fixture.doClassCleanups()
+
+
+if __name__=="__main__":
+    main()

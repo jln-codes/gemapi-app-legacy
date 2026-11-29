@@ -19,7 +19,8 @@
     "vegetation",
     "amenagements_hydrauliques",
     "zones_stockage",
-    "prestations",
+    "prestations", "cours_eau", "ah", "ah_stockage", "ah_ouvrage", "ah_sections", "sites_terrestres",
+    "digues_reperes", "ouvrages_hydrauliques", "desordres", "observations", "photos", "communes",
   ]);
   const classes = new Set(ENTITY_CLASSES);
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

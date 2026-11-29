@@ -100,7 +100,8 @@ const endpoints = [
 const summaries = [
   Reports.catalogueSummary({ entry_count: 12, digue_count: 2, troncon_count: 5 }),
   Reports.catalogueSummary({ entry_count: 1, digue_count: 1, troncon_count: 1 }),
-  Reports.catalogueSummary({}),
+  Reports.catalogueSummary({ entry_count: 0, digue_count: 0, troncon_count: 0 }),
+  Reports.catalogueSummary({entry_count:3}),
 ];
 process.stdout.write(JSON.stringify({ endpoints, summaries,
   pdfUrl: Reports.disorderPdfUrl("d/1") }));''')
@@ -129,6 +130,7 @@ process.stdout.write(JSON.stringify({ endpoints, summaries,
                 "12 désordres · 2 digues · 5 tronçons",
                 "1 désordre · 1 digue · 1 tronçon",
                 "0 désordre · 0 digue · 0 tronçon",
+                "3 désordres",
             ],
         )
         self.assertEqual(result["pdfUrl"], "/api/desordres/d%2F1/pdf")
@@ -332,12 +334,13 @@ class DisorderReportsUiTest(unittest.TestCase):
         self.assertIn("createCatalogueController", self.map_script)
         self.assertIn("createCatalogueController", self.data_view)
         self.assertIn("disorder-catalogue", self.data_view)
-        self.assertIn('async onSelection(selection, { origin = "user" } = {})', self.data_view)
-        self.assertIn("toolsMenuList", self.data_view)
+        self.assertIn('onSelection:async (s,{origin})', self.data_view)
+        self.assertIn("getScope:() => scope", self.data_view)
 
     def test_disorder_pdf_is_contextual_in_carte_and_base(self):
-        from webapp.tests.test_web_api import mounted_map_html
-        self.assertEqual(mounted_map_html().count('id="desordre-pdf"'), 1)
+        markup = subprocess.check_output(["node", "webapp/tests/map-form-snapshot.cjs"],
+                                         cwd=FRONTEND_DIRECTORY.parents[1], text=True)
+        self.assertEqual(markup.count('id="desordre-pdf"'), 1)
         self.assertIn("createDisorderPdfController", self.map_script)
         self.assertIn('editorState.mode === "edit"', self.map_script)
         self.assertIn("Fiche PDF", self.detail_script)

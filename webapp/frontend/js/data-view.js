@@ -1,288 +1,260 @@
-(function initializeDataView() {
+/* Consultation Base : constructeur, navigation centrale, patrimoine et fiches desktop. */
+(() => {
   "use strict";
-
-  const appRoot = document.querySelector("main");
-  const workspace = document.querySelector("#app-workspace");
-  const statisticsView = document.querySelector("#data-statistics-view");
-  const statisticsButton = document.querySelector("#show-statistics");
-  const detailView = document.querySelector("#data-entity-detail");
-  const viewsButton = document.querySelector("#toggle-views");
-  const status = document.querySelector("#status");
-  const queriesView = document.querySelector("#queries-view");
-  const queriesButton = document.querySelector("#toggle-queries");
-  const queriesCloseButton = document.querySelector("#close-queries");
-  const toolsButton = document.querySelector("#toggle-tools-menu");
-  const toolsMenuList = document.querySelector("#tools-menu-list");
-  const header = document.querySelector(".app-header");
-  const navigationViewport = header.querySelector(".app-navigation-viewport");
-  const baseSummary = document.querySelector("#base-summary");
-  const baseSummaryCrs = document.querySelector("#base-summary-crs");
-  const heritageSelectionSyncCheckbox = document.querySelector(
-    "#sync-heritage-selection",
-  );
-  let showUuid = false;
-  // TopNavigation manages side panels; this mode owns the central workspace.
-  let centralMode = "statistics";
-  let selectedUrlTarget = null;
-  let selectedHeritageObject = null;
-  const hiddenTronconIds = new Set();
-  let heritageSelectionSyncController = null;
-
-  function syncDataUrl() {
-    const url = EntityNavigation.automaticUrl(window.location.href, {
-      view: "data", mode: window.BusinessRuntime?.urlMode?.() || "position", selected: selectedUrlTarget,
-    });
-    if (url !== window.location.pathname + window.location.search + window.location.hash) {
-      window.history.replaceState(window.history.state, "", url);
+  const $ = selector => document.querySelector(selector);
+  const main = $("main"), workspace = $("#app-workspace"), notice = $(".technical-access-status");
+  const statistics = $("#data-statistics-view"), detailPanel = $("#data-entity-detail");
+  const statsButton = $("#show-statistics"), viewsButton = $("#toggle-views");
+  const toolsButton = $("#toggle-tools-menu"), toolsMenu = $("#tools-menu-list"), header = $(".app-header");
+  const status = $("#status"), selectionSync = $("#sync-heritage-selection");
+  const privateControls = [$(".base-commands"),$(".base-settings"),$("#toggle-help"),$("#toggle-heritage")];
+  const definitions = Object.create(null);
+  function loadSetting(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function saveSetting(key,value) {
+    try { localStorage.setItem(key,value); } catch { /* Session courante en mémoire. */ }
+  }
+  let account, preferenceKey, central = "statistics", scope, selected, photoUrl, focusedRow;
+  const {request,json} = BaseAccess;
+  const prefs = {
+    load() { try { return JSON.parse(localStorage.getItem(preferenceKey) || "null"); } catch { return null; } },
+    save(p) { try { if (preferenceKey) localStorage.setItem(preferenceKey,JSON.stringify(p)); } catch {} },
+  };
+  const exports = [DataGeoPackage.createController({button:$("#data-view-export-gpkg"),status:$("#data-view-export-status"),fetchImpl:request}),
+    DataGeoPackage.createCsvController({button:$("#data-view-export-csv"),status:$("#data-view-export-status"),fetchImpl:request})];
+  const builder = DataViewBuilder.createController({
+    fetchJson:json, preference:prefs, onDatasetChange:data => exports.forEach(e => e.setDataset(data)),
+    onOpenEntity:(key,id,_entities,row) => { focusedRow = row || id; void detail.open(key,id); },
+  });
+  const canonical = k => ({amenagements_hydrauliques:"ah",zones_stockage:"ah_stockage"})[k] || k;
+  const geo = {aucune:"Sans localisation", propre:"Géométrie propre", référence:"Géométrie de référence", rattachement:"Géométrie du rattachement"};
+  function objectUrl(key,id) { return EntityNavigation.mapUrl(key,id); }
+  function locate(key,id) {
+    const url = objectUrl(key,id);
+    if ($("#open-interface-in-new-tab").checked) window.open(url,"gemapi-carte")?.focus();
+    else {
+      history.replaceState({...history.state,baseReturn:{context:account.context,key:selected?.key,id:selected?.id,row:focusedRow,view:builder.snapshot()}}, "");
+      location.assign(url);
     }
-  }
-  window.addEventListener("digues-app:url-mode-changed", syncDataUrl);
-  window.addEventListener("storage", event => {
-    if (event.key === window.BusinessRuntime?.urlModeKey) syncDataUrl();
-  });
-
-  const viewExportController = DataGeoPackage.createController({
-    button: document.querySelector("#data-view-export-gpkg"),
-    status: document.querySelector("#data-view-export-status"),
-    hideWhenUnavailable: true,
-  });
-  const viewCsvExportController = DataGeoPackage.createCsvController({
-    button: document.querySelector("#data-view-export-csv"),
-    status: document.querySelector("#data-view-export-status"),
-  });
-
-  function setViewDataset(dataset) {
-    viewExportController.setDataset(dataset);
-    viewCsvExportController.setDataset(dataset);
-  }
-
-  function openEntity(entityClass, entityId, entities = []) {
-    const identifier = String(entityId);
-    appRoot.dispatchEvent(new CustomEvent("digues-app:open-entity", {
-      detail: {
-        entityClass, entityId: identifier, entities,
-        source: getCentralSource(),
-      },
-    }));
-  }
-
-  const viewBuilderController = DataViewBuilder.createController({
-    hiddenTronconIds,
-    onOpenEntity: openEntity,
-    onDatasetChange: setViewDataset,
-  });
-  const detailController = BaseDetailController.createController({
-    eventTarget: appRoot,
-    getSource: getCentralSource,
-    onShow({ entityClass, entityId }) {
-      appRoot.dataset.selectedEntityClass = entityClass;
-      appRoot.dataset.selectedEntityId = entityId;
-      showCentralMode("detail");
-    },
-    onReady({ entityClass, entityId }) {
-      try { selectedUrlTarget = EntityNavigation.target(entityClass, entityId); }
-      catch (_) { selectedUrlTarget = null; }
-      syncDataUrl();
-    },
-    onClose({ source }) {
-      selectedUrlTarget = null;
-      syncDataUrl();
-      delete appRoot.dataset.selectedEntityClass;
-      delete appRoot.dataset.selectedEntityId;
-      showCentralMode(source);
-    },
-    onMutationConfirmed(mutation) {
-      return ResourceMutationController.publishMutation(mutation, { applyLocally: true });
-    },
-  });
-
-  const heritageController = HeritagePanel.createController({
-    getShowUuid: () => showUuid,
-    hiddenTronconIds,
-    async onSelection(selection, { origin = "user" } = {}) {
-      if (window.BusinessRuntime && (!BusinessRuntime.isActive() || !BusinessRuntime.can("business.read"))) return false;
-      if (origin !== "restore") {
-        if (!await detailController.open(selection.resource, selection.item.id)) return false;
-        navigation.close("heritage");
-      }
-      selectedHeritageObject = selection;
-      return true;
-    },
-    onVisibilityChange(nextHiddenTronconIds, selection, context) {
-      viewBuilderController.setHiddenTronconIds(nextHiddenTronconIds);
-      heritageSelectionSyncController?.selectionChanged(selection, context);
-    },
-  });
-  window.OfflineRuntime?.attachHeritage(heritageController);
-  heritageSelectionSyncController = HeritageSelectionSync.createController({
-    bus: InterPageBus,
-    checkbox: heritageSelectionSyncCheckbox,
-    heritageController,
-  });
-
-  DataResourceInvalidators.register({
-    mutationController: ResourceMutationController,
-    heritageController,
-    viewController: viewBuilderController,
-    detailController,
-  });
-  const aiController = AiPanel.createController();
-
-  function setQueriesOpen(open) {
-    if (open) showCentralMode("sql");
-    else if (centralMode === "sql") showCentralMode("statistics");
-  }
-
-  function positionToolsMenu() {
-    AppHeader.positionMenu({
-      button: toolsButton,
-      menu: toolsMenuList,
-      header,
-      windowTarget: window,
-      documentTarget: document,
-    });
-  }
-
-  function setToolsOpen(open) {
-    toolsMenuList.hidden = !open;
-    toolsButton.setAttribute("aria-expanded", String(open));
-    positionToolsMenu();
-  }
-
-  navigationViewport.addEventListener("scroll", positionToolsMenu, { passive: true });
-  window.addEventListener("resize", positionToolsMenu);
-  window.addEventListener("orientationchange", positionToolsMenu);
-
-  function getCentralSource() {
-    // Nested entity navigation retains the original return destination.
-    return centralMode === "detail" ? detailController.getSource() : centralMode;
-  }
-
-  function syncCentralContent() {
-    appRoot.dataset.centralView = centralMode;
-    statisticsView.hidden = centralMode !== "statistics";
-    detailView.hidden = centralMode !== "detail";
-    queriesView.hidden = centralMode !== "sql";
-    viewBuilderController.setOpen(centralMode === "views");
-    statisticsButton.setAttribute("aria-expanded", String(centralMode === "statistics"));
-    viewsButton.setAttribute("aria-expanded", String(centralMode === "views"));
-    queriesButton.setAttribute("aria-expanded", String(centralMode === "sql"));
-    appRoot.classList.toggle("queries-open", centralMode === "sql");
-  }
-
-  function showCentralMode(mode) {
-    centralMode = mode;
-    // SQL remains a TopNavigation entry for its compatibility with IA/panels.
-    // Its boolean is an adapter, never an independent central-content choice.
-    if (mode === "sql") navigation.open("queries");
-    else navigation.close("queries");
-    syncCentralContent();
-  }
-
-  function activateCentralMode(mode) {
-    if (centralMode === "detail" && !detailController.close()) return false;
-    showCentralMode(mode);
     return true;
   }
-
-  const navigation = TopNavigation.createController({
-    additionalCompatiblePairs: [["heritage", "ai"]],
-    entries: {
-      heritage: {
-        panel: heritageController.panel,
-        toggleButton: heritageController.toggleButton,
-        closeButton: heritageController.closeButton,
-        initialOpen: false,
-        setOpen: heritageController.setOpen,
-      },
-      queries: {
-        panel: queriesView,
-        toggleButton: queriesButton,
-        closeButton: queriesCloseButton,
-        initialOpen: false,
-        canOpen: () => centralMode !== "detail" || detailController.close(),
-        setOpen: setQueriesOpen,
-      },
-      tools: {
-        toggleButton: toolsButton,
-        initialOpen: !toolsMenuList.hidden,
-        setOpen: setToolsOpen,
-      },
-      ai: {
-        panel: aiController.panel,
-        toggleButton: aiController.toggleButton,
-        closeButton: aiController.closeButton,
-        initialOpen: false,
-        setOpen: aiController.setOpen,
-      },
-    },
-    onChange(navigationState, mode) {
-      appRoot.dataset.layout = mode;
-      for (const name of ["heritage", "ai"]) {
-        appRoot.classList.toggle(`${name}-open`, Boolean(navigationState[name]));
-      }
-      syncCentralContent();
-    },
-  });
-
-  const catalogueController = window.DisorderReports?.createCatalogueController({
-    button: document.querySelector('[data-tool-action="disorder-catalogue"]'),
-    status,
-    getScope: () => selectedHeritageObject,
-    onInvoke: () => navigation.close("tools"),
-  });
-
-  statisticsButton.addEventListener("click", () => activateCentralMode("statistics"));
-  viewsButton.addEventListener("click", () => activateCentralMode(
-    centralMode === "views" ? "statistics" : "views",
-  ));
-
-  function syncLayout() {
-    navigation.setLayout(workspace.clientWidth, window.innerHeight);
+  function revokePhoto() {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = null;
   }
-  syncLayout();
-  new ResizeObserver(syncLayout).observe(workspace);
-  window.addEventListener("resize", syncLayout);
-
-  const initialData = Promise.resolve(window.ResourceEventTransport?.bootstrap).then(
-    () => heritageController.load(),
-  );
-  window.ResourceEventTransport?.start(initialData);
-
-  try {
-    const requested = EntityNavigation.fromSearch(window.location.search);
-    if (requested) openEntity(requested.entityClass, requested.id);
-  } catch (_) { /* Unknown or malformed deep links never select an object. */ }
-
-  window.BusinessRuntime.fetch("/api/base-summary")
-    .then((response) => {
-      if (!response.ok) throw new Error("Synthèse indisponible");
-      return response.json();
-    })
-    .then((summary) => {
-      if (typeof summary?.crs?.label !== "string" || !summary.crs.label.trim()) {
-        throw new Error("CRS actif absent");
+  async function read(key,id) {
+    const def = definitions[key];
+    const data = await json(def.fiche + encodeURIComponent(id));
+    const links = await json(`/api/consultation/${key}/${id}/relations`);
+    const values = {...data.champs, id, localisation:geo[data.origine]};
+    const fields = [];
+    const captions = {cree_le:"Créé le",date_modification:"Dernière modification",modifie_par:"Modifié par",
+      localisation:"Localisation",id:"Identifiant",urgence_recente:"Urgence récente",origine_mesures:"Origine des mesures"};
+    const legacy = BaseDetailRegistry.definitions[key]?.fields || [];
+    for (const [name,value] of Object.entries(values)) {
+      if (value == null || value === "" || /^photo_[12]_presente$/.test(name) ||
+          (name.endsWith("_id") && values[name.slice(0,-3)] != null)) continue;
+      const known = legacy.find(f => f.key === name);
+      const section = ["version","cree_le","modifie_par","date_modification","id"].includes(name) ? "technical"
+        : name === "localisation" ? "geometry" : ["designation","intitule","nom","libelle"].includes(name)
+        ? "identification" : "characteristics";
+      fields.push({key:name,section,label:captions[name] || def.labels?.[name] || known?.label ||
+        name[0].toUpperCase()+name.slice(1).replaceAll("_"," "),
+        format:typeof value === "boolean" ? "boolean" : name.startsWith("date_") ? "date" : "text"});
+    }
+    return {resource:key,id, definition:def,payload:data,values,fields,links,relations:{},errors:[],
+      title:data.libelle,subtitle:def.group || "Consultation",map:Boolean(data.geometry) || ["digues","systemes","ah"].includes(key)};
+  }
+  function extensions(view,item,navigate,isCurrent) {
+    const {resource:key,id,payload} = item;
+    function showMedia(slot,url,label) {
+      const button = view.button(label,async () => {
+        try {
+          const res = await request(url);
+          if (!res.ok) throw new Error("Photographie indisponible.");
+          const blob = await res.blob(); if (!isCurrent()) return;
+          revokePhoto(); photoUrl = URL.createObjectURL(blob);
+          const image = view.node("img","base-photo-preview"); image.alt = label; image.src = photoUrl;
+          slot.querySelector("img")?.remove(); slot.append(image);
+        } catch (e) { if (isCurrent()) view.error.textContent = e.message; }
+      });
+      slot.append(button);
+    }
+    if (key === "photos") showMedia(view.slot("photo","Photographie"),`/api/photos/${id}/content`,"Afficher la photographie");
+    if (key === "prestations") for (const n of [1,2]) {
+      if (payload.champs["photo_"+n+"_presente"])
+        showMedia(view.slot("photo","Photographies"),`/api/consultation/prestations/${id}/photos/${n}`,"Photographie "+n);
+    }
+    function append(page) {
+      for (const row of page.items) {
+        const block = view.slot(row.liens.join("-"),row.liens.join(" · "));
+        const entry = view.node("div","base-relation");
+        entry.append(view.button(definitions[row.famille].label+" · "+row.libelle,() => navigate(row.famille,row.id)));
+        if (!item.map && row.liens.includes("Parent direct"))
+          entry.append(view.button("Localiser le rattachement",() => locate(row.famille,row.id)));
+        block.append(entry);
       }
-      baseSummaryCrs.textContent = summary.crs.label;
-      baseSummary.hidden = false;
-    })
-    .catch(() => {
-      baseSummary.hidden = true;
+      if (page.suite != null) {
+        const button = view.button("Afficher la suite",async () => {
+          button.disabled = true;
+          try {
+            const next = await json(`/api/consultation/${key}/${id}/relations?offset=${page.suite}`);
+            if (isCurrent()) { button.remove(); append(next); }
+          } catch (e) { if (isCurrent()) { view.error.textContent=e.message; button.disabled=false; } }
+        });
+        view.extensions.append(button);
+      }
+    }
+    append(item.links);
+    if (key === "desordres") {
+      const block = view.slot("reports","Documents"), button = view.button("Fiche PDF",() => {});
+      block.append(button);
+      DisorderReports.createDisorderPdfController({button,status:view.status,getDisorderId:() => id,fetchImpl:request});
+    }
+  }
+  function setMode(mode) {
+    central = mode; main.dataset.centralView = mode;
+    statistics.hidden = mode !== "statistics"; detailPanel.hidden = mode !== "detail";
+    builder.setOpen(mode === "views");
+    viewsButton.setAttribute("aria-expanded",String(mode === "views"));
+    statsButton.setAttribute("aria-expanded",String(mode === "statistics"));
+  }
+  function syncUrl() {
+    if (!account) return;
+    const mode = $("#url-content-mode").value;
+    const current = EntityNavigation.automaticUrl(location.href,{view:"data",mode,selected:selected && {entityClass:selected.key,id:selected.id}});
+    history.replaceState(history.state,"",current);
+  }
+  const detail = BaseDetailController.createController({
+    definitions, readOnly:true, repository:{read}, readExtensions:extensions, onLocate:locate,
+    getSource:() => central, onShow:() => { revokePhoto(); setMode("detail"); },
+    onReady:({entityClass:key,entityId:id}) => { selected = {key,id}; syncUrl(); },
+    onClose:({source}) => { revokePhoto(); selected = null; syncUrl(); setMode(source);
+      if (focusedRow) workspace.querySelector(`button[data-entity-id="${CSS.escape(focusedRow)}"]`)?.focus(); },
+  });
+  const heritage = HeritagePanel.createController({
+    fetchJson:json, canZoom:() => Boolean(account), onZoom:(_kind,item,_ids,key) => locate(canonical(key),item.id),
+    onSelection:async (s,{origin}) => {
+      scope = s;
+      if (origin !== "restore") return detail.open(canonical(s.resource),s.item.id);
+      return true;
+    },
+    onVisibilityChange:(ids,s,{origin}) => {
+      builder.setHiddenTronconIds(ids);
+      if (origin === "user" && selectionSync.checked) window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE,s);
+    },
+  });
+  function positionTools() {
+    AppHeader.positionMenu({button:toolsButton,menu:toolsMenu,header,documentTarget:document,windowTarget:window});
+  }
+  const navigation = TopNavigation.createController({entries:{
+    heritage:{panel:heritage.panel,toggleButton:heritage.toggleButton,closeButton:heritage.closeButton,setOpen:heritage.setOpen},
+    tools:{toggleButton:toolsButton,setOpen:open => { toolsMenu.hidden = !open; toolsButton.setAttribute("aria-expanded",String(open)); positionTools(); }},
+  },onChange:(state,mode) => {main.dataset.layout=mode; main.classList.toggle("heritage-open",state.heritage);}});
+  new ResizeObserver(() => navigation.setLayout(workspace.clientWidth,innerHeight)).observe(workspace);
+  header.querySelector(".app-navigation-viewport").addEventListener("scroll",positionTools);
+  addEventListener("resize",positionTools);
+  DisorderReports.createCatalogueController({button:$('[data-tool-action=disorder-catalogue]'),status,
+    getScope:() => scope,fetchImpl:request,onInvoke:() => navigation.close("tools")});
+  function openMode(mode) { if (central === "detail") detail.close(); setMode(mode); }
+  statsButton.onclick = () => openMode("statistics");
+  viewsButton.onclick = () => openMode(central === "views" ? "statistics" : "views");
+  $("#toggle-queries").disabled = true; $("#toggle-queries").title = "Qualification SQL à venir";
+  $('[data-tool-action=offline-consultation]').hidden = true;
+  const newTab = $("#open-interface-in-new-tab"), urlMode = $("#url-content-mode");
+  newTab.checked = loadSetting("digues-app:interface-open-new-tab-enabled") !== "false";
+  newTab.onchange = () => saveSetting("digues-app:interface-open-new-tab-enabled",String(newTab.checked));
+  selectionSync.checked = HeritageSelectionSync.readPreference();
+  selectionSync.onchange = () => HeritageSelectionSync.writePreference(selectionSync.checked);
+  urlMode.closest("label").hidden = false;
+  urlMode.onchange = () => { saveSetting(preferenceKey+":url",urlMode.value); syncUrl(); };
+  $(".view-switcher").onclick = e => {
+    if (!account) return;
+    if (selected) { e.preventDefault(); locate(selected.key,selected.id); }
+    else if (newTab.checked) { e.preventDefault(); window.open("/carte","gemapi-carte")?.focus(); }
+  };
+  const communeInput = $("#view-filters [name=commune]"), communeList = $("#view-communes");
+  let communeTimer;
+  function suggestCommunes() {
+    const captured = account, term = communeInput.value;
+    clearTimeout(communeTimer);
+    communeTimer = setTimeout(async () => {
+      try {
+        const rows = await json("/api/territoire-administratif?q="+encodeURIComponent(term));
+        if (captured === account && term === communeInput.value)
+          communeList.replaceChildren(...rows.map(row => new Option(row.nom,row.insee)));
+      } catch (error) {
+        if (captured === account && error.name !== "AbortError") status.textContent=error.message;
+      }
+    },200);
+  }
+  communeInput.addEventListener("focus",suggestCommunes);
+  communeInput.addEventListener("input",suggestCommunes);
+  function reset() {
+    clearTimeout(communeTimer); communeList.replaceChildren();
+    account=null; preferenceKey=null; BaseAccess.reset(null); selected=scope=null;
+    focusedRow=null; revokePhoto(); privateControls.forEach(c => c.hidden=true);
+    notice.hidden=false; workspace.hidden=true;
+    navigation.close("heritage"); navigation.close("tools");
+    if (detail.getState().open) detail.close({force:true});
+    heritage.reset(); builder.reset(); setMode("statistics");
+    detail.getView().subtitle.textContent=""; detail.getView().error.textContent=""; detail.getView().status.textContent="";
+    detail.getView().grid.querySelectorAll(".base-detail__column").forEach(n=>n.replaceChildren());
+    detail.getView().extensions.replaceChildren(); detail.getView().title.textContent="";
+    $("#family-statistics").replaceChildren(); $("#data-view-export-status").textContent="";
+    $("#base-summary-crs").textContent=""; status.textContent="";
+    for (const key of Object.keys(definitions)) delete definitions[key];
+    help.close();
+  }
+  async function start(identity) {
+    reset(); if (!identity) return;
+    account=identity; BaseAccess.reset(identity);
+    if (history.state?.baseReturn && history.state.baseReturn.context !== identity.context)
+      history.replaceState({...history.state,baseReturn:null},"");
+    preferenceKey="gemapi:base:vues:"+encodeURIComponent(identity.login);
+    urlMode.value=loadSetting(preferenceKey+":url") || "position";
+    const mapCatalog=await json("/api/consultation/catalogue-carte");
+    const catalog=await json("/api/data/view-catalog");
+    if (identity !== account) return;
+    for (const item of mapCatalog) {
+      const table=catalog.tables.find(t=>t.id===item.famille);
+      definitions[item.famille]={label:item.titre,fiche:item.fiche,sections:BaseDetailRegistry.SECTIONS,
+        group:catalog.roots.find(r=>r.id===item.famille)?.group,labels:Object.fromEntries((table?.fields || []).map(f=>[f.id,f.label]))};
+    }
+    privateControls.forEach(c=>c.hidden=false); notice.hidden=true; workspace.hidden=false;
+    const bus=window.InterPageBus;
+    bus?.subscribe(HeritageSelectionSync.EVENT_TYPE,s=>{ if (selectionSync.checked) void heritage.applySelection(s); });
+    bus?.subscribe("map-selection",s=>{
+      if (selectionSync.checked && definitions[s?.famille] && central !== "detail") void detail.open(s.famille,s.id);
     });
-
-  fetch("/api/config")
-    .then((response) => {
-      if (!response.ok) throw new Error("Backend indisponible");
-      return response.json();
-    })
-    .then((config) => {
-      showUuid = Boolean(config.show_uuid);
-      document.body.classList.toggle("show-uuid", showUuid);
-      status.textContent = "Backend disponible";
-      status.classList.remove("error");
-    })
-    .catch(() => {
-      status.textContent = "Backend indisponible";
-      status.classList.add("error");
-    });
-}());
+    let link;
+    try { link=EntityNavigation.fromSearch(location.search); } catch { status.textContent="Lien de consultation invalide."; }
+    const back=history.state?.baseReturn;
+    if (back?.context===identity.context && definitions[back.key]) {
+      history.replaceState({...history.state,baseReturn:null},"");
+      setMode("views"); await builder.restore(back.view);
+      focusedRow=back.row; await detail.open(back.key,back.id,"views");
+    } else if (link && definitions[canonical(link.entityClass)]) void detail.open(canonical(link.entityClass),link.id);
+    else if (selectionSync.checked) bus?.publish("request-selection",null);
+    const data=await json("/api/base-summary");
+    if (identity !== account) return;
+    $("#base-summary-crs").textContent=data.crs.label; $("#base-summary").hidden=false;
+    const grid=$("#family-statistics");
+    for (const group of new Set(catalog.roots.map(r=>r.group))) {
+      const section=document.createElement("section"); section.className="base-summary";
+      const title=document.createElement("h2"); title.textContent=group;
+      const list=document.createElement("dl"); list.className="base-summary-grid";
+      const items=catalog.roots.filter(r=>r.group===group);
+      if (items.some(r=>r.id==="desordres")) items.push({id:"desordres_actifs",label:"Désordres actifs"},{id:"desordres_archives",label:"Désordres archivés"});
+      for (const item of items) {
+        const block=document.createElement("div"); block.className="base-summary-item";
+        const term=document.createElement("dt"), value=document.createElement("dd");
+        term.textContent=item.label; value.textContent=data.effectifs[item.id]; block.append(term,value); list.append(block);
+      }
+      section.append(title,list); grid.append(section);
+    }
+  }
+  addEventListener("gemapi:session",e=>start(e.detail).catch(err=>{ if (e.detail===account && err.name!=="AbortError") status.textContent=err.message; }));
+  const help = HelpPanel.mount({root:window,documentTarget:document,fetchImpl:request});
+})();

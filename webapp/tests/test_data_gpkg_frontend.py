@@ -23,7 +23,7 @@ class DataGeoPackageFrontendTest(unittest.TestCase):
         ):
             self.assertIn(f'id="{identifier}"', self.page)
         self.assertIn('src="/static/js/data-gpkg-export.js"', self.page)
-        self.assertIn("onDatasetChange: setViewDataset", self.data_script)
+        self.assertIn("onDatasetChange:data => exports.forEach(e => e.setDataset(data))", self.data_script)
         self.assertNotIn("leaflet", self.page.casefold())
         self.assertNotIn("map.js", self.page)
 

@@ -59,7 +59,7 @@
       hidden_troncon_ids: [...new Set(
         (dataset?.hiddenTronconIds || []).map(String),
       )],
-      entity_classes: [...new Set(dataset?.entityClasses || [])],
+      ...(dataset?.selection ? dataset.selection : {entity_classes: [...new Set(dataset?.entityClasses || [])]}),
     };
   }
 
@@ -88,7 +88,7 @@
     function setDataset(nextDataset) {
       dataset = nextDataset || { columns: [], rows: [] };
       const available = dataset.fields?.length > 0
-        && hasPotentialGeometry(dataset.entityClasses);
+        && (Boolean(dataset.selection) || hasPotentialGeometry(dataset.entityClasses));
       button.disabled = !available;
       if (hideWhenUnavailable) button.hidden = !available;
       if (!available) status.textContent = "";
@@ -125,7 +125,7 @@
         status.textContent = error.message;
       } finally {
         button.disabled = !(dataset.fields?.length > 0
-          && hasPotentialGeometry(dataset.entityClasses));
+          && (Boolean(dataset.selection) || hasPotentialGeometry(dataset.entityClasses)));
       }
     }
 

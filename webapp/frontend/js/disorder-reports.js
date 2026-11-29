@@ -58,6 +58,7 @@
     const count = Number(payload?.entry_count) || 0;
     const digues = Number(payload?.digue_count) || 0;
     const troncons = Number(payload?.troncon_count) || 0;
+    if (payload?.digue_count == null) return plural(count, "désordre", "désordres");
     return [
       plural(count, "désordre", "désordres"),
       plural(digues, "digue", "digues"),

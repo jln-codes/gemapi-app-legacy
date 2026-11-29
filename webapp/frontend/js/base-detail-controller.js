@@ -12,6 +12,7 @@
     panel = rootElement.querySelector("#data-entity-detail"), fetchJson = Repository.fetchJson,
     getSource = () => "statistics", onShow = () => {}, onReady = () => {}, onClose = () => {},
     onMutationConfirmed = () => {}, createView = View.create, createEditor = options => root.BaseDetailEditor.create(options),
+    readOnly = false, definitions = Registry.definitions, onLocate, readExtensions,
     repository = Repository.create({ request: fetchJson }) } = {}) {
     const document = panel.ownerDocument;
     let current = null, target = null, source = "statistics", generation = 0, capturedRuntime;
@@ -19,17 +20,17 @@
     let currentRead = null;
     const stack = [];
     let reperageSummary = null, characteristics = null, inverse = null;
-    const can = permission => !root.BusinessRuntime || root.BusinessRuntime.can(permission);
+    const can = permission => readOnly ? permission === "business.read" : !root.BusinessRuntime || root.BusinessRuntime.can(permission);
     const active = () => root.BusinessRuntime?.isActive?.() !== false;
     const live = (token = generation) => token === generation && capturedRuntime === root.BusinessRuntime && active() && !panel.hidden;
     const view = createView({ panel, document, onBack: back, onClose: close, onEdit: startEditing,
       onMap: showMap, onNavigate: navigate, onObservations: toggleObservations, onCreateObservation: createObservation });
-    const editor = createEditor({ host: view.editorHost, request: fetchJson, onMutationConfirmed,
+    const editor = !readOnly && createEditor({ host: view.editorHost, request: fetchJson, onMutationConfirmed,
       contextActions: [view.back, view.map], onClose: close, onManageReperage: manageReperage,
       onReturn: returnFromEditor, onNavigate: (resource, id) => {
         editing = false; return navigate(resource, id);
       }, onStateChange: sync });
-    function hasDraft() { return editor.hasDraft() || Boolean(characteristics?.hasDraft()); }
+    function hasDraft() { return Boolean(editor && editor.hasDraft()) || Boolean(characteristics?.hasDraft()); }
     function extensionPending() { return Boolean(characteristics?.isPending()); }
     function getState() {
       const editState = editing ? editor.getState() : {};
@@ -44,6 +45,7 @@
         canMap: canMap() });
     }
     function canMap() {
+      if (readOnly) return Boolean(current?.map);
       if (!current?.definition.map) return false;
       try { root.EntityNavigation.target(current.resource, current.id); return true; }
       catch (_error) { return false; }
@@ -52,7 +54,7 @@
       if(current?.resource==='troncons'&&root.TronconReperage?.isOpenFor(current.id)&&!root.TronconReperage.close())return false;
       if (!active() || extensionPending() || editing && editor.isBlocked()) return false;
       if (characteristics?.hasDraft() && !root.confirm("Abandonner les modifications de cette fiche ?")) return false;
-      if (!editor.close()) return false;
+      if (editor && !editor.close()) return false;
       editing = false; return true;
     }
     function disposeExtensions() {
@@ -73,8 +75,8 @@
       disposeExtensions(); current = null;
       view.scroll.replaceChildren(view.grid, view.extensions, view.followup);
       view.grid.hidden = true; view.extensions.replaceChildren(); view.followup.hidden = true;
-      view.title.textContent = Registry.get(selected.resource).label;
-      view.status.textContent = `Chargement de la fiche ${Registry.get(selected.resource).label.toLocaleLowerCase("fr")}…`;
+      view.title.textContent = definitions[selected.resource].label;
+      view.status.textContent = `Chargement de la fiche ${definitions[selected.resource].label.toLocaleLowerCase("fr")}…`;
       view.error.textContent = ""; sync();
       try {
         const detail = await repository.read(selected.resource, selected.id);
@@ -103,7 +105,7 @@
     }
     async function open(resource, id, origin = getSource(), _entities = [], { internal = false, restore = null, historyBack = false } = {}) {
       const identifier = String(id ?? "").trim();
-      if (!Registry.definitions[resource] || !identifier || !can("business.read") || !allowLeave()) return false;
+      if (!Object.hasOwn(definitions,resource) || !identifier || !can("business.read") || !allowLeave()) return false;
       if (panel.hidden) { originFocus = document.activeElement; source = ["statistics", "views", "sql"].includes(origin) ? origin : "statistics"; }
       else if (internal && target) stack.push(snapshot());
       if (historyBack) stack.pop();
@@ -159,6 +161,7 @@
     }
     function showMap() {
       if (!canMap() || !allowLeave()) return false;
+      if (onLocate) return onLocate(current.resource, current.id);
       root.location.assign(root.EntityNavigation.mapUrl(current.resource, current.id)); return true;
     }
     async function manageReperage() {
@@ -199,6 +202,7 @@
     }
     function mountExtensions(detail, token) {
       const isCurrent = () => live(token) && current === detail && !editing;
+      if (readOnly) { readExtensions?.(view, detail, navigate, isCurrent); return; }
       if (Object.hasOwn(detail.payload, "geometry") && root.EntityGeometryDraft) {
         const geometry = view.slot("geometry-details", "Coordonnées et repérage détaillés", { collapsed: true, parent: view.slots.get("geometry") });
         let rendered = false;

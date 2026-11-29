@@ -146,14 +146,14 @@ process.stdout.write(JSON.stringify({{
             "hidden_troncon_ids: [...activeDefinition.hiddenTronconIds]",
             self.script,
         )
-        self.assertIn("page_size: PAGE_SIZE", self.script)
+        self.assertIn("page_size: filters ? 100 : PAGE_SIZE", self.script)
         self.assertIn('querySelector(".data-view-result-scroll")', self.script)
         self.assertNotIn('id="data-view-previous"', self.page)
         self.assertNotIn('id="data-view-next"', self.page)
         self.assertNotIn("Précédente", self.page)
         self.assertNotIn("Suivante", self.page)
-        self.assertIn("setHiddenTronconIds(nextHiddenTronconIds)", self.data_script)
-        self.assertIn('viewBuilderController.setOpen(centralMode === "views")', self.data_script)
+        self.assertIn("builder.setHiddenTronconIds(ids)", self.data_script)
+        self.assertIn('builder.setOpen(mode === "views")', self.data_script)
 
     def test_controller_adds_removes_and_refreshes_columns_in_order(self):
         node = shutil.which("node")

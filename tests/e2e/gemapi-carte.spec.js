@@ -44,7 +44,9 @@ test("visibilités, légende, arbre patrimonial et sélection des descendants",a
   await page.locator("#legend-disorder-urgencies").scrollIntoViewIfNeeded();
   await capture(page,"legende-prestations");
   await page.locator("#toggle-map-legend").click();
+  const heritageLoaded = page.waitForResponse(r => new URL(r.url()).pathname === "/api/systemes-endiguement");
   await page.locator("#toggle-heritage").click();
+  expect((await heritageLoaded).status()).toBe(200);
   await expect(page.locator("#heritage-tree .heritage-branch")).toHaveCount(4);
   const system = page.locator(".tree-name[data-object-resource=systemes]").first();
   await system.click();
