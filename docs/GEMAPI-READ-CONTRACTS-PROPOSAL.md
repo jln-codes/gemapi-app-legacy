@@ -1,4 +1,25 @@
-# Contrats de lecture de Carte et propositions pour Base
+# Contrats de lecture de Carte et Base
+
+## Contrat de Base livré par INIT-07C
+
+Les opérations suivantes exigent le cookie HTTP de la session, son contexte `X-Gemapi-Context` et l’admission PostgreSQL individuelle. Pour les trois POST de lecture, le serveur vérifie également l’origine et `X-Gemapi-CSRF`. Le schéma et les références PostGIS proviennent du déploiement. Familles, champs, jointures et clés de tri sont résolus dans un registre serveur fermé. PostgreSQL applique ses concessions dans une transaction en lecture seule. Toutes les réponses métier portent `Cache-Control: private, no-store`.
+
+| Opération | Entrée et résultat |
+| --- | --- |
+| GET `/api/base-summary` | `effectifs` contient les 19 familles, plus `desordres_actifs` et `desordres_archives`. Chaque compteur part de la table racine. `crs` identifie EPSG:3950. |
+| GET `/api/data/view-catalog` | Racines groupées, projection initiale Désordres et descripteurs des champs et familles compatibles. |
+| POST `/api/data/view-query` | `root`, liste ordonnée `fields[{table, field}]` (1–100), `offset`, `page_size` (1–2 000). Base charge 100 lignes à la fois. Réponse avec colonnes, identités, valeurs, total filtré, offset et indicateur de suite. Une identité par ligne, y compris en présence de N:N. |
+| POST `/api/data/export-csv` | Définition du tableau et éventuels `selected_ids`. UTF-8 avec BOM, séparateur point-virgule, première colonne UUID, puis les colonnes choisies. Protection des champs texte interprétables comme formules. |
+| POST `/api/data/export-gpkg` | Même définition. Table `vue_resultats` avec identité, ordre, valeurs et origine de localisation. Les couches spatiales reprennent les coordonnées et les types natifs en EPSG:3950. Un objet sans localisation produit une ligne attributaire. |
+| GET `/api/desordres/{desordre_id}/pdf` | Fiche d’un désordre, observations, photo disponible, localisation renseignée et tracé disponible du tronçon direct. |
+| GET catalogue et PDF des systèmes, digues, tronçons et aménagements | `/api/{ressource}/{uuid}/desordres/catalogue` puis suffixe `/pdf`. Métadonnées de périmètre, nombre de désordres distincts, identités et motifs de rattachement. Les chemins exacts figurent dans l’inventaire du bilan. |
+| GET `/api/help/documents` et `/api/help/documents/{document_id}` | Index et contenu du guide embarqué. Le serveur choisit le fichier. |
+
+La vue et les deux exports partagent les options suivantes. `search` recherche littéralement dans l’identité et les valeurs affichées. `filter_column` et `filter_value` demandent une égalité sur la colonne d’indice zéro ou supérieur. Une relation multiple correspond si un membre satisfait ce filtre. `sort` et `descending` trient puis départagent par UUID, avec les valeurs nulles en dernier. `commune` utilise le code INSEE et la même intersection que Carte. `archive` vaut `tous`, `actifs` ou `archives` pour les désordres. `hidden_troncon_ids` conserve les objets hors tronçon et ceux qui ont encore un chemin visible. `selected_ids` peut limiter l’export à 2 000 identités. Le serveur refuse un export dépassant 10 000 lignes ou un catalogue dépassant 500 désordres (413). Une page vide conserve le total. Chaque requête possède son propre instantané PostgreSQL. Deux pages demandées avant et après une modification concurrente peuvent refléter des états successifs.
+
+Les fiches de Base réutilisent le catalogue, les fiches, les emprises, les photographies et les relations de Carte. Chaque relation porte `liens` (parent ou enfant direct, association explicite ou rattachement indirect). Le rapport distingue les chemins directs, par descendant et par association. La seule intersection spatiale n’intègre aucun désordre au rapport. Une cible absente donne 404, un catalogue vide donne un compte nul et son téléchargement PDF donne 404. Un contrôle de session échoué donne 401, 403 ou 409 selon le contrat d’authentification. Une projection incompatible donne 422.
+
+Voir l’[inventaire des 144 couples historiques et des neuf chemins complémentaires](../audits/GEMAPI-INIT-07C.md#inventaire-http). Les propositions INIT-07A reproduites plus bas conservent leur statut historique.
 
 ## Contrat livré par INIT-07B
 

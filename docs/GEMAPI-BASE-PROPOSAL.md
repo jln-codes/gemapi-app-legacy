@@ -1,5 +1,17 @@
 # INIT-07A — Transformation de Base et réemploi des formulaires Carte
 
+## Consultation livrée par INIT-07C
+
+Statistiques ouvre la page après authentification. Le menu Vues conserve le constructeur, le séparateur redimensionnable, la sélection des colonnes et le chargement progressif. La préférence individuelle de racine et de colonnes précède la vue initiale Désordres. Une ligne identifie un seul objet racine. Les désignations liées à plusieurs objets apparaissent dans la même cellule. Le filtre exact sur une colonne liée sélectionne la racine dès qu’un de ces objets correspond.
+
+Les huit groupes et les 19 racines décrits ci-dessous sont disponibles. Milieux terrestres contient les sites. Éléments patrimoniaux contient végétation, mobilier et cheminements. Dans Patrimoine et dans la fiche, chaque élément rejoint son parent effectif. Le constructeur peut inclure les colonnes d’un parent, d’un enfant ou d’une association déclarée. Les colonnes des systèmes permettent également de consulter et filtrer les désordres et prestations rattachés aux digues et tronçons par les chemins retenus.
+
+Le menu Outils propose le catalogue des désordres dans le périmètre sélectionné dans Patrimoine. Les trois profils utilisent les mêmes parcours de lecture sous leur propre identité. La fiche desktop, accessible depuis la colonne Fiche, propose les relations paginées, le média disponible et le retour au tableau. Carte conserve les formulaires terrain distincts. Le shell anonyme indique comment se connecter. SQL, assistant IA, écriture et données métier hors ligne attendent leur qualification.
+
+Les paramètres, plafonds et restitutions ouverts figurent au [contrat HTTP](GEMAPI-READ-CONTRACTS-PROPOSAL.md) et au [bilan de recette](../audits/GEMAPI-INIT-07C.md).
+
+## Proposition historique INIT-07A
+
 **Proposition pour validation.** L’entrée Base garde Statistiques, Vues, Requêtes SQL, Outils et l’onglet Patrimoine. Le constructeur de Vues offre déjà choix de racine, colonnes, filtres et export. La fiche garde son contrôleur et ses sections. Le premier raccordement proposé consiste à remplacer leurs descripteurs Digues et les sources SQL de leurs lignes.
 
 **Systèmes d’endiguement (MODEL-07).** Reprendre la racine Systèmes, son tableau, sa fiche, ses sélecteurs et ses formulaires. Les Vues filtrent les descendants par `digues.systeme_endiguement_id`. Les statistiques et rapports comptent les identités distinctes après parcours des relations, y compris lorsqu’un désordre concerne plusieurs descendants. Conserver le lien de retour à la fiche système depuis chaque digue.

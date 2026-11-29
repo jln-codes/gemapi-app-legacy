@@ -106,6 +106,10 @@ La v0.7.0 alimente 16 couches, les fiches de 21 familles, quatre branches patrim
 
 ### INIT-07C — Relier les tableaux et fiches de Base
 
+**Livraison locale pour validation humaine.** Statistiques, Vues, Patrimoine, fiches de consultation, aide et restitutions CSV, GeoPackage et PDF sont raccordés au modèle v0.7.0. Les 19 racines des Vues conservent une ligne par identité. Les objets à cinq parents apparaissent dans Éléments patrimoniaux. La [recette INIT-07C](../audits/GEMAPI-INIT-07C.md) détaille les contrôles et limites. INIT-08 attend une décision du responsable.
+
+La refonte de la démonstration constitue un chantier ultérieur. Simplifier et enrichir le jeu fictif pour mieux couvrir les possibilités du DDL, et retenir un territoire disposant d’une couverture pluviométrique suffisante.
+
 **Objectif et périmètre.** Pour chaque parcours de lecture validé, relier catalogue de couches, requête SQL, API/GeoJSON, filtres, légende, fiche Base, relations et sélection Carte/Base. Raccorder les services territoriaux, les masques LiDAR et les exports de lecture retenus.
 
 **Prérequis et dépendances.** 05–06, connexion et droits de lecture qualifiés. Faire préciser les objets à afficher, leur hiérarchie éventuelle, le contour autorisé et les attentes sur les géométries absentes. Utiliser les données réellement livrées.
