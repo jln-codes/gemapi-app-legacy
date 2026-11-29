@@ -206,28 +206,28 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
                 self.assertEqual(
                     len(c.get("/api/consultation/systemes/" + s["id"] + "/emprise").json()["bbox"]), 4
                 )
-            self.assertEqual(c.get("/api/desordres").json()["features"], [])
-            ds = c.get("/api/desordres/search?archives=true").json()["items"]
-            self.assertEqual(len(ds), 2)
+            active = c.get("/api/desordres").json()["features"]
+            truth = self.admin.execute("SELECT id::text FROM desordres WHERE geometry IS NOT NULL AND date_fin IS NULL").fetchall()
+            self.assertCountEqual([f["id"] for f in active], [r[0] for r in truth])
+            ds = c.get("/api/desordres/search?archives=true&limit=100").json()["items"]
+            self.assertEqual(len(ds), 100)
             missing = str(uuid4())
             requested = [ds[1]["id"], missing, ds[0]["id"], ds[1]["id"]]
             selection = c.get("/api/desordres/selection", params={"ids": requested}).json()
             self.assertEqual([row["id"] for row in selection["items"]], [requested[0], requested[2]])
             self.assertEqual(selection["missing_ids"], [missing])
-            for item in ds:
-                response = c.get("/api/desordres/" + item["id"]).json()
+            witnesses = self.admin.execute("SELECT id::text FROM desordres WHERE geometry IS NULL AND troncon_id IS NOT NULL").fetchall()
+            self.assertEqual(len(witnesses), 2)
+            for (identifier,) in witnesses:
+                response = c.get("/api/desordres/" + identifier).json()
                 self.assertEqual(response["origine"], "aucune")
-                links = c.get("/api/consultation/desordres/" + item["id"] + "/relations").json()["items"]
+                links = c.get("/api/consultation/desordres/" + identifier + "/relations").json()["items"]
                 self.assertTrue(any(r["famille"] == "troncons" for r in links))
-            photos = c.get("/api/consultation/recherche?famille=photos").json()["items"]
-            self.assertEqual(len(photos), 3)
-            for photo in photos:
-                res = c.get("/api/photos/" + photo["id"] + "/content")
-                if photo["libelle"] == "Fichier attendu non fourni":
-                    self.assertEqual(res.status_code, 404)
-                else:
-                    self.assertEqual(res.status_code, 200)
-                    self.assertEqual(res.content[:2], b"\xff\xd8")
+            photo_id, observation = self.admin.execute("SELECT id, observation_id FROM photos ORDER BY id LIMIT 1").fetchone()
+            self.assertEqual(c.get(f"/api/photos/{photo_id}/content").content[:2], b"\xff\xd8")
+            absent = self.admin.execute("INSERT INTO photos(observation_id, storage_key) VALUES (%s,'photos/temoin-absent.jpg') RETURNING id", (observation,)).fetchone()[0]
+            self.addCleanup(self.admin.execute, "DELETE FROM photos WHERE id=%s", (absent,))
+            self.assertEqual(c.get(f"/api/photos/{absent}/content").status_code, 404)
 
     def test_localisation_arbre_fiche_et_emprise(self):
         keys = {
@@ -284,7 +284,7 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
             columns = ("id", "designation", type_column, "geometry", *fks)
             statement = sql.SQL(
                 "INSERT INTO {} ({}) VALUES (%s,%s,(SELECT id FROM {} ORDER BY id LIMIT 1),"
-                "ST_SetSRID(ST_MakePoint(1700000, 9250000),3950){})"
+                "ST_SetSRID(ST_MakePoint(834000, 6507000),2154){})"
             ).format(
                 sql.Identifier(family), sql.SQL(",").join(map(sql.Identifier, columns)),
                 sql.Identifier(reference), sql.SQL(",%s" * len(fks)),
@@ -342,15 +342,15 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
 
     def test_observation_photo_et_media_de_prestation(self):
         with self.login("lecture") as c:
-            for item in c.get("/api/consultation/recherche?famille=observations").json()["items"]:
-                obj = c.get("/api/observations/" + item["id"]).json()
-                if item["libelle"] == "Lecture de routine":
-                    self.assertEqual(obj["origine"], "rattachement")
-                    self.assertIsNotNone(obj["geometry"])
-                else:
-                    self.assertEqual(obj["origine"], "aucune")
-            for item in c.get("/api/consultation/recherche?famille=photos").json()["items"]:
-                self.assertIsNone(c.get("/api/photos/" + item["id"]).json()["geometry"])
+            for located in (False, True):
+                observation, photo = self.admin.execute(
+                    "SELECT o.id, p.id FROM observations o JOIN desordres d ON o.desordre_id=d.id "
+                    "JOIN photos p ON p.observation_id=o.id WHERE (d.geometry IS NOT NULL)=%s LIMIT 1", (located,)
+                ).fetchone()
+                for family, uid in (("observations", observation), ("photos", photo)):
+                    obj = c.get(f"/api/{family}/{uid}").json()
+                    self.assertEqual(obj["origine"], "rattachement" if located else "aucune")
+                    self.assertEqual(obj["geometry"] is not None, located)
             code = self.admin.execute("SELECT insee FROM communes ORDER BY insee LIMIT 1").fetchone()[0]
             self.assertEqual(c.get("/api/consultation/recherche", params={"commune": code}).status_code, 200)
             pid = self.admin.execute(
@@ -364,7 +364,7 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
     def test_recent_urgency_and_archives(self):
         id = uuid4()
         self.admin.execute(
-            "INSERT INTO desordres(id,designation,geometry,date_fin) VALUES (%s,'Témoin',ST_SetSRID(ST_MakePoint(1700000,9200000),3950),current_date)",
+            "INSERT INTO desordres(id,designation,geometry,date_fin) VALUES (%s,'Témoin',ST_SetSRID(ST_MakePoint(810000,6400000),2154),current_date)",
             (id,),
         )
         try:
@@ -383,8 +383,8 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
                 recent = c.get(uri).json()["champs"]
                 self.assertEqual(recent["dernier_niveau_urgence_id"], "RefUrgence:99")
                 self.assertTrue(recent["derniere_observation_id"].endswith("003"))
-                self.assertFalse(c.get("/api/desordres").json()["features"])
-                self.assertEqual(c.get("/api/desordres?archives=true").json()["features"][0]["id"], str(id))
+                self.assertNotIn(str(id), {f["id"] for f in c.get("/api/desordres").json()["features"]})
+                self.assertIn(str(id), {f["id"] for f in c.get("/api/desordres?archives=true").json()["features"]})
         finally:
             self.admin.execute("DELETE FROM observations WHERE desordre_id=%s", (id,))
             self.admin.execute("DELETE FROM desordres WHERE id=%s", (id,))
@@ -429,6 +429,6 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
                 self.assertFalse(
                     {f["id"] for f in first["features"]} & {f["id"] for f in second["features"]}
                 )
-                print("4012 sites, deux pages de 500, ms", round((time.perf_counter() - start) * 1000, 1))
+                print("4003 sites, deux pages de 500, ms", round((time.perf_counter() - start) * 1000, 1))
             finally:
                 self.admin.execute("DELETE FROM sites_terrestres WHERE nom LIKE 'volume-07b-%'")

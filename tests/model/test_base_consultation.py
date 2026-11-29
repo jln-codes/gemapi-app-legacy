@@ -28,14 +28,14 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
                 cat = c.get("/api/data/view-catalog").json()
                 stats = c.get("/api/base-summary").json()["effectifs"]
                 self.assertEqual((len(cat["roots"]), cat["default_root"]), (19, "desordres"))
-                self.assertEqual((stats["desordres_actifs"], stats["desordres_archives"]), (1, 1))
+                self.assertEqual((stats["desordres_actifs"], stats["desordres_archives"]), (25, 75))
                 for t in cat["tables"]:
                     root = t["id"]
                     with self.subTest(user=user, root=root):
                         fields = [(root, f["id"]) for f in t["fields"]]
                         fields += [(k["id"], k["fields"][0]["id"]) for k in cat["tables"]
                                    if k != t and root in k["compatible_roots"]]
-                        result = c.post("/api/data/view-query", json=payload(root, *fields))
+                        result = c.post("/api/data/view-query", json=payload(root, *fields, page_size=500))
                         self.assertEqual(result.status_code, 200, result.text[:300])
                         rows = result.json()["rows"]
                         self.assertEqual(len(rows), stats[root])
@@ -59,8 +59,14 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
             self.assertEqual(res.headers["Cache-Control"],"private, no-store")
             csvrows = list(csv.reader(io.StringIO(res.content.decode("utf-8-sig")), delimiter=";"))
             self.assertEqual(csvrows[1:], [[r["id"],*r["values"]] for r in wanted])
-            for root, definition, count, spatial in [("prestations",req,len(wanted),True),
-                    ("photos",payload("photos",("photos","designation")),3,False)]:
+            photo_query = payload("photos", ("photos", "designation"))
+            photo_without_location = self.admin.execute(
+                "SELECT p.id::text FROM photos p JOIN observations o ON o.id=p.observation_id "
+                "JOIN desordres d ON d.id=o.desordre_id WHERE d.geometry IS NULL ORDER BY p.id LIMIT 1"
+            ).fetchone()[0]
+            for root, definition, count, spatial in [
+                    ("prestations", req, len(wanted), True), ("photos", photo_query, 215, True),
+                    ("photos", {**photo_query, "selected_ids": [photo_without_location]}, 1, False)]:
                 res = c.post("/api/data/export-gpkg",json=definition)
                 self.assertEqual(res.status_code,200)
                 with tempfile.TemporaryDirectory() as folder:
@@ -69,10 +75,10 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
                     with sqlite3.connect(path) as db:
                         self.assertEqual(db.execute("SELECT count(*) FROM vue_resultats").fetchone()[0], count)
                         srids = db.execute("SELECT DISTINCT srs_id FROM gpkg_geometry_columns").fetchall()
-                        self.assertEqual(srids, [(3950,)] if spatial else [])
+                        self.assertEqual(srids, [(2154,)] if spatial else [])
                         if not spatial:
                             self.assertEqual(db.execute("SELECT DISTINCT origine_localisation FROM vue_resultats").fetchall(),[("aucune",)])
-                        if spatial:
+                        if root == "prestations":
                             import json
                             self.assertEqual([json.loads(r[0])[0] for r in db.execute("SELECT prestations_ids FROM vue_resultats ORDER BY ligne")],
                                              [r["id"] for r in wanted])
@@ -183,7 +189,7 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
             try:
                 start=time.perf_counter()
                 page = c.post("/api/data/view-query",json={**q,"offset":3900,"sort":0}).json()
-                self.assertEqual((page["total"],len(page["rows"])),(4012,100))
-                print("Base 4012 sites, page 40 avec végétation, ms",round((time.perf_counter()-start)*1000,1))
+                self.assertEqual((page["total"],len(page["rows"])),(4003,100))
+                print("Base 4003 sites, page 40 avec végétation, ms",round((time.perf_counter()-start)*1000,1))
             finally:
                 self.admin.execute("DELETE FROM sites_terrestres WHERE nom LIKE 'volume-07c-%'")

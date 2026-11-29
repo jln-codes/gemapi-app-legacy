@@ -65,13 +65,12 @@ def main():
         else:
             raise RuntimeError("PostGIS jetable indisponible")
         sql(container, "CREATE EXTENSION IF NOT EXISTS postgis;")
-        sql(container, (ROOT / "model/schema_v0.7.0.sql").read_text())
         load_demo_rows(container)
 
         river_id, digue_id = str(uuid4()), str(uuid4())
         sql(container, f"BEGIN; INSERT INTO gemapi.cours_eau(id,nom,type_ecoulement,source,direction,geom) "
                        f"VALUES ('{river_id}','Rivière des Bancs','rivière','TEST',TRUE,"
-                       "ST_GeomFromText('MULTILINESTRING((1700000 9300000,1701000 9300000))',3950)); "
+                       "ST_GeomFromText('MULTILINESTRING((870000 6510000,871000 6510000))',2154)); "
                        f"WITH sys AS (INSERT INTO gemapi.systemes(libelle) VALUES ('Système fictif') RETURNING id) INSERT INTO gemapi.digues(id,nom,systeme_endiguement_id) SELECT '{digue_id}','Digue des Bancs',id FROM sys; "
                        "INSERT INTO gemapi.digues_reperes(digue_id,riviere_id,rive,debut_fraction,fin_fraction) "
                        f"VALUES ('{digue_id}','{river_id}','G',0.2,0.4); COMMIT;")
@@ -93,7 +92,7 @@ def main():
                 def __init__(self):
                     self.window = QMainWindow()
                     self.canvas = QgsMapCanvas()
-                    self.canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:3950"))
+                    self.canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2154"))
                 def mainWindow(self): return self.window
                 def mapCanvas(self): return self.canvas
             iface = Interface()
@@ -123,16 +122,16 @@ def main():
                 "digues", "cours_eau", "ah_stockage", "ah_ouvrage", "sites_terrestres", "mobilier", "cheminements", "vegetation"}
             form._connection = connection
             form._load_objects()
-            source = QgsGeometry.fromWkt("POINT(1700300 9300080)")
+            source = QgsGeometry.fromWkt("POINT(870300 6510080)")
             source.transform(QgsCoordinateTransform(
-                QgsCoordinateReferenceSystem("EPSG:3950"),
-                QgsCoordinateReferenceSystem("EPSG:2154"), project))
+                QgsCoordinateReferenceSystem("EPSG:2154"),
+                QgsCoordinateReferenceSystem("EPSG:4326"), project))
             captured = geometry_from_vertices(
-                "point", [source.asPoint()], QgsCoordinateReferenceSystem("EPSG:2154"),
-                QgsCoordinateReferenceSystem("EPSG:3950"), project)
-            assert captured.distance(QgsGeometry.fromWkt("POINT(1700300 9300080)")) < 0.01
+                "point", [source.asPoint()], QgsCoordinateReferenceSystem("EPSG:4326"),
+                QgsCoordinateReferenceSystem("EPSG:2154"), project)
+            assert captured.distance(QgsGeometry.fromWkt("POINT(870300 6510080)")) < 0.01
             form._capture = type("Capture", (), {"kind": "point", "target_crs": iface.canvas.mapSettings().destinationCrs()})()
-            form._capture_finished(captured, "Géométrie définie en EPSG:3950.")
+            form._capture_finished(captured, "Géométrie définie en EPSG:2154.")
             assert form.geometry is not None and form._geometry_error() is None
             form.nearbyOnly.setChecked(True)
             radius_counts = []
@@ -216,9 +215,9 @@ def main():
             form.searchEdit.setText("Bancs")
             app.processEvents()
             cases = (
-                ("digue_seule", "POINT(1700300 9300080)", {("digues", digue_id)}),
-                ("cours_eau_seul", "POINT(1700100 9300080)", {("cours_eau", river_id)}),
-                ("chevauchement", "LINESTRING(1700150 9300080,1700250 9300080)",
+                ("digue_seule", "POINT(870300 6510080)", {("digues", digue_id)}),
+                ("cours_eau_seul", "POINT(870100 6510080)", {("cours_eau", river_id)}),
+                ("chevauchement", "LINESTRING(870150 6510080,870250 6510080)",
                  {("cours_eau", river_id), ("digues", digue_id)}),
             )
             rows = []
@@ -276,16 +275,16 @@ def main():
                     rows.append(("indexed_prefilter", label, radius, len(wkt), n_rivers,
                                  n_levees, round(elapsed, 3), "PostGIS 16, Docker exec included"))
             settings = ProjectionSettings()
-            river_wkt = "MULTILINESTRING((1700000 9300000,1701000 9300000))"
+            river_wkt = "MULTILINESTRING((870000 6510000,871000 6510000))"
             levees = ((digue_id, 0.2, 0.4, True),)
             _, elapsed = _timed(lambda: _sections(river_wkt, levees), 20)
             rows.append(("interval_sections", "one_levee", 500, len(river_wkt), 1, 1,
                          round(elapsed, 3), "median of 20"))
             for label, wkt, _ in cases + (
-                    ("polygon", "POLYGON((1700260 9300060,1700340 9300060,"
-                     "1700340 9300120,1700260 9300120,1700260 9300060))", set()),
-                    ("large_polygon", "POLYGON((1700000 9300000,1710000 9300000,"
-                     "1710000 9310000,1700000 9310000,1700000 9300000))", set())):
+                    ("polygon", "POLYGON((870260 6510060,870340 6510060,"
+                     "870340 6510120,870260 6510120,870260 6510060))", set()),
+                    ("large_polygon", "POLYGON((870000 6510000,880000 6510000,"
+                     "880000 6520000,870000 6520000,870000 6510000))", set())):
                 geometry = QgsGeometry.fromWkt(wkt)
                 _, sample_elapsed = _timed(lambda: _samples(geometry, settings), 20)
                 _, elapsed = _timed(lambda: resolve_watercourse(

@@ -53,30 +53,6 @@ def local_document(path, port, database="postgres", user="postgres"):
 
 
 def main():
-    package = ogr.Open(str(ROOT / "demo/gpkg/prestations.gpkg"))
-    seen = {}
-    zone_null = 0
-    for layer in package:
-        assert layer.GetSpatialRef().GetAuthorityCode(None) == "3950"
-        for feature in layer:
-            geometry = feature.GetGeometryRef()
-            uid = feature.GetField("id")
-            assert uid not in seen
-            if feature.GetField('vegetation_id'):
-                assert geometry is None
-                zone_null += 1
-                seen[uid] = None
-                continue
-            assert geometry is not None and not geometry.IsEmpty() and geometry.IsValid()
-            seen[uid] = geometry.GetGeometryName()
-            if geometry.GetGeometryName().startswith("MULTI"):
-                assert geometry.GetGeometryCount() >= 2
-                assert all(geometry.GetGeometryRef(i).IsValid() for i in range(geometry.GetGeometryCount()))
-                assert all(not geometry.GetGeometryRef(i).Intersects(geometry.GetGeometryRef(j))
-                           for i in range(geometry.GetGeometryCount()) for j in range(i))
-    assert len(seen) == 100 and len({kind for kind in seen.values() if kind is not None}) == 6
-    assert zone_null == 12
-    package = None
     container = "sig-prestations-project-" + uuid4().hex[:10]
     command("docker", "run", "--rm", "-d", "--name", container,
             "-p", "127.0.0.1::5432", "-e", "POSTGRES_HOST_AUTH_METHOD=trust",
@@ -91,8 +67,22 @@ def main():
         else:
             raise RuntimeError("PostGIS local indisponible")
         sql(container, "CREATE EXTENSION IF NOT EXISTS postgis;")
-        sql(container, (ROOT / "model/schema_v0.7.0.sql").read_text())
         load_demo_rows(container)
+        shapes = sql(container, "SELECT coalesce(encode(ST_AsBinary(geom),'hex'),'NULL') FROM gemapi.prestations").stdout.splitlines()
+        assert len(shapes) == 100 and shapes.count("NULL") == 12
+        kinds = set()
+        for encoded in shapes:
+            if encoded == "NULL":
+                continue
+            geom = ogr.CreateGeometryFromWkb(bytes.fromhex(encoded))
+            assert not geom.IsEmpty() and geom.IsValid()
+            kinds.add(geom.GetGeometryName())
+            if geom.GetGeometryName().startswith("MULTI"):
+                assert geom.GetGeometryCount() >= 2
+                assert all(not geom.GetGeometryRef(i).Intersects(geom.GetGeometryRef(j))
+                           for i in range(geom.GetGeometryCount()) for j in range(i))
+        assert len(kinds) == 6
+
 
         sql(container, "CREATE ROLE qgis_release_reader LOGIN; "
                        "GRANT USAGE ON SCHEMA gemapi TO qgis_release_reader; "
@@ -130,17 +120,17 @@ def main():
             assert len(group.children()) == 10
             assert all(not project.mapLayer(node.layerId()).isSpatial()
                        for node in group.children())
-            link_counts = {"prestations__ah":19,"prestations__sites_terrestres":18}
+            link_counts = {"prestations__ah":20,"prestations__sites_terrestres":8}
             for name, count in link_counts.items():
                 layer = next(layer for layer in layers if layer.name() == name)
                 assert not layer.isSpatial() and layer.featureCount() == count, (
                     name, layer.featureCount(), count)
                 assert layer.fields().indexFromName('prestation_id')>=0
-            for family,count in (("Mobilier",4), ("Cheminements",2), ("Végétation",19)):
+            for family,count in (("Mobilier",1), ("Cheminements",1), ("Végétation",1)):
                 children = [layer for layer in layers if layer.name().startswith(family + " (") and layer.isSpatial()]
                 assert len(children) == 3 and sum(layer.featureCount() for layer in children) == count
                 assert all(layer.isValid() and layer.readOnly() for layer in children)
-            assert next(layer for layer in layers if layer.name()=='sites_terrestres').featureCount()==12
+            assert next(layer for layer in layers if layer.name()=='sites_terrestres').featureCount()==3
             for name, field, flag, required in (("ah_stockage", "ah_id", QgsFieldConstraints.ConstraintUnique, True),
                                       ("ah_ouvrage", "nom", QgsFieldConstraints.ConstraintNotNull, False),
                                       ("Cours d'eau", "nom", QgsFieldConstraints.ConstraintNotNull, True)):
@@ -181,8 +171,8 @@ def main():
                 position_index = layer.fields().indexFromName("position")
                 assert position_index >= 0
                 assert layer.editorWidgetSetup(position_index).type() == "ValueMap"
-            expected = {QgsWkbTypes.MultiPoint: 33, QgsWkbTypes.MultiLineString: 32,
-                        QgsWkbTypes.MultiPolygon: 35}
+            expected = {QgsWkbTypes.MultiPoint: 34, QgsWkbTypes.MultiLineString: 33,
+                        QgsWkbTypes.MultiPolygon: 33}
             seen_ids = set()
             for layer in prestations:
                 kind = layer.wkbType()

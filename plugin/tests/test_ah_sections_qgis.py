@@ -40,7 +40,6 @@ def database():
             time.sleep(.5)
         else:raise RuntimeError('PostGIS local indisponible')
         sql(name,'CREATE SCHEMA extensions;CREATE EXTENSION postgis WITH SCHEMA extensions;')
-        sql(name,(ROOT/'model/schema_v0.7.0.sql').read_text())
         load_demo_rows(name)
         sql(name,'ALTER DATABASE postgres SET search_path=pg_catalog,public,extensions,gemapi;')
         port=command('docker','port',name,'5432').stdout.strip().rsplit(':',1)[-1]
@@ -52,11 +51,11 @@ def database():
                     c.execute('INSERT INTO gemapi.ah(id,nom) VALUES (%s,%s)',(uid(parent),'AH fictif '+parent))
                 for river,y,direction in [('R1',0,True),('R2',20,True),('NON_QUALIFIE',10,None)]:
                     c.execute("INSERT INTO gemapi.cours_eau(id,nom,source,direction,geom) VALUES (%s,%s,'TEST AH05',%s,"
-                              "ST_Translate(ST_GeomFromText(%s,3950),1700000,9300000))",
+                              "ST_Translate(ST_GeomFromText(%s,2154),1700000,9300000))",
                               (uid(river),'Cours d’eau fictif '+river,direction,f'MULTILINESTRING((0 {y},1000 {y}))'))
                 for parent,wkt in [('A','POLYGON((100 -10,200 -10,200 40,400 40,400 -10,500 -10,500 60,100 60,100 -10))'),
                                    ('B','POLYGON((150 -10,450 -10,450 50,150 50,150 -10))')]:
-                    c.execute('INSERT INTO gemapi.ah_stockage(ah_id,nom,geom) VALUES (%s,%s,ST_Translate(ST_GeomFromText(%s,3950),1700000,9300000))',
+                    c.execute('INSERT INTO gemapi.ah_stockage(ah_id,nom,geom) VALUES (%s,%s,ST_Translate(ST_GeomFromText(%s,2154),1700000,9300000))',
                               (uid(parent),'Stockage fictif '+parent,wkt))
                 c.execute('INSERT INTO gemapi.ah_sections(id,ah_id,cours_eau_id,debut_fraction,fin_fraction) VALUES (%s,%s,%s,.1,.2)',
                           (uid('reference'),uid('A'),uid('R1')))

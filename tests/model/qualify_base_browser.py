@@ -25,14 +25,14 @@ def prepare_camera_fixture():
         (1,ST_Transform(ST_GeomFromText(
         'MULTIPOLYGON(((2 48,2.4 48,2.4 48.4,2 48.4,2 48),
         (2.1 48.1,2.1 48.2,2.2 48.2,2.2 48.1,2.1 48.1)),
-        ((2.5 48.1,2.6 48.1,2.6 48.2,2.5 48.2,2.5 48.1)))',4326),3950));
+        ((2.5 48.1,2.6 48.1,2.6 48.2,2.5 48.2,2.5 48.1)))',4326),2154)) ON CONFLICT (id) DO UPDATE SET geom=excluded.geom;
         INSERT INTO bassin_hydrographique(id,geom) VALUES
-        (1,ST_Multi(ST_Transform(ST_MakeEnvelope(4.6,45.5,4.8,45.7,4326),3950)));
+        (1,ST_Multi(ST_Transform(ST_MakeEnvelope(4.6,45.5,4.8,45.7,4326),2154))) ON CONFLICT (id) DO UPDATE SET geom=excluded.geom;
         INSERT INTO cours_eau(nom,source,direction,geom) VALUES
         ('Témoin hors contour','Synthétique',true,ST_Transform(
-        ST_GeomFromText('MULTILINESTRING((-1 47,-0.98 47.01))',4326),3950)),
+        ST_GeomFromText('MULTILINESTRING((-1 47,-0.98 47.01))',4326),2154)),
         ('Témoin dans le recouvrement','Synthétique',true,ST_Transform(
-        ST_GeomFromText('MULTILINESTRING((2.29 48.22,2.34 48.27))',4326),3950))"""
+        ST_GeomFromText('MULTILINESTRING((2.29 48.22,2.34 48.27))',4326),2154))"""
     )
 
 

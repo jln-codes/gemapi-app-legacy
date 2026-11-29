@@ -44,10 +44,13 @@ def install_demo(container, dedicated_postgis=False):
 
 
 def load_demo_rows(container):
-    for source in ("01_techniciens", "03_communes", "04_prestataires", "09_ah",
-                   "10_sites_terrestres", "11_cours_eau", "12_ah_sections", "digues",
-                   "14_patrimoine", "15_prestations", "16_suivi"):
-        sql(container, (ROOT / f"demo/data/{source}.sql").read_text())
+    """Installer le modèle de la démo et ses données dans le conteneur neuf du test."""
+    from import_demo import FILES, SQL
+    from install import install, transaction
+    # Ces tests préparent eux-mêmes le conteneur postgres et son extension.
+    sql(container, transaction(install("gemapi", 2154)))
+    for source in FILES:
+        sql(container, (SQL / source).read_text())
 
 
 def check_ah_relations(container):

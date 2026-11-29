@@ -85,7 +85,7 @@ test("recherche, objets sans géométrie, galerie et changement de compte",async
     await expect(form).toBeHidden();
     await expect(page.locator("#map-read-detail")).toBeVisible();
   }
-  await find("desordres");
+  await find("desordres", "Érosion en berge");
   await expect(page.locator("#map-read-detail")).toContainText("Sans géométrie");
   await page.getByRole("button",{name:"Localiser le rattachement"}).first().click();
   await page.locator("#map-read-detail [data-role=close]").click();
@@ -107,7 +107,14 @@ test("recherche, objets sans géométrie, galerie et changement de compte",async
 test("filtre communal, repères, aménagements et archives depuis les outils hérités", async ({page}) => {
   await login(page,"gestion");
   await page.locator("#toggle-tools-menu").click();
+  const communesLoaded = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/territoire-administratif" && url.searchParams.has("offset");
+  });
   await page.locator('[data-tool-action="territoire-administratif"]').click();
+  const communes = await communesLoaded;
+  expect(communes.status()).toBe(200);
+  expect((await communes.json()).length).toBe(64);
   const choices = page.locator("#territoire-choices input");
   await expect(choices.first()).toBeVisible();
   const code = await choices.first().inputValue();

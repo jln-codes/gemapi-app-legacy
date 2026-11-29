@@ -91,7 +91,7 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
     .click();
   await form.locator("[name=designation]").fill("Original privé du terrain");
   const observation = form.locator("[name=observation_id]");
-  await observation.focus();
+  await form.locator('[name=observation_id] + input[type=search]').fill("Observation privée du terrain");
   await observation.selectOption({ label: "Observation privée du terrain" });
   await form.locator("[type=file]").setInputFiles("demo/photos/photo_4x3.jpg");
   await expect(field.locator("#offline-status")).toContainText("Brouillon conservé");

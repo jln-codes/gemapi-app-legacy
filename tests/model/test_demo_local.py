@@ -11,13 +11,14 @@ from psycopg2 import sql
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "demo/data"))
-from import_demo import DIRECTORY, FILES
-from install import DDL
-from test_sirs_postgis import projection
+from import_demo import DIRECTORY, FILES, SQL
+from install import install
 
 
 def snapshot(cursor, schema):
-    tables = sorted(t.split(".")[1] for t in projection()[0])
+    cursor.execute("SET search_path TO " + sql.Identifier(schema).as_string(cursor) + ",extensions,public,pg_catalog")
+    cursor.execute("SELECT tablename FROM pg_tables WHERE schemaname=%s ORDER BY tablename",(schema,))
+    tables = [row[0] for row in cursor.fetchall()]
     hashes = {}
     for table in tables:
         # Les quatre champs alimentés par l'horloge ou le compte d'installation
@@ -83,9 +84,9 @@ def qualify(folder):
                 cursor.execute(sql.SQL("CREATE EXTENSION postgis SCHEMA {}").format(sql.Identifier(extension)))
             if db == "demo_reference":
                 with conn, conn.cursor() as cursor:
-                    cursor.execute(DDL.read_text())
+                    cursor.execute(install("gemapi",2154))
                     for stem in FILES:
-                        cursor.execute((DIRECTORY / (stem+".sql")).read_text())
+                        cursor.execute((SQL / stem).read_text())
             else:
                 cmd = ["bash", DIRECTORY/"importer_base_neuve.sh",db,"--schema",schema]
                 subprocess.run(cmd,env=env,check=True,stdout=subprocess.DEVNULL)
@@ -93,9 +94,18 @@ def qualify(folder):
                 assert rejected.returncode and "Base locale vide requise" in rejected.stderr
             with conn, conn.cursor() as cursor:
                 snapshots.append(snapshot(cursor,schema))
+                from test_demo_import import check_database
+                check_database(cursor)
+                if schema == "gemapi":
+                    from demo_checks import check_database as check_measures
+                    def scalar(statement):
+                        cursor.execute(statement)
+                        return str(cursor.fetchone()[0]) if cursor.description else ""
+                    check_measures(scalar)
+
             conn.close()
         assert snapshots[0] == snapshots[1] == snapshots[2]
-        print("49 empreintes SHA-256, six vues, colonnes et contraintes identiques au SQL de référence.", flush=True)
+        print("Empreintes SHA-256 de toutes les tables, six vues, colonnes et contraintes identiques au SQL de référence.", flush=True)
         print("Prestations", snapshots[0][0]["prestations"])
     finally:
         subprocess.run([*pg_ctl,"-m","fast","-w","stop"],check=True)

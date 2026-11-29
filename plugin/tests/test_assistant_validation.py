@@ -3,7 +3,6 @@ import copy
 import json
 from pathlib import Path
 import re
-import sqlite3
 import sys
 import unittest
 
@@ -41,29 +40,8 @@ TRIALS = (
 
 
 def demo_catalog(family):
-    def rows(filename, query):
-        path = ROOT / 'demo/gpkg' / (filename + '.gpkg')
-        connection = sqlite3.connect(path.resolve().as_uri() + '?mode=ro&immutable=1', uri=True)
-        try:
-            return connection.execute(query).fetchall()
-        finally:
-            connection.close()
-    statuses = (ROOT / 'model/schema_v0.7.0.sql').read_text().partition(
-        'INSERT INTO gemapi.statuts_prestations')[2].partition(';')[0]
-    catalog = {
-        'technicien': rows('techniciens', "SELECT id,prenom||' '||nom,'' FROM techniciens WHERE actif"),
-        'prestataire': rows('referentiels', "SELECT id,nom,'' FROM prestataires WHERE actif"),
-        'type_prestation': rows('referentiels', 'SELECT t.id,t.libelle,c.libelle FROM types_prestations t '
-                               'JOIN prestations_categorie c ON c.id=t.categorie_id WHERE t.actif'),
-        'statut': re.findall(r"\('([0-9a-f-]{36})',\s*'[A-Z_]+',\s*'([^']+)'\)", statuses),
-    }
-    catalog['statut'] = [(uid, label, '') for uid, label in catalog['statut']]
-    catalog['patrimoines'] = {
-        'ah_ouvrage': rows('ah', 'SELECT o.id,o.nom,a.nom FROM ah_ouvrage o JOIN ah a ON a.id=o.ah_id'),
-        'ah_stockage': rows('ah', 'SELECT o.id,o.nom,a.nom FROM ah_stockage o JOIN ah a ON a.id=o.ah_id'),
-        **{key: rows('sites_terrestres', f'SELECT o.id,o.designation,s.nom FROM {key} o '
-                            'JOIN sites_terrestres s ON s.id=o.site_terrestre_id') for key in ('vegetation', 'mobilier', 'cheminements')},
-    }
+    # Libellés et candidats ambigus des huit dictées de référence.
+    catalog = json.loads((Path(__file__).parent / "fixtures/catalogue_assistant.json").read_text())
     catalog['patrimoine'] = catalog['patrimoines'][family]
     return catalog
 

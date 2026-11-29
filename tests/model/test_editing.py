@@ -38,7 +38,7 @@ class EditingTest(DisposableDemo, unittest.TestCase):
     def test_all_families_create_update_under_real_identity(self):
         with self.login("patrimoine") as c:
             river = self.admin.execute(
-                """INSERT INTO cours_eau(nom,source,direction,geom) VALUES ('Rivière de recette','fictif',true,ST_GeomFromText('MULTILINESTRING((1700000 9250000,1700100 9250100))',3950)) RETURNING id::text"""
+                """INSERT INTO cours_eau(nom,source,direction,geom) VALUES ('Rivière de recette','fictif',true,ST_GeomFromText('MULTILINESTRING((834000 6507000,834100 6507100))',2154)) RETURNING id::text"""
             ).fetchone()[0]
             preview = c.get(f"/api/edition/reference/{river}/apercu")
             self.assertEqual(preview.status_code, 200, preview.text)

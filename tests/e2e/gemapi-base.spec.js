@@ -33,17 +33,17 @@ test("statistiques, racines, filtres, sélection, exports, fiche et retour à la
   await page.keyboard.press("Escape");
   await page.locator("#toggle-views").click();
   const root=page.locator("#data-view-root"),rows=page.locator("#data-view-result-body tr");
-  await expect(root).toHaveValue("desordres"); await expect(rows).toHaveCount(2);
+  await expect(root).toHaveValue("desordres"); await expect(rows).toHaveCount(100);
   await page.locator("#view-filters [name=archive]").selectOption("archives");
   await page.getByRole("button",{name:"Filtrer",exact:true}).click();
-  await expect(rows).toHaveCount(1);
-  await rows.getByRole("button",{name:"Fiche",exact:true}).click();
+  await expect(rows).toHaveCount(75);
+  await rows.filter({hasText:"Affaissement de crête réparé"}).getByRole("button",{name:"Fiche",exact:true}).click();
   await expect(page.locator("#data-entity-detail-read")).toContainText("Sans localisation");
   await expect(page.locator("#data-entity-detail-map")).toBeHidden();
   await expect(page.getByRole("button",{name:"Localiser le rattachement"}).first()).toBeVisible();
   const pdf=page.waitForEvent("download"); await page.getByRole("button",{name:"Fiche PDF"}).click();
   expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
-  await page.locator("#data-entity-detail-back").click(); await expect(rows).toHaveCount(1);
+  await page.locator("#data-entity-detail-back").click(); await expect(rows).toHaveCount(75);
   await root.selectOption("prestations"); await expect(rows).toHaveCount(100);
   await page.locator("#data-view-table").selectOption("vegetation");
   await page.locator("#data-view-field").selectOption("designation"); await page.locator("#data-view-add-field").click();
@@ -57,7 +57,7 @@ test("statistiques, racines, filtres, sélection, exports, fiche et retour à la
   const sitesLoaded=page.waitForResponse(r=>r.url().endsWith("/api/data/view-query") && r.request().postDataJSON()?.root==="sites_terrestres");
   await root.selectOption("sites_terrestres");
   expect((await sitesLoaded).status()).toBe(200);
-  await expect(rows).toHaveCount(12);
+  await expect(rows).toHaveCount(3);
   const link=rows.first().getByRole("button",{name:"Fiche",exact:true}); const id=await link.getAttribute("data-entity-id");
   await link.click(); await expect(page.locator("#data-entity-detail-read")).toContainText("Géométrie propre");
   await capture(page,"fiche-site");
@@ -95,9 +95,12 @@ test("arbre, catalogue, accès autonome au suivi et changement de compte",async(
   await page.locator('[data-tool-action=disorder-catalogue]').click(); expect((await meta).status()).toBe(200);
   await expect(page.locator("#heritage-panel")).toBeHidden();
   await page.locator("#toggle-views").click();
-  for (const [key,n] of [["observations",4],["photos",3]]) {
+  for (const [key,n] of [["observations",161],["photos",215]]) {
+    const loaded = page.waitForResponse(r => r.url().endsWith("/api/data/view-query") && r.request().postDataJSON()?.root === key);
     await page.locator("#data-view-root").selectOption(key);
-    await expect(page.locator("#data-view-result-body tr")).toHaveCount(n);
+    const result = await (await loaded).json();
+    expect(result.total).toBe(n);
+    await expect(page.locator("#data-view-result-body tr").nth(result.rows.length-1)).toBeAttached();
   }
   const commune = page.locator("#view-filters [name=commune]");
   await commune.focus();
@@ -108,7 +111,9 @@ test("arbre, catalogue, accès autonome au suivi et changement de compte",async(
   await expect(page.locator("#data-view-result-body tr")).toHaveCount(0);
   await commune.fill("");
   await page.getByRole("button",{name:"Filtrer",exact:true}).click();
-  await expect(page.locator("#data-view-result-body tr")).toHaveCount(3);
+  await expect(page.locator("#data-view-result-body tr").nth(99)).toBeAttached();
+  await page.locator("#view-filters [name=search]").fill("Illustration du constat");
+  await page.getByRole("button",{name:"Filtrer",exact:true}).click();
   const photo=page.locator("#data-view-result-body tr").filter({hasText:"Illustration"}).first();
   await photo.getByRole("button",{name:"Fiche",exact:true}).click();
   await page.getByRole("button",{name:"Afficher la photographie"}).click();
