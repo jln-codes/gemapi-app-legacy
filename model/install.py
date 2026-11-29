@@ -107,14 +107,16 @@ BEGIN
              WHERE d.refclassid='pg_namespace'::regclass AND n.nspname=dest)
   THEN RAISE EXCEPTION 'Installation neuve requise : schéma occupé'; END IF;
 END $guard$;
-""" + render(body, schema)
+""" + render(body, schema) + (MODEL / "territoires.sql").read_text()
 
 
-def permissions(schema, roles):
+def permissions(schema, roles, *, territorial_only=False):
     if len(roles) != 3 or len(set(roles)) != 3:
         raise ValueError("Fournir trois groupes DBA distincts")
     source = (MODEL / "roles.sql").read_text()
     source = source[source.index("-- Droit de lecture commun"):source.index("COMMIT;")]
+    territory_grants = (MODEL / "territoires_roles.sql").read_text()
+    source = territory_grants if territorial_only else source + territory_grants
     reader = identifier(roles[0])
     # Le propriétaire des objets peut appliquer les GRANT sans CREATEROLE.
     return trusted_path(schema) + f"""
@@ -148,7 +150,7 @@ def execute(database, body, env=None):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("operation", choices=("install", "permissions"))
+    cli.add_argument("operation", choices=("install", "permissions", "territoires"))
     cli.add_argument("--database", required=True)
     cli.add_argument("--schema", required=True)
     cli.add_argument("--groups", nargs=3, metavar=("LECTURE", "PRESTATIONS", "PATRIMOINE"))
@@ -156,9 +158,14 @@ def main():
     args = cli.parse_args()
     if args.operation != "install" and args.srid is not None:
         cli.error("--srid concerne uniquement une installation neuve")
-    if args.operation == "permissions" and not args.groups:
+    if args.operation in ("permissions", "territoires") and not args.groups:
         cli.error("permissions exige --groups avec les groupes approuvés par le DBA")
-    body = install(args.schema, args.srid if args.srid is not None else 2154) if args.operation == "install" else permissions(args.schema, args.groups)
+    if args.operation == "install":
+        body = install(args.schema, args.srid or 2154)
+    else:
+        body = permissions(args.schema, args.groups, territorial_only=args.operation == "territoires")
+        if args.operation == "territoires":
+            body = trusted_path(args.schema) + (MODEL / "territoires.sql").read_text() + body
     execute(args.database, body)
 
 

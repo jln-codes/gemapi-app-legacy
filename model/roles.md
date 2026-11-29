@@ -12,7 +12,9 @@ interventions sur une section AH conservent leur géométrie propre obligatoire.
 | --- | --- | --- | --- |
 | `prestations` | S | SIUD | SIUD |
 | `ah`, `ah_stockage`, `ah_ouvrage`, `ah_sections`, `sites_terrestres`, `cours_eau`, `systemes`, `digues`, `digues_reperes` | S | S | SIUD |
-| `techniciens`, `prestataires`, `communes`, `prestations_categorie`, `types_prestations`, `statuts_prestations` | S | S | S |
+| `communes` | S | S | SIUD |
+| `contour_administratif`, `bassin_hydrographique` | S | S | SIU |
+| `techniciens`, `prestataires`, `prestations_categorie`, `types_prestations`, `statuts_prestations` | S | S | S |
 | 10 tables métier et 4 associations patrimoniales | S | S | SIUD |
 | 19 catalogues patrimoniaux | S | S | S |
 | Vues `prestations_carte`, `prestations_fiches`, `digues_carte`, `ah_sections_carte`, `prestations__ah`, `prestations__sites_terrestres` | S | S | S |

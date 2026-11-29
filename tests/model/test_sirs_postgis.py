@@ -241,6 +241,10 @@ class Qualification:
               AND n.nspname='gemapi'
               AND NOT EXISTS (SELECT FROM pg_depend dep WHERE dep.classid='pg_class'::regclass
                               AND dep.objid=c.oid AND dep.deptype='e')""")
+        geographic = {"gemapi.contour_administratif", "gemapi.bassin_hydrographique"}
+        self.assertEqual({(t,c,d.lower()) for t,c,d,*_ in actual if t in geographic},
+                         {(t,c,d) for t in geographic for c,d in (("id","smallint"),("geom","geometry(multipolygon,3950)"))})
+        actual = [row for row in actual if row[0] not in geographic]
         self.assertEqual({(t, c) for t, c, *_ in actual}, set(cols))
         uk, pk, spatial = set(), defaultdict(list), set()
         for (table, column), (_, tags, _) in cols.items():
@@ -532,7 +536,7 @@ class Qualification:
 
     def test_profils_et_tracabilite(self):
         tables,_,_,_ = projection()
-        baseline={"gemapi."+t for t in ("cours_eau","systemes","digues","digues_reperes","ah","ah_stockage","ah_ouvrage",
+        baseline={"gemapi."+t for t in ("communes","cours_eau","systemes","digues","digues_reperes","ah","ah_stockage","ah_ouvrage",
                                          "ah_sections","sites_terrestres")}
         writable = baseline | {"gemapi." + t for t in (
             "troncons", "mobilier", "cheminements", "vegetation", "desordres", "observations", "photos",

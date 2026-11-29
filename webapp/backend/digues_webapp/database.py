@@ -320,6 +320,7 @@ MODEL_STRUCTURE = """
     JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped
     JOIN pg_catalog.pg_type t ON t.oid=a.atttypid
     WHERE n.nspname=%s AND c.relkind IN ('r','v','p','m','f')
+      AND NOT (c.relkind='r' AND c.relname IN ('contour_administratif','bassin_hydrographique'))
 """
 
 
