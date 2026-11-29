@@ -18,9 +18,6 @@
     const summary = operations.querySelector("[data-summary]"),
       intentions = operations.querySelector("[data-intentions]"),
       sync = operations.querySelector("[data-synchronize-now]");
-    const shell = api.button("Dossier terrain", () => display());
-    shell.id = "field-open-locked";
-    $("#session-login").after(shell);
     let account,
       vault,
       data,
@@ -509,7 +506,6 @@
       if (account?.context !== event.detail?.context && (account || event.detail)) doLock();
       account = event.detail;
       $("#field-enrol").hidden = !account;
-      shell.hidden = Boolean(account);
     });
     wipe();
   }

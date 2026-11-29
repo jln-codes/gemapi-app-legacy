@@ -76,12 +76,13 @@
     return status === "offline" ? `${icon}-off` : icon;
   }
 
-  function mapCommands() {
+  function mapCommands(technical = false) {
     return `
       <div class="create-menu">
         <button id="toggle-create-menu" type="button" class="menu-button"
-          aria-controls="create-menu-list" aria-expanded="false">Créer</button>
+          aria-controls="create-menu-list" aria-expanded="false" ${technical ? "disabled" : ""}>Créer</button>
         <div id="create-menu-list" class="create-menu-list" role="menu" hidden>
+${technical ? "" : `
           <button type="button" role="menuitem" data-create-type="systeme">Système d'endiguement</button>
           <button type="button" role="menuitem" data-create-type="digue">Digue</button>
           <button type="button" role="menuitem" data-create-type="troncon">Tronçon</button>
@@ -96,7 +97,7 @@
           <button type="button" role="menuitem" data-create-type="vegetation">Végétation</button>
           <button type="button" role="menuitem" data-create-type="amenagement-hydraulique">AH réglementaire</button>
           <button type="button" role="menuitem" data-create-type="zone-stockage">Zone de stockage</button>
-          <button type="button" role="menuitem" data-create-type="prestation">Prestation</button>
+          <button type="button" role="menuitem" data-create-type="prestation">Prestation</button>`}
         </div>
       </div>
       <div class="tools-menu">
@@ -104,11 +105,11 @@
           aria-controls="tools-menu-list" aria-expanded="false">Outils</button>
         <div id="tools-menu-list" class="tools-menu-list" role="menu" hidden>
           <button type="button" role="menuitem" data-tool-action="territoire-administratif"
-            data-capability="desktop-map-tools">Territoire administratif…</button>
+            ${technical ? "disabled" : 'data-capability="desktop-map-tools"'}>Territoire administratif…</button>
           <button type="button" role="menuitem" data-tool-action="print-map"
             data-capability="desktop-map-tools">Imprimer la carte…</button>
           <button type="button" role="menuitem" data-tool-action="offline-consultation"
-            data-capability="field-map-tools" aria-haspopup="dialog">Consultation hors ligne…</button>
+            ${technical ? "" : 'data-capability="field-map-tools"'} aria-haspopup="dialog">Dossier terrain…</button>
           <button type="button" role="menuitem" data-tool-action="offline-basemaps"
             aria-haspopup="dialog">Préparer les fonds hors ligne…</button>
           <button type="button" role="menuitem"
@@ -119,16 +120,16 @@
         aria-controls="pwa-settings-panel" aria-expanded="false" hidden>Paramètres</button>`;
   }
 
-  function dataCommands() {
+  function dataCommands(technical = false) {
     return `
-      <button id="show-statistics" class="menu-button" type="button"
+      <button id="show-statistics" ${technical ? "disabled" : ""} class="menu-button" type="button"
         aria-controls="data-statistics-view" aria-expanded="true">Statistiques</button>
-      <button id="toggle-views" class="menu-button" type="button"
+      <button id="toggle-views" ${technical ? "disabled" : ""} class="menu-button" type="button"
         aria-controls="data-view-builder-workspace" aria-expanded="false">Vues</button>
-      <button id="toggle-queries" class="menu-button" type="button"
+      <button id="toggle-queries" ${technical ? "disabled" : ""} class="menu-button" type="button"
         aria-controls="queries-view" aria-expanded="false">Requêtes SQL</button>
       <div class="tools-menu">
-        <button id="toggle-tools-menu" type="button" class="menu-button"
+        <button id="toggle-tools-menu" ${technical ? "disabled" : ""} type="button" class="menu-button"
           aria-controls="tools-menu-list" aria-expanded="false">Outils</button>
         <div id="tools-menu-list" class="tools-menu-list" role="menu" hidden>
           <button type="button" role="menuitem" data-tool-action="offline-consultation"
@@ -232,8 +233,8 @@
     if (!config) throw new TypeError("Interface inconnue");
     const technical = header.parentElement?.hasAttribute("data-technical-shell");
     const commands = technical ? (interfaceType === "map"
-      ? '<button id="open-technical-basemaps" type="button" class="menu-button" aria-expanded="false" aria-controls="pwa-settings-panel">Fonds de carte</button><button id="toggle-map-legend" class="menu-button" type="button" aria-controls="map-legend" aria-expanded="false" hidden>Légende</button>'
-      : `<span class="base-commands" hidden>${dataCommands()}</span>`) : (interfaceType === "map" ? mapCommands() : dataCommands());
+      ? '<button id="open-technical-basemaps" type="button" class="menu-button" aria-expanded="false" aria-controls="pwa-settings-panel">Fonds de carte</button><button id="toggle-map-legend" class="menu-button" type="button" aria-controls="map-legend" aria-expanded="false" disabled>Légende</button>' + mapCommands(true)
+      : `<span class="base-commands">${dataCommands(true)}</span>`) : (interfaceType === "map" ? mapCommands() : dataCommands());
     header.innerHTML = `
       <div class="app-brand">
         <img src="/branding/cartouche.png" alt="gemapi.dev" width="1200" height="400">
@@ -242,23 +243,23 @@
         <div class="app-navigation-viewport">
           <nav class="main-navigation" aria-label="Navigation ${interfaceType === "map" ? "principale" : "Données"}">
             ${commands}
-            ${technical ? '<a class="menu-button" id="session-login" href="/" hidden>Connexion</a><button type="button" class="menu-button" id="session-logout" hidden>Déconnexion</button>' : ""}
-            ${technical && interfaceType === "data" ? `<span class="base-settings" hidden>${settings()}</span>` : technical ? "" : settings()}
+            ${technical ? '<a class="menu-button" id="session-login" role="link" href="/">Connexion</a><button type="button" class="menu-button" id="session-logout" hidden>Déconnexion</button>' : ""}
+            ${technical && interfaceType === "data" ? `<span class="base-settings">${settings()}</span>` : technical ? "" : settings()}
             <button ${technical ? "hidden" : ""} id="toggle-ai" type="button" class="menu-button"
               aria-controls="ai-panel" aria-expanded="false">Assistant IA</button>
-            <button ${technical ? "hidden" : ""} id="toggle-help" type="button" class="menu-button"
+            <button ${technical && interfaceType === "map" ? "hidden" : ""} id="toggle-help" ${technical && interfaceType === "data" ? "disabled" : ""} type="button" class="menu-button"
               aria-controls="help-modal" aria-expanded="false" aria-haspopup="dialog">Aide</button>
           </nav>
         </div>
       </div>
-      <button ${technical ? "hidden" : ""} id="toggle-heritage" class="heritage-tab" type="button"
+      <button ${technical ? "disabled" : ""} id="toggle-heritage" class="heritage-tab" type="button"
         aria-controls="heritage-panel" aria-expanded="false" aria-label="Ouvrir le patrimoine"
         title="Ouvrir le patrimoine"><svg class="heritage-tab-shape" viewBox="0 0 24 150"
           preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 19 9 Q24 11 24 15 V135 Q24 139 19 141 L0 150 Z"/></svg>
         <span aria-hidden="true">${[..."PATRIMOINE"].map(letter => `<span>${letter}</span>`).join("")}</span></button>
       <div class="header-actions" role="group" aria-label="Choix de vue, compte et état du serveur">
         ${technical && interfaceType === "map" ? `
-          <button id="toggle-map-search" class="header-action" type="button" hidden aria-label="Rechercher sur la carte"
+          <button id="toggle-map-search" class="header-action" type="button" disabled aria-label="Rechercher sur la carte"
             title="Rechercher sur la carte" aria-controls="map-search" aria-expanded="false">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-search"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
           </button>` : ""}
@@ -324,7 +325,7 @@
       const edge = `${Math.max(0, header.getBoundingClientRect().bottom)}px`;
       header.style.setProperty("--compact-menu-top", edge);
       header.parentElement?.style.setProperty("--app-header-bottom", edge);
-      positionSettings();
+      positionMenus();
     }
     if (urlModeSelect) {
       urlModeSelect.closest("label").hidden = !runtime;
@@ -413,16 +414,25 @@
       });
     }
 
+    const dropdowns = [...header.querySelectorAll(".create-menu, .tools-menu")].map(group => ({
+      button: group.querySelector("button[aria-controls]"),
+      menu: group.querySelector('[role="menu"]'),
+    }));
+    function positionMenus() {
+      for (const pair of dropdowns)
+        positionMenu({...pair, header, windowTarget, documentTarget});
+      positionSettings();
+    }
     settingsMenu?.addEventListener("toggle", positionSettings);
-    viewport.addEventListener("scroll", positionSettings, { passive: true });
+    viewport.addEventListener("scroll", positionMenus, { passive: true });
     windowTarget.addEventListener("resize", applyCapabilities);
-    windowTarget.addEventListener("resize", positionSettings);
-    windowTarget.addEventListener("orientationchange", positionSettings);
+    windowTarget.addEventListener("resize", positionMenus);
+    windowTarget.addEventListener("orientationchange", positionMenus);
     standaloneQuery.addEventListener?.("change", applyCapabilities);
     if (windowTarget.ResizeObserver) new windowTarget.ResizeObserver(publishHeaderEdge).observe(header);
     publishHeaderEdge();
     applyCapabilities();
-    return { applyCapabilities, capabilities: () => current, positionSettings };
+    return { applyCapabilities, capabilities: () => current, positionSettings, positionMenus };
   }
 
   return {

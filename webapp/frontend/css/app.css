@@ -819,7 +819,7 @@ button.header-action {
   cursor: pointer;
 }
 
-button.header-action:hover,
+button.header-action:hover:not(:disabled),
 button.header-action:focus-visible {
   background: var(--app-green-dark);
   border-color: var(--app-green-pale);
@@ -961,9 +961,9 @@ button.header-action:focus-visible {
   text-align: left;
 }
 
-.create-menu-list button:hover,
+.create-menu-list button:hover:not(:disabled),
 .create-menu-list button:focus-visible,
-.tools-menu-list button:hover,
+.tools-menu-list button:hover:not(:disabled),
 .tools-menu-list button:focus-visible {
   background: linear-gradient(
     to bottom,
@@ -984,7 +984,7 @@ button.header-action:focus-visible {
   padding: 0.4rem 0.8rem;
 }
 
-.menu-button:hover {
+.menu-button:hover:not(:disabled):not([aria-disabled="true"]) {
   background: linear-gradient(
     to bottom,
     var(--app-green),
@@ -1882,7 +1882,7 @@ button.header-action:focus-visible {
   width: 24px;
 }
 
-.heritage-tab:hover .heritage-tab-shape,
+.heritage-tab:hover:not(:disabled) .heritage-tab-shape,
 .heritage-tab[aria-expanded="true"] .heritage-tab-shape {
   fill: #104637;
 }
@@ -4743,8 +4743,9 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 }
 
 .technical-access-status {
-  width: min(25rem, calc(100% - 2rem));
-  margin: 1rem auto;
+  align-self: start;
+  margin: 1rem;
+  color: var(--app-text-muted);
 }
 
 #toggle-map-search[aria-expanded="true"] {
@@ -4814,3 +4815,24 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 #view-filters input { min-height: 2.35rem; font: inherit; }
 
 .base-commands .menu-button:disabled { opacity: .65; cursor: default; }
+
+#session-login, #session-logout {
+  box-sizing: border-box;
+  flex: none;
+  inline-size: calc(11ch + 1.6rem);
+  text-align: center;
+  text-decoration: none;
+}
+.app-header .menu-button:disabled, .app-header .header-action:disabled,
+.app-header .tools-menu-list button:disabled, .app-header .heritage-tab:disabled, #session-login[aria-disabled="true"] {
+  opacity: .65;
+  cursor: default;
+}
+
+#map-selection-return {
+  position: fixed;
+  bottom: .75rem;
+  right: .75rem;
+  max-width: calc(100vw - 1.5rem);
+  z-index: 1000;
+}

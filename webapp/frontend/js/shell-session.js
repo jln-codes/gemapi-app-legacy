@@ -13,6 +13,13 @@
   let activityInterval = 30000;
   const options = {credentials: "same-origin", cache: "no-store"};
 
+  function showAccountAction(connected) {
+    button.hidden = !connected;
+    loginLink.hidden = connected;
+    loginLink.setAttribute("aria-disabled", String(!navigator.onLine));
+    if (navigator.onLine) loginLink.setAttribute("href", "/");
+    else loginLink.removeAttribute("href");
+  }
   function clear() {
     if(identity) window.dispatchEvent(new Event("gemapi:suspend-edition"));
     generation++;
@@ -22,8 +29,7 @@
     document.querySelector("#map-selection-return")?.remove();
     identity = null;
     lastActivity = 0;
-    button.hidden = true;
-    loginLink.hidden = !navigator.onLine;
+    showAccountAction(false);
     window.BusinessRuntime?.stop();
     window.dispatchEvent(new CustomEvent("gemapi:session", {detail:null}));
   }
@@ -53,7 +59,7 @@
             if (!control) {
               control = document.createElement("button");
               control.id = "map-selection-return";
-              document.querySelector(".app-header").append(control);
+              document.querySelector("#app-workspace").before(control);
             }
             control.textContent = "Localiser sur Carte · " + item.libelle;
             control.onclick = () => bus.publish("locate-selection", {famille:item.famille, id:item.id});
@@ -63,8 +69,7 @@
         window.dispatchEvent(new CustomEvent("gemapi:session", {detail:next}));
       }
       activityInterval = Number(res.headers.get("X-Gemapi-Activity-Interval")) || 30000;
-      button.hidden = !identity;
-      loginLink.hidden = Boolean(identity) || !navigator.onLine;
+      showAccountAction(Boolean(identity));
     } catch {
       if (generation === captured) clear();
     }
@@ -90,7 +95,7 @@
       if (res.ok) {
         clear();
         channel.postMessage("changed");
-        location.replace("/");
+        history.replaceState(null, "", location.pathname);
       } else {
         await refresh();
         status.textContent = "La session a changé. Vérifiez la déconnexion.";

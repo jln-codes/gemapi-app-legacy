@@ -188,30 +188,33 @@
       $("#territoire-next").hidden = rows.length < 100;
     }
     // Conserver le menu Outils et ses points d’entrée historiques.
-    const commandTemplate = document.createElement("template");
-    commandTemplate.innerHTML = AppHeader.mapCommands();
-    const toolsMenu = commandTemplate.content.querySelector(".tools-menu");
+    const toolsMenu = $(".tools-menu");
     const toolsToggle = toolsMenu.querySelector("#toggle-tools-menu");
     const toolsList = toolsMenu.querySelector("#tools-menu-list");
     for (const action of toolsList.querySelectorAll("[data-tool-action]")) {
       if (action.dataset.toolAction === "territoire-administratif") action.onclick = () => { openTools(false); openTerritory(); };
-      else if (action.dataset.toolAction === "offline-consultation") {action.removeAttribute("data-capability");action.onclick=()=>{openTools(false);window.FieldTerrain?.show();};}
+      else if (action.dataset.toolAction === "offline-consultation") {action.onclick=()=>{openTools(false);window.FieldTerrain?.show();};}
       else if (action.dataset.toolAction === "disorder-catalogue") action.onclick = () => {
         openTools(false); setSearchOpen(true); form.elements.family.value = "desordres"; form.elements.q.value = ""; perform(search());
       };
       else action.remove();
     }
-    toolsMenu.hidden = true; legendButton.after(toolsMenu);
-    const createMenu=commandTemplate.content.querySelector(".create-menu"), createList=createMenu.querySelector("[role=menu]");
+
+    const createMenu=$(".create-menu"), createList=createMenu.querySelector("[role=menu]");
     const createToggle=createMenu.querySelector("#toggle-create-menu");
-    function openCreate(open) {createList.hidden=!open;createToggle.setAttribute("aria-expanded",String(open));}
-    createMenu.hidden=true; toolsMenu.before(createMenu);
+    function openCreate(open) {createList.hidden=!open;createToggle.setAttribute("aria-expanded",String(open)); AppHeaderController.positionMenus();}
+    createList.replaceChildren();
     createToggle.onclick=()=>openCreate(createList.hidden);
     document.addEventListener("click",e=>{if(!createMenu.contains(e.target))openCreate(false);});
     document.addEventListener("keydown",e=>{if(e.key==="Escape" && !createList.hidden){openCreate(false);createToggle.focus();}});
 
+    function setPrivateTools(enabled) {
+      for (const action of toolsList.querySelectorAll("[data-tool-action]"))
+        action.disabled = !enabled && action.dataset.toolAction !== "offline-consultation";
+    }
+    setPrivateTools(false);
     function openTools(open) {
-      toolsList.hidden = !open; toolsToggle.setAttribute("aria-expanded",String(open));
+      toolsList.hidden = !open; toolsToggle.setAttribute("aria-expanded",String(open)); AppHeaderController.positionMenus();
     }
     toolsToggle.onclick = () => openTools(toolsList.hidden);
     document.addEventListener("click",event => { if (!toolsMenu.contains(event.target)) openTools(false); });
@@ -506,9 +509,9 @@
       ready = false; viewportVersion++; clearTimeout(timer); identity = null; preferenceKey = null; queue = Promise.resolve();
       map.getContainer().setAttribute("aria-busy","false");
       for (const slot of requests.keys()) cancel(slot);
-      closeDetail(true); createMenu.hidden=true; openCreate(false); setTree(false); heritage.reset(); setLegend(false);
-      setSearchOpen(false); searchButton.hidden = true;
-      heritage.toggleButton.hidden = legendButton.hidden = toolsMenu.hidden = true; openTools(false);
+      closeDetail(true); createList.replaceChildren(); createToggle.disabled=true; openCreate(false); setTree(false); heritage.reset(); setLegend(false);
+      setSearchOpen(false); searchButton.disabled = true;
+      setPrivateTools(false); heritage.toggleButton.disabled = legendButton.disabled = true;
       for (const item of layers.values()) { item.group.clearLayers(); map.removeLayer(item.group); }
       layers.clear(); catalogue.clear(); results.replaceChildren(); form.reset();
       form.elements.family.options.length = 1; communes.clear(); pendingCommunes?.clear(); closeTerritory();
@@ -535,12 +538,12 @@
         const entry=button(catalogue.get(key).titre,()=>{openCreate(false);if(closeDetail())perform(formEditor.open(key));});
         entry.setAttribute("role","menuitem");entry.dataset.createType=key;createList.append(entry);
       }
-      createMenu.hidden=!createList.children.length;
+      createToggle.disabled=!createList.children.length;
       window.InterPageBus?.subscribe("edition-validee",item=>{
         refresh();if(!heritage.panel.hidden)perform(heritage.reload());
         if(active?.id===item?.id && !host.querySelector("#terrain-edition"))perform(inspect(item.famille,item.id));
       });
-      buildLegend(); legendButton.hidden = heritage.toggleButton.hidden = toolsMenu.hidden = searchButton.hidden = false;
+      buildLegend(); legendButton.disabled = heritage.toggleButton.disabled = searchButton.disabled = false; setPrivateTools(true);
       window.InterPageBus?.subscribe("request-selection",publishSelection);
       window.InterPageBus?.subscribe(HeritageSelectionSync.EVENT_TYPE, selection => {
         if (HeritageSelectionSync.readPreference()) perform(heritage.applySelection(selection));

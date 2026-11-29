@@ -5,9 +5,9 @@
   const main = $("main"), workspace = $("#app-workspace"), notice = $(".technical-access-status");
   const statistics = $("#data-statistics-view"), detailPanel = $("#data-entity-detail");
   const statsButton = $("#show-statistics"), viewsButton = $("#toggle-views");
-  const toolsButton = $("#toggle-tools-menu"), toolsMenu = $("#tools-menu-list"), header = $(".app-header");
+  const toolsButton = $("#toggle-tools-menu"), toolsMenu = $("#tools-menu-list");
   const status = $("#status"), selectionSync = $("#sync-heritage-selection");
-  const privateControls = [$(".base-commands"),$(".base-settings"),$("#toggle-help"),$("#toggle-heritage")];
+  const privateControls = [$("#show-statistics"),$("#toggle-views"),$("#toggle-tools-menu"),$("#toggle-heritage"),$("#toggle-help"),$("#url-content-mode")];
   const definitions = Object.create(null);
   function loadSetting(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -153,16 +153,11 @@
       if (origin === "user" && selectionSync.checked) window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE,s);
     },
   });
-  function positionTools() {
-    AppHeader.positionMenu({button:toolsButton,menu:toolsMenu,header,documentTarget:document,windowTarget:window});
-  }
   const navigation = TopNavigation.createController({entries:{
     heritage:{panel:heritage.panel,toggleButton:heritage.toggleButton,closeButton:heritage.closeButton,setOpen:heritage.setOpen},
-    tools:{toggleButton:toolsButton,setOpen:open => { toolsMenu.hidden = !open; toolsButton.setAttribute("aria-expanded",String(open)); positionTools(); }},
+    tools:{toggleButton:toolsButton,setOpen:open => { toolsMenu.hidden = !open; toolsButton.setAttribute("aria-expanded",String(open)); AppHeaderController.positionMenus(); }},
   },onChange:(state,mode) => {main.dataset.layout=mode; main.classList.toggle("heritage-open",state.heritage);}});
   new ResizeObserver(() => navigation.setLayout(workspace.clientWidth,innerHeight)).observe(workspace);
-  header.querySelector(".app-navigation-viewport").addEventListener("scroll",positionTools);
-  addEventListener("resize",positionTools);
   DisorderReports.createCatalogueController({button:$('[data-tool-action=disorder-catalogue]'),status,
     getScope:() => scope,fetchImpl:request,onInvoke:() => navigation.close("tools")});
   function openMode(mode) { if (central === "detail") detail.close(); setMode(mode); }
@@ -214,7 +209,8 @@
     statsCatalog=null;++statsGeneration;
     clearTimeout(communeTimer); communeList.replaceChildren();
     account=null; preferenceKey=null; BaseAccess.reset(null); selected=scope=null;
-    focusedRow=null; revokePhoto(); privateControls.forEach(c => c.hidden=true);
+    focusedRow=null; revokePhoto(); privateControls.forEach(c => c.disabled=true);
+    $(".settings-menu").open=false;
     notice.hidden=false; workspace.hidden=true;
     navigation.close("heritage"); navigation.close("tools");
     if (detail.getState().open) detail.close({force:true});
@@ -243,7 +239,7 @@
       definitions[item.famille]={label:item.titre,fiche:item.fiche,sections:BaseDetailRegistry.SECTIONS,
         group:catalog.roots.find(r=>r.id===item.famille)?.group,labels:Object.fromEntries((table?.fields || []).map(f=>[f.id,f.label]))};
     }
-    privateControls.forEach(c=>c.hidden=false); notice.hidden=true; workspace.hidden=false;
+    privateControls.forEach(c=>c.disabled=false); notice.hidden=true; workspace.hidden=false;
     const bus=window.InterPageBus;
     bus?.subscribe(HeritageSelectionSync.EVENT_TYPE,s=>{ if (selectionSync.checked) void heritage.applySelection(s); });
     bus?.subscribe("edition-validee",item=>{
