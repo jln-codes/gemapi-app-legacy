@@ -17,3 +17,8 @@ and the transfer inventory for the original paths and modifications.
 The original QGIS plugin code is licensed under GPL-2.0-or-later. See
 plugin/gemapi_app/LICENSE and plugin/gemapi_app/COPYING. The reports use a
 fictional institutional mark. Map provider attributions remain in place.
+
+Démonstration de Montagny
+© les contributeurs d'OpenStreetMap sous licence ODbL — https://www.openstreetmap.org/copyright
+Communes et assemblages territoriaux distribués sous ODbL 1.0.
+Voir demo/data/SOURCES.md pour les fichiers, les adaptations et les licences.

@@ -219,7 +219,7 @@ def severity(row):
 
 def create_layer(ds, name, geometry_type, fields):
     srs = osr.SpatialReference()
-    srs.ImportFromEPSG(3950)
+    srs.ImportFromEPSG(2154)
     layer = ds.CreateLayer(name, srs, geometry_type)
     for field_name, field_type in fields:
         definition = ogr.FieldDefn(field_name, field_type)

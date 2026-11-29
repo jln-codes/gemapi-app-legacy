@@ -10,8 +10,9 @@ DIRECTORY = Path(__file__).resolve().parent
 sys.path.insert(0, str(DIRECTORY.parents[1] / "model"))
 from install import execute, install, literal, render
 
-FILES = ("01_techniciens", "03_communes", "04_prestataires", "09_ah", "10_sites_terrestres",
-         "11_cours_eau", "12_ah_sections", "digues", "14_patrimoine", "15_prestations", "16_suivi")
+SQL = DIRECTORY.parent / "sql"
+FILES = ("03_communes.sql", "06_contour_administratif.sql", "07_bassin_hydrographique.sql",
+         "11_cours_eau.sql", "14_patrimoine.sql", "15_prestations.sql", "16_suivi.sql")
 
 
 def demo(database, schema):
@@ -34,12 +35,12 @@ END $guard$;
     # Défense côté serveur également si le SQL est exécuté par un banc de test.
     check = "DO $$ BEGIN IF current_database() <> " + literal(database) + (
         " THEN RAISE EXCEPTION 'Destination inattendue'; END IF; END $$;\n")
-    parts = [guard, check, install(schema, 3950)]
-    for stem in FILES:
-        source = (DIRECTORY / (stem + ".sql")).read_text()
+    parts = [guard, check, install(schema, 2154)]
+    for filename in FILES:
+        source = (SQL / filename).read_text()
         _, begin, data = source.partition("\nBEGIN;\n")
         if not begin or not data.rstrip().endswith("COMMIT;"):
-            raise ValueError(f"Enveloppe de transaction inattendue pour {stem}")
+            raise ValueError(f"Enveloppe de transaction inattendue pour {filename}")
         data = data.rstrip().removesuffix("COMMIT;")
         # Les exports portent en tête leur propre search_path. L'import garde
         # celui de l'installation, y compris pour le SQL des triggers différés.
