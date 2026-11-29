@@ -66,8 +66,9 @@ def register_base_routes(app, read, verify_origin):
     def base_gpkg(body: base_reads.ViewRequest, request: Request):
         with read(request) as db:
             result = base_reads.view(db, body, export=True, spatial=True)
+            srid = db.crs.srid
         try:
-            content = build_geopackage(result, [body.root], srid=3950, include_unlocated=True)
+            content = build_geopackage(result, [body.root], srid=srid, include_unlocated=True)
         except DataGeoPackageError as exc:
             fail(422, str(exc))
         with read(request):

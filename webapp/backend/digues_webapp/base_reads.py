@@ -88,7 +88,7 @@ def summary(db):
     parts = [f"SELECT '{key}' AS famille, count(*) AS effectif FROM {db.schema}.{key}" for key in ROOTS]
     parts += [f"SELECT 'desordres_actifs', count(*) FROM {db.schema}.desordres WHERE date_fin IS NULL",
               f"SELECT 'desordres_archives', count(*) FROM {db.schema}.desordres WHERE date_fin IS NOT NULL"]
-    return {"crs": {"srid": 3950, "label": "RGF93 / CC50 (EPSG:3950)"},
+    return {"crs": {"srid": db.crs.srid, "label": f"{db.crs.name} ({db.crs.code})"},
             "effectifs": {r["famille"]: r["effectif"] for r in db.rows(" UNION ALL ".join(parts))}}
 
 

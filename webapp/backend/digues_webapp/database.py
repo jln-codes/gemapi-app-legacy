@@ -8,10 +8,9 @@ from dataclasses import dataclass
 import os
 from typing import Any
 
-from digues_app.crs import BusinessCRS, BusinessCRSError, qualified_business_crs
-
-
-
+from digues_app.crs import (
+    QUALIFIED_BUSINESS_CRS, SCHEMA_SRIDS, BusinessCRS, BusinessCRSError, qualified_business_crs,
+)
 
 
 class WebDatabaseError(RuntimeError):
@@ -138,13 +137,13 @@ def configure_extension_search_path(cursor: Any) -> PostgreSQLExtensionStatus:
     return status
 
 
-def read_business_crs(connection: Any) -> BusinessCRS:
-    """Lit le CRS singleton de la connexion métier déjà autorisée."""
+def read_business_crs(connection: Any, schema: str | None = None) -> BusinessCRS:
+    """Lit les types géométriques du schéma dans le chemin PostGIS déjà autorisé."""
 
     try:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT srid FROM technique.metadonnees_base ORDER BY singleton"
+                SCHEMA_SRIDS, (schema if schema is not None else os.getenv("DATABASE_SCHEMA", "gemapi"),)
             )
             rows = cursor.fetchall()
     except Exception:
@@ -159,7 +158,7 @@ def read_business_crs(connection: Any) -> BusinessCRS:
         return qualified_business_crs(rows[0][0])
     except (BusinessCRSError, TypeError, ValueError):
         raise BusinessCRSMetadataError(
-            "SRID métier invalide ou non qualifié dans technique.metadonnees_base."
+            "SRID métier invalide ou non qualifié dans le schéma installé."
         ) from None
 
 
@@ -308,9 +307,13 @@ def _connection(config, *, read_only, prepare):
 # Empreinte des relations et colonnes v0.7.0 issue de l'installation témoin.
 # Les OID de types dépendent de chaque installation de PostGIS.
 MODEL_SIGNATURE = "eddb066936c92588204a4a9c70ed47e4"
+# Le digest historique encode les typmods de la livraison CC50. Normaliser uniquement
+# leur SRID après le contrôle de cohérence, en conservant le type et les dimensions.
 MODEL_STRUCTURE = """
     SELECT md5(string_agg(concat_ws('|', c.relkind, c.relname, a.attnum, a.attname,
-           t.typname, a.atttypmod, a.attnotnull, a.attgenerated), E'\\n'
+           t.typname, CASE WHEN t.typname='geometry' AND a.atttypmod>=0 THEN
+             geometry_typmod_in(ARRAY[postgis_typmod_type(a.atttypmod), '3950']::cstring[])
+             ELSE a.atttypmod END, a.attnotnull, a.attgenerated), E'\\n'
            ORDER BY c.relname COLLATE "C", a.attnum)),
            bool_and(has_table_privilege(c.oid, 'SELECT'))
     FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
@@ -339,14 +342,19 @@ def prepare_model(cursor, schema):
         raise WebDatabaseSchemaError("Schéma applicatif absent.")
     if not usage or not extension_usage:
         raise WebDatabaseSchemaError("Droit USAGE manquant pour le modèle ou PostGIS.")
+    cursor.execute("SELECT pg_catalog.set_config('search_path', %s, false)",
+                   (", ".join(map(quote_identifier, ("pg_catalog", extension, schema, "pg_temp"))),))
+    cursor.execute(SCHEMA_SRIDS, (schema,))
+    srids = cursor.fetchall()
+    if len(srids) != 1 or srids[0][0] not in QUALIFIED_BUSINESS_CRS:
+        raise WebDatabaseSchemaError("CRS du modèle incompatible.")
     cursor.execute(MODEL_STRUCTURE, (schema,))
     fingerprint, readable = cursor.fetchone()
     if fingerprint != MODEL_SIGNATURE:
         raise WebDatabaseSchemaError("Structure du modèle incompatible avec la v0.7.0.")
     if not readable:
         raise WebDatabaseSchemaError("Droit de consultation du modèle incomplet.")
-    cursor.execute("SELECT pg_catalog.set_config('search_path', %s, false)",
-                   (", ".join(map(quote_identifier, ("pg_catalog", extension, schema, "pg_temp"))),))
+
 
 
 def _model_connection(read_only):

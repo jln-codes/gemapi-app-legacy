@@ -157,7 +157,7 @@ class Qualification:
                 c.execute("CREATE EXTENSION postgis WITH SCHEMA public")
             else:
                 c.execute("CREATE SCHEMA extensions; CREATE EXTENSION postgis WITH SCHEMA extensions")
-            c.execute(install.transaction(install.install("gemapi")))
+            c.execute(install.transaction(install.install("gemapi", 3950)))
             for group in install.PROFILES:
                 c.execute(f"CREATE ROLE {group} NOLOGIN")
             c.execute("GRANT milieux_consultation TO milieux_prestations; GRANT milieux_prestations TO milieux_patrimoine")
@@ -322,7 +322,7 @@ class Qualification:
         self.c.execute(install.permissions(other, install.PROFILES))
         self.c.execute("RESET ROLE")
         self.c.execute(f"INSERT INTO {dest}.sites_terrestres(nom,geom) VALUES "
-                       "('Site isolé','SRID=3950;MULTIPOLYGON(((0 0,2 0,2 2,0 0)))')")
+                       "('Site isolé','SRID=2154;MULTIPOLYGON(((0 0,2 0,2 2,0 0)))')")
         self.assertEqual(self.one(f"SELECT count(*) FROM {dest}.prestations_carte"), 0)
         self.assertEqual(self.one("SELECT count(*) FROM gemapi.sites_terrestres WHERE nom='Site isolé'"), 0)
         self.assertEqual(self.one("SELECT count(*) FROM pg_constraint WHERE contype='f' "
@@ -369,7 +369,7 @@ class Qualification:
     def test_installation_sur_base_occupee(self):
         # Le script gère sa propre transaction. Une deuxième installation doit laisser le premier état intact.
         with self.assertRaisesRegex(psycopg2.Error, "Installation neuve requise"):
-            self.c.execute(install.transaction(install.install("gemapi")))
+            self.c.execute(install.transaction(install.install("gemapi", 3950)))
         self.db.rollback()
         self.assertEqual(self.one("SELECT count(*) FROM gemapi.types_troncon"), 7)
 
