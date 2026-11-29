@@ -45,8 +45,13 @@ test("logo, alignement, modales et persistance entre Carte et Base", async ({pag
     await route.continue();
   }, {times:1});
   await page.goto("/carte",{waitUntil:"commit"});
-  try { await expect(gear).toBeDisabled(); }
+  try {
+    const mountingButton = page.locator("#open-interface-settings");
+    await mountingButton.waitFor({state:"attached",timeout:30000});
+    await expect(mountingButton).toBeDisabled();
+  }
   finally { release(); }
+  await page.waitForLoadState("load");
   await expect(gear).toBeEnabled();
   const actions=await header(page);
   await expect(brand).toHaveAttribute("title","Ouvrir Base de données");
