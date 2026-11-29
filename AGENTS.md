@@ -38,6 +38,8 @@
 
 ## Conception et qualification
 
+- Réserver `audits/` aux livrables locaux. Y conserver les rapports de chantier, captures, inventaires, diagnostics, journaux et résultats générés. Exclure intégralement ce répertoire du suivi Git et proscrire l’ajout forcé. Avant chaque commit, examiner explicitement le contenu de l’index. Versionner les tests automatisés, les sources, les migrations SQL, la documentation technique pérenne et la feuille de route.
+
 - Suivre l’ordre et les critères du chantier autorisé dans la [feuille de route](docs/GEMAPI-ROADMAP.md). L’[audit de départ](audits/GEMAPI-INIT-00.md) décrit la révision examinée et les composants A à E. Reprendre les mécanismes existants, adapter les dépendances techniques, différer les règles métier en attente de décision.
 - Qualifier séparément installation PWA, shell, fonds locaux, GPS, projection métier, intentions, replay, conflits et photos locales. Une validation du cache de pages couvre seulement le shell. Préserver l’identité de l’instance et de l’utilisateur, la génération des données, l’idempotence, les versions, les brouillons et les originaux en cas de coupure.
 - La qualification finale rejoue les mêmes parcours avec un PostgreSQL/PostGIS local puis distant, sur des bases jetables et avec strictement les mêmes images applicatives. Consigner les empreintes des images pour vérifier leur identité entre les deux essais.

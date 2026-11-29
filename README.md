@@ -30,7 +30,7 @@ auront chacune leur origine, leur configuration et leurs volumes.
 
 Le volume `media` est privé et distinct du volume de cache cartographique.
 `GET /api/health` mesure la vivacité HTTP. Les conditions et résultats de
-qualification figurent dans `audits/`.
+qualification propres à chaque poste figurent dans son répertoire local `audits/`, exclu de Git.
 
 ## Modèle, démonstration et QGIS
 
