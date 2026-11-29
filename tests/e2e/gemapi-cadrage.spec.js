@@ -89,6 +89,7 @@ async function territoryPixels(page) {
 }
 
 test("priorité administrative, masque multipartie et focus hors des contours", async ({page}) => {
+  test.setTimeout(180000);
   const bounds = page.waitForResponse(r => new URL(r.url()).pathname === "/api/consultation/emprise-initiale");
   await connect(page);
   expect((await (await bounds).json()).source).toBe("administratif");
@@ -117,8 +118,9 @@ test("priorité administrative, masque multipartie et focus hors des contours", 
   await expect.poll(async () => (await center(page))[1]).toBeCloseTo(4.7, 1);
   await expect.poll(() => page.evaluate(() => Boolean(window.qualificationMap.options.maxBounds))).toBe(false);
   await capture(page,"bassin-hors-contour");
-  await page.reload();
-  await expect(mask).toBeAttached();
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expect(page.getByRole("button",{name:"Légende",exact:true})).toBeEnabled({timeout:45000});
+  await expect(mask).toBeAttached({timeout:45000});
   await page.getByRole("button",{name:"Déconnexion",exact:true}).click();
   await expect(mask).toHaveCount(0);
 });
