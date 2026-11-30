@@ -277,7 +277,7 @@ ${technical ? "" : `
         </div>
       </div>
       <div class="navigation-tabs" role="group" aria-label="Panneaux latéraux">
-        ${interfaceType === "map" ? `<button id="toggle-map-legend" class="heritage-tab" type="button"
+        ${interfaceType === "map" ? `<button id="toggle-map-legend" ${technical ? "disabled" : ""} class="heritage-tab" type="button"
           aria-controls="map-legend" aria-expanded="false" aria-label="Légende" title="Ouvrir la légende">${tabFace("LÉGENDE")}</button>` : ""}
         <button ${technical ? "disabled" : ""} id="toggle-heritage" class="heritage-tab" type="button"
           aria-controls="heritage-panel" aria-expanded="false" aria-label="Ouvrir le patrimoine"

@@ -1847,12 +1847,14 @@ button.header-action:focus-visible {
 }
 .map-page main {
   --navigation-tab-width: 24px;
-  --heritage-panel-width: min(24rem, calc(100vw - var(--navigation-tab-width) - 3.25rem));
+  --heritage-panel-width: min(24rem, calc(100vw - 3.25rem));
 }
 .map-page .navigation-tabs { transform: none; }
-.map-page .navigation-panel { left: var(--navigation-tab-width); }
+/* Le retrait change de côté sans modifier la largeur du texte ni le défilement. */
+.map-page .navigation-panel .navigation-panel-row { padding-inline-end: var(--navigation-tab-width); }
+.map-page .navigation-panel .beside-navigation-tabs { padding-inline: var(--navigation-tab-width) 0; }
 .map-page .heritage-tab { width: var(--navigation-tab-width); }
-.map-page #map .leaflet-top.leaflet-left { left: calc(var(--navigation-tab-width) + var(--heritage-shift)); }
+.map-page #map .leaflet-top.leaflet-left { left: max(var(--navigation-tab-width), var(--heritage-shift)); }
 @media (pointer: coarse) {
   .map-page main { --navigation-tab-width: 44px; }
 }

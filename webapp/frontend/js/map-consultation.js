@@ -2,14 +2,14 @@
 (() => {
   "use strict";
   const groups = {
-    "Hydrographie": ["cours_eau"],
-    "Systèmes d’endiguement": ["troncons", "digues_reperes"],
-    "Aménagements hydrauliques": ["ah_ouvrage", "ah_stockage", "ah_sections"],
-    "Sites terrestres": ["sites_terrestres"],
-    "Éléments patrimoniaux": ["vegetation", "mobilier", "cheminements"],
-    "Ouvrages et équipements": ["ouvrages_hydrauliques", "ouvrages_particuliers", "equipements_mesure"],
-    "Interventions": ["prestations"], "Suivi": ["desordres"],
-    "Contexte": ["communes"],
+    "Hydrographie": {cours_eau:"Cours d’eau"},
+    "Systèmes d’endiguement": {troncons:"Tronçons", digues_reperes:"Repères de digues"},
+    "Aménagements hydrauliques": {ah_ouvrage:"Ouvrages d’aménagement", ah_stockage:"Zones de stockage", ah_sections:"Sections référencées"},
+    "Sites terrestres": {sites_terrestres:"Sites terrestres"},
+    "Éléments patrimoniaux": {vegetation:"Végétation", mobilier:"Mobilier", cheminements:"Cheminements"},
+    "Ouvrages et équipements": {ouvrages_hydrauliques:"Ouvrages hydrauliques", ouvrages_particuliers:"Ouvrages particuliers", equipements_mesure:"Équipements de mesure"},
+    "Interventions": {prestations:"Prestations"}, "Suivi": {desordres:"Désordres"},
+    "Contexte": {communes:"Communes"},
   };
   const createGroups = {
     "Systèmes d’endiguement":["systemes","digues","digues_reperes","troncons"],
@@ -38,6 +38,45 @@
     const node = document.createElement("button");
     node.type = "button"; node.textContent = text; node.addEventListener("click", action);
     return node;
+  }
+
+  // Seules les lignes qui passent derrière les onglets demandent un retrait.
+  function fitRowsBesideTabs(panels) {
+    const tabs = $(".navigation-tabs");
+    const rows = [
+      ".navigation-panel-title", ".heritage-selection-summary", "#heritage-loading",
+      ".heritage-branch h3", ".tree-row", ".tree-consultation", "summary",
+      "label", ".prestation-status-key", ".legend-disorder-urgencies", ".basemap-selector-status",
+      "#weather-status", "#hydro-status", ".weather-legend-row", "#lidar-status", "#lidar-range",
+    ].join(",");
+    let observer;
+    function observeRows() {
+      observer.disconnect();
+      for (const panel of panels) {
+        for (const row of panel.querySelectorAll(rows)) {
+          row.classList.add("navigation-panel-row");
+          observer.observe(row);
+        }
+      }
+    }
+    function measureTabs() {
+      const rect = tabs.getBoundingClientRect();
+      observer?.disconnect();
+      observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          entry.target.classList.toggle("beside-navigation-tabs", entry.isIntersecting &&
+            entry.boundingClientRect.left < rect.right && entry.boundingClientRect.height > 0);
+        }
+      }, {rootMargin: `-${rect.top}px 0px -${Math.max(0, innerHeight-rect.bottom)}px 0px`});
+      observeRows();
+    }
+    measureTabs();
+    const changes = new MutationObserver(observeRows);
+    for (const panel of panels) changes.observe(panel, {subtree:true, childList:true});
+    const size = new ResizeObserver(measureTabs);
+    size.observe(tabs);
+    size.observe($(".app-header"));
+    addEventListener("resize", measureTabs);
   }
 
   function attach(map, incomingPosition) {
@@ -603,7 +642,7 @@
     });
     function setNavigationPanel(name) {
       const treeOpen = name === "heritage", legendOpen = name === "legend";
-      if (treeOpen !== main.classList.contains("heritage-open")) heritage.setOpen(treeOpen);
+      if (treeOpen !== main.classList.contains("heritage-open")) heritage.setOpen(treeOpen, {loadTree: Boolean(identity)});
       if (legendOpen) heritage.panel.hidden = true;
       main.classList.toggle("heritage-open",treeOpen);
       main.classList.toggle("legend-open",legendOpen);
@@ -614,6 +653,7 @@
     for (const [name,tab,close] of [
       ["heritage",heritage.toggleButton,heritage.closeButton],["legend",legendButton,$("#close-map-legend")],
     ]) {
+      tab.disabled = false;
       tab.addEventListener("click", () => setNavigationPanel(tab.getAttribute("aria-expanded") === "true" ? null : name));
       close.addEventListener("click", () => { setNavigationPanel(null); tab.focus(); });
     }
@@ -629,24 +669,21 @@
     const tronconLabel = $('[data-legend-category="troncons"]');
     const disorderBlock = $(".legend-disorders-group");
     function buildLegend() {
-      for (const node of legendHost.querySelectorAll(":scope > details")) node.remove();
-      territoryControls.querySelector('[data-legend-category="communes"]')?.remove();
-      for (const [title,keys] of Object.entries(groups)) {
+      for (const [title,entries] of Object.entries(groups)) {
         const section = title === "Contexte" ? territoryControls : document.createElement("details");
         if (section !== territoryControls) {
           const heading = document.createElement("summary");
           section.open = true; heading.textContent = title; section.append(heading); legendHost.append(section);
         }
-        for (const key of keys) {
-          const spec = catalogue.get(key), checked = preference(key) ?? spec.initial;
+        for (const [key,label] of Object.entries(entries)) {
           const group = L.layerGroup();
           let toggle;
           if (key === "desordres" || key === "troncons") {
             const row = key === "desordres" ? disorderBlock : tronconLabel;
-            section.append(row); toggle = row.querySelector("input"); toggle.checked = checked;
+            section.append(row); toggle = row.querySelector("input"); toggle.checked = false;
           } else {
-            ({toggle} = MapLayerControls.createBusinessLayerToggle({map,layer:group,label:spec.titre,
-              geometryTypes:shapes(key),category:category(key),symbolClass:"",checked,container:section}));
+            ({toggle} = MapLayerControls.createBusinessLayerToggle({map,layer:group,label,
+              geometryTypes:shapes(key),category:category(key),symbolClass:"",checked:false,container:section}));
           }
           toggle.dataset.mapLayer = key;
           toggle.onchange = () => {
@@ -655,15 +692,14 @@
             else { map.removeLayer(group); layers.get(key).features = []; paint(key); }
             void loadLayer(key);
           };
-          if (checked) group.addTo(map);
-          layers.set(key,{spec,group,toggle,features:[]});
+          layers.set(key,{group,toggle,features:[]});
           if (key === "prestations") {
             const detail = document.createElement("details"), summary = document.createElement("summary");
             summary.textContent = "Formes et statuts"; detail.append(summary); section.append(detail);
             const choices = new Map(); layers.get(key).formes = choices;
             for (const [type,title] of [["Point","Ponctuelles"],["LineString","Linéaires"],["Polygon","Surfaciques"]]) {
               const label = document.createElement("label"), choice = document.createElement("input");
-              choice.type = "checkbox"; choice.checked = preference(key+"."+type) ?? true;
+              choice.type = "checkbox"; choice.checked = false;
               choice.onchange = () => { preference(key+"."+type,choice.checked); paint(key); };
               label.append(choice,title); detail.append(label); choices.set(type,choice);
             }
@@ -674,6 +710,24 @@
         }
       }
     }
+    buildLegend();
+    fitRowsBesideTabs([legend, heritage.panel]);
+    function syncLegend() {
+      for (const [key,item] of layers) {
+        item.spec = catalogue.get(key);
+        item.toggle.disabled = !item.spec;
+        item.toggle.checked = Boolean(item.spec && (preference(key) ?? item.spec.initial));
+        if (item.toggle.checked) item.group.addTo(map);
+        for (const [type,choice] of item.formes || []) {
+          choice.disabled = !item.spec;
+          choice.checked = Boolean(item.spec && (preference(key+"."+type) ?? true));
+        }
+      }
+      for (const entry of Object.values(territoryLayers)) {
+        entry.checkbox.disabled = entry.range.disabled = !identity;
+      }
+    }
+    syncLegend();
     function closePhoto() {
       cancel("photo"); $("#photo-lightbox").hidden = true;
       $("#lightbox-image").removeAttribute("src");
@@ -824,14 +878,14 @@
       preferences.refresh();
       map.getContainer().setAttribute("aria-busy","false");
       for (const slot of requests.keys()) cancel(slot);
-      closeDetail(true); createList.replaceChildren(); createToggle.disabled=true; openCreate(false); setNavigationPanel(legend.hidden ? null : "legend"); heritage.reset();
-      for (const group of legend.querySelectorAll("[data-legend-private]")) group.hidden = true;
+      closeDetail(true); createList.replaceChildren(); createToggle.disabled=true; openCreate(false); heritage.reset();
+      $("#heritage-loading").textContent = "Connectez-vous pour consulter le patrimoine.";
       setSearchOpen(false); searchButton.disabled = true;
-      setPrivateTools(false); heritage.toggleButton.disabled = true;
-      for (const item of layers.values()) { item.group.clearLayers(); map.removeLayer(item.group); }
+      setPrivateTools(false);
+      for (const item of layers.values()) { item.features = []; item.group.clearLayers(); map.removeLayer(item.group); }
       for (const key of overlays.keys()) hideOverlay(key);
       resetTerritories();
-      layers.clear(); catalogue.clear(); results.replaceChildren(); form.reset();
+      catalogue.clear(); syncLegend(); loadTerritoryPreferences(); results.replaceChildren(); form.reset();
       form.elements.family.options.length = 1; communes.clear(); pendingCommunes?.clear(); closeTerritory();
       $("#territoire-query").value = ""; $("#open-map-territory").textContent = "Toutes les communes";
       if (status) status.textContent = "";
@@ -850,9 +904,10 @@
         catalogue.set(spec.famille,spec); form.elements.family.add(new Option(spec.titre,spec.famille));
       }
       loadTerritoryPreferences();
-      buildLegend();
-      for (const group of legend.querySelectorAll("[data-legend-private]")) group.hidden = false;
-      heritage.toggleButton.disabled = searchButton.disabled = false;
+      syncLegend();
+      $("#heritage-loading").textContent = "Ouvrez le module pour charger l’arbre.";
+      if (!heritage.panel.hidden) void heritage.load();
+      searchButton.disabled = false;
       setPrivateTools(true);
       let permissions = new Map();
       try { permissions = await GemapiEditing.permissions(); }
