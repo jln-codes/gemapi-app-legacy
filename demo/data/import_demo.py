@@ -44,7 +44,12 @@ END $guard$;
     # Défense côté serveur également si le SQL est exécuté par un banc de test.
     check = "DO $$ BEGIN IF current_database() <> " + literal(database) + (
         " THEN RAISE EXCEPTION 'Destination inattendue'; END IF; END $$;\n")
-    parts = [guard, check, install(schema, 2154)]
+    return "\n".join((guard, check, install(schema, 2154), dataset(schema)))
+
+
+def dataset(schema):
+    """Données versionnées communes à l’installation et à la remise à zéro."""
+    parts = []
     for filename in FILES:
         source = (SQL / filename).read_text()
         _, begin, data = source.partition("\nBEGIN;\n")

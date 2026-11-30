@@ -113,8 +113,7 @@ def probe(root, state, private_cluster):
     command = probe_command(root, state["project"])
     env = docker_environment(root)
     run(command + ["build", "app"], env=env)
-    container = command + ["run", "--rm", "--no-deps", "-T", "--user", "10001:10001",
-                           "--entrypoint", "python"]
+    container = ["run", "--rm", "--no-deps", "-T", "--user", "10001:10001", "--entrypoint", "python"]
     if not private_cluster:
         target = f"/run/gemapi-pg/.s.PGSQL.{state['port']}"
         code = "import socket,sys; s=socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(sys.argv[1])"
@@ -129,7 +128,7 @@ def probe(root, state, private_cluster):
         except PermissionError:
             suitable = False
         if suitable:
-            result = subprocess.run(container + ["-v", state["socket"] + ":/run/gemapi-pg:ro", "app",
+            result = subprocess.run(command + container + ["-v", state["socket"] + ":/run/gemapi-pg:ro", "app",
                                                  "-c", code, target], env=env, stderr=subprocess.PIPE)
             if result.returncode == 0:
                 return "socket", {}
@@ -142,8 +141,10 @@ def probe(root, state, private_cluster):
         nonce = secrets.token_hex(16)
         code = ("import socket,sys; s=socket.create_connection(('host.docker.internal',int(sys.argv[1])),5);"
                 "s.sendall(sys.argv[2].encode()); s.close()")
-        flags = [] if state["desktop"] else ["--add-host", "host.docker.internal:host-gateway"]
-        run(container + flags + ["app", "-c", code, str(listener.getsockname()[1]), nonce], env=env)
+        tcp_command = command.copy()
+        if not state["desktop"]:
+            tcp_command.extend(["-f", str(root / "docker/compose.demo-gateway.yaml")])
+        run(tcp_command + container + ["app", "-c", code, str(listener.getsockname()[1]), nonce], env=env)
         with listener.accept()[0] as conn:
             conn.settimeout(2)
             if conn.makefile("rb").read(len(nonce)) != nonce.encode():

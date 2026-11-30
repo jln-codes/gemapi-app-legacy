@@ -2,11 +2,44 @@
 
 Le modèle métier définit les tables, les relations et les permissions communes à toutes les installations. L’installation de démonstration charge le jeu de données de démonstration et configure son compte public. Chaque installation de production utilise le même code et le même modèle avec sa propre base ou son schéma dédié, ses comptes et ses données.
 
+## Choisir la commande selon l’état de l’installation de démonstration
+
+Les parcours A à F appartiennent exclusivement à l’installateur de démonstration, y compris lorsqu’un DBA prépare son serveur PostgreSQL. Pour la production, la DSI définit la politique de sécurité et le DBA gère les bases, les comptes, les mots de passe et les règles HBA. Le futur parcours de production pourra réutiliser la lecture littérale des paramètres, la protection des fichiers de secrets et la distinction entre réglages modifiables et identité technique. Sa mise en œuvre relève d’un chantier ultérieur.
+
+| Situation | Commande depuis le clone | Effet |
+|---|---|---|
+| A · Première installation avec `.env` préparé | `bash scripts/install-demo.sh` après la copie et l’édition de l’exemple | Conserve les réglages utilisateur et complète les paramètres techniques. |
+| B · Première installation sans `.env` | `bash scripts/install-demo.sh` | Génère le fichier complet à partir de l’exemple, avec les clés API vides, puis installe le jeu de données de démonstration. |
+| C · Clés ajoutées ou modifiées | Éditer `.env`, puis `bash scripts/install-demo.sh --start-local` | Applique les réglages à la pile locale avec les images existantes. Les données, identifiants et UUID sont conservés. Pour le parcours DBA préparé, relancer `--prepared`. |
+| D · Vérification ou reprise | `bash scripts/install-demo.sh` | Réutilise l’état privé et la destination enregistrée, contrôle SQL, SCRAM, médias et HTTP. Après une interruption, reprend les étapes identifiables. |
+| E · Conteneurs ou images manquants | `bash scripts/install-demo.sh` | Sur une installation terminée, Compose prépare les composants manquants, puis le pilote vérifie la base et les médias et remet la pile en fonctionnement. Le volume média et la base doivent toujours être présents. |
+| F · Nouvelle installation après suppression de l’ancienne | `bash scripts/install-demo.sh --recover-env CHEMIN` | Récupère les réglages reconnus dans un nouveau fichier et génère de nouveaux identifiants à l’installation. Pour préparer le fichier puis installer plus tard, ajouter `--prepare-env-only`. |
+
+### Mettre à jour l’application ou réinitialiser une démonstration existante
+
+Depuis le clone installé, après mise à jour des sources, choisir l’opération souhaitée. Les commandes suivantes utilisent le fichier `.env` et le projet Compose de cette installation locale.
+
+| Opération | Commande |
+|---|---|
+| Mettre à jour l’application en conservant SQL et médias | `docker compose build app basemap && bash scripts/install-demo.sh --start-local` |
+| Recharger le jeu de données et les médias avec les images installées | `bash scripts/install-demo.sh --reset-demo` |
+| Mettre à jour l’application puis recharger le jeu de données et les médias | `docker compose build app basemap && bash scripts/install-demo.sh --reset-demo` |
+
+La réinitialisation **efface les modifications du jeu de données et tous les médias ajoutés**. Sauvegarder au préalable ce qui doit être conservé, fermer les clients QGIS de cette base et terminer les synchronisations terrain souhaitées. Entrer le nom complet de la base affichée pour confirmer. Une remise à zéro exige une installation terminée, son état privé, les droits DBA d’origine, les images disponibles et le volume média exclusif de cette installation. Pour une ancienne installation ayant enregistré `.env.demo`, ajouter `--env-file .env.demo` aux commandes `docker compose`. Sur un serveur de démonstration préparé, réutiliser l’accès DBA de l’installation et la commande nominale de vérification à la place de `--start-local`.
+
+Le pilote contrôle la configuration de démonstration, l’identifiant du cluster PostgreSQL, le nom et le marqueur de la base ainsi que la provenance du volume. Il suspend la webapp, ferme l’admission de nouvelles connexions ordinaires et attend que l’opérateur ait déconnecté les autres clients. Dans une transaction, il recharge les référentiels du modèle installé et les données de démonstration. Les tables, concessions, comptes, mots de passe et règles HBA sont conservés. Il remplace ensuite les médias à partir des JPEG versionnés, sauvegarde le fichier opérateur avant sa première modification et renouvelle uniquement `FIELD_DATA_EPOCH`. Le serveur refuse dès lors le replay des intentions terrain de l’ancienne génération. Le cache cartographique et `FIELD_INSTANCE_ID` sont conservés.
+
+En cas d’interruption, relancer **la même commande `--reset-demo`**. Le journal privé bloque les redémarrages par l’installateur pendant la remise en cohérence SQL/médias. Garder les clients fermés et utiliser ce parcours jusqu’au contrôle final du login, de Carte et d’un JPEG servi par HTTP. La suppression d’une installation suivie d’une installation neuve relève du cas F et génère une nouvelle identité d’instance.
+
+Chaque installation utilise un seul fichier opérateur. Les sauvegardes privées, le verrou et les marqueurs de reprise servent à la protection et à la vérification de l’installation. La suppression d’une installation relève d’une opération distincte.
+
 ## Installation locale sous Ubuntu ou WSL2
 
 Depuis un clone neuf, avec Docker Compose opérationnel pour votre compte et PostgreSQL 16+ et PostGIS 3.3+ installés via les paquets Ubuntu, lancer :
 
 ```bash
+cp .env.example .env   # facultatif, sur un clone neuf
+nano .env              # clés et réglages facultatifs
 bash scripts/install-demo.sh
 ```
 
@@ -14,7 +47,50 @@ Le script inventorie les clusters avec `pg_lsclusters`, identifie Docker Desktop
 
 - **Socket Unix.** Si le répertoire de sockets peut être monté en lecture seule et que le conteneur atteint le serveur, l’installation utilise le cluster sélectionné. L’installateur sauvegarde le HBA, ajoute en tête trois règles propres au nouveau login (SCRAM local pour la seule démo, refus des autres connexions), puis demande une relecture à PostgreSQL. Le fichier original est sauvegardé avant remplacement atomique. Les clients en cours gardent leurs connexions. Le certificat du cluster peut garder le nom du poste. L’administration passe par le compte système propriétaire et son accès local au rôle DBA.
 - **TCP.** L’option `--private-cluster` sélectionne directement une instance dédiée, y compris sur un poste dont les binaires PostgreSQL et PostGIS sont installés sans cluster actif. Si le montage est indisponible, une sonde mesure le trajet réel via `host.docker.internal`. L’installation utilise alors les binaires PostgreSQL du poste pour créer un cluster natif dédié dans `.gemapi-demo/native/`, sous le compte qui lance l’installation. Son serveur écoute sur l’adresse observée et son HBA limite le login à la source Docker qualifiée. Le certificat serveur porte le SAN `host.docker.internal`. La CA publique est montée dans le conteneur et la clé de signature temporaire est supprimée après émission. Le certificat serveur est valable 825 jours. Son renouvellement et la rotation de la CA relèvent de la maintenance du cluster privé. La clé serveur reste dans le répertoire PostgreSQL privé. Le serveur dédié utilise les mêmes images applicatives que le parcours socket. Le compte système propriétaire peut administrer sa propre instance par peer.
-- Si un fichier `.env` existe déjà, le parcours local utilise `.env.demo`. Si le port 8080 est pris, il choisit un port libre et affiche l’origine à ouvrir. Les noms, le port, le transport et les UUID sont conservés pour les démarrages suivants.
+- Si le port 8080 est pris, le parcours local choisit un port libre et affiche l’origine à ouvrir. Utiliser `--web-port` pour imposer un port dès la première installation.
+
+### Configurer les services
+
+Aucune valeur à saisir n’est obligatoire. Sur un poste partagé, exécuter `umask 077` avant la copie ou `chmod 600 .env` avant la saisie des clés. Sans fichier préparé, le script prend `.env.example` comme modèle. Avant de compléter un fichier existant, il en conserve une copie privée dans `.gemapi-demo/before-install.env.backup`. Le fichier opérationnel est publié en mode 0600. Les redémarrages et vérifications conservent son contenu et ses commentaires. Seul le compte public dédié à la démonstration est prérempli dans l’écran de connexion.
+
+| Paramètres | Destination et usage |
+|---|---|
+| `MISTRAL_API_KEY`, `ARPEGE_API_KEY`, `AROME_API_KEY` | Backend uniquement, pour le chat Mistral et les prévisions Météo-France. |
+| `LEGIFRANCE_ENV`, `LEGIFRANCE_CLIENT_ID`, `LEGIFRANCE_CLIENT_SECRET` | Backend uniquement, pour le connecteur PISTE/Légifrance. L’environnement par défaut est `sandbox`. |
+| `INFOCLIMAT_API_KEY` | Emplacement facultatif réservé au futur connecteur. La valeur reste dans le fichier privé. |
+| `BASEMAP_CACHE_GENERATION`, `BASEMAP_ADMIN_URL`, `BASEMAP_ADMIN_TOKEN`, `LIDAR_INTERNAL_TOKEN` | Génération du cache pour le renderer, URL de diagnostic pour le backend, jetons internes partagés entre les deux services. |
+| `LIDAR_PROTOTYPE_ENABLED`, `GEMAPI_ENVIRONMENT` | Diagnostic facultatif côté backend. |
+| Limites `AUTH_*` de sessions, de tentatives et de durée | Réglages d’exploitation du backend. Respecter le budget total de connexions indiqué dans le [contrat d’authentification](GEMAPI-AUTH.md). |
+| Destination et schéma PostgreSQL, groupe de lecture, paramètres Compose, port et origine HTTP, mode et compte de démonstration, UUID terrain | Générés et protégés. Conserver les valeurs initiales de l’exemple avant la première installation et les valeurs attribuées ensuite. Laisser les deux DSN techniques de lecture vides. |
+| Exemples commentés pour maintenance, QGIS ou processus de rendu | À configurer dans le processus concerné. Le plugin QGIS gère séparément sa clé Mistral. |
+
+Saisir une affectation littérale par ligne. Pour une clé contenant un dollar ou des espaces, utiliser des apostrophes, par exemple `MISTRAL_API_KEY='valeur à remplacer'`. Les doublons, les expressions à développer et les paramètres inconnus sont refusés. Une destination PostgreSQL déjà renseignée, un mode de production explicite ou des identifiants attribués à une autre instance demandent un clone distinct. Le projet Compose et ses volumes sont propres à l’installation.
+
+### Réinstaller en récupérant les clés
+
+Sur un clone sans installation, donner à l’installateur le fichier à lire. Pour remplacer un ancien `.env` de démonstration sur place, utiliser la première commande. Pour utiliser un fichier situé ailleurs, choisir la seconde.
+
+```bash
+bash scripts/install-demo.sh --recover-env .env
+# Ou depuis une sauvegarde privée
+bash scripts/install-demo.sh --recover-env /chemin/prive/ancienne.env
+```
+
+Pour séparer la préparation et l’installation :
+
+```bash
+bash scripts/install-demo.sh --recover-env .env --prepare-env-only
+# Plus tard
+bash scripts/install-demo.sh
+```
+
+Pour un fichier déjà au format actuel récupéré sur place, les commentaires et la disposition de l’utilisateur sont conservés. Une source historique ou extérieure reprend la présentation du nouvel exemple.
+
+La préparation vérifie en lecture seule si des conteneurs Compose dépendent déjà du clone. Elle sauvegarde la source octet pour octet dans `.gemapi-demo/source.env.backup` (0600), puis écrit atomiquement le `.env` (0600) avec les valeurs initiales des paramètres techniques. Une source extérieure reste en place. Si un fichier de destination initial existait aussi, sa sauvegarde est `.gemapi-demo/destination.env.backup`.
+
+Les valeurs reconnues de Mistral, AROME, ARPEGE, Légifrance et Infoclimat sont reprises, ainsi que les limites de sessions et de tentatives, la génération du cache et l’option de diagnostic LiDAR. Infoclimat reste réservé. Les anciennes destinations SQL, les réglages Compose, les comptes, les UUID terrain, les anciennes adresses d’administration et les jetons internes sont écartés. À l’installation, le pilote attribue les nouvelles identités et génère aussi un jeton LiDAR si le champ est vide. En préparation seule, ces champs conservent les valeurs initiales de l’exemple.
+
+La récupération refuse un clone déjà installé, une sauvegarde homonyme différente, des affectations ambiguës ou le remplacement sur place d’une production. Pour une source extérieure, la destination doit être absente ou conserver les réglages initiaux de l’exemple. Une ancienne configuration de provenance incertaine peut servir de source en lecture seule dans un clone neuf. Après une préparation réussie, lancer simplement `bash scripts/install-demo.sh`.
 
 Après un redémarrage du poste, `bash scripts/install-demo.sh --start-local` démarre le cluster privé TCP si nécessaire et la pile Compose existante. Sur socket, le cluster Ubuntu sélectionné doit être actif. La commande ordinaire Compose convient lorsque PostgreSQL est déjà démarré. Si le shell exporte déjà un hôte DBA distant dans `PGHOST`, passer `--local` pour sélectionner le poste.
 
@@ -53,29 +129,30 @@ git switch development
 PGUSER=postgres bash scripts/install-demo.sh --prepared --ca /chemin/ca-postgresql.pem
 ```
 
-Passer `--db-host` et `--db-port` si Docker doit joindre un autre endpoint. Si une pile occupe déjà le port 8080, choisir `--web-port 8081`. Si le clone possède déjà un `.env`, choisir `--env-file .env.demo` pour conserver ce fichier et créer une configuration séparée. Chaque installation utilise un projet Compose dédié au nom de la base et à l’identité de l’instance, avec ses propres volumes.
+Passer `--db-host` et `--db-port` si Docker doit joindre un autre endpoint. Si une pile occupe déjà le port 8080, choisir `--web-port 8081`. Les installations historiques configurées avec `--env-file .env.demo` conservent le chemin enregistré. Le choix de ce nom pour une installation séparée reste explicite. Chaque installation utilise un projet Compose dédié au nom de la base et à l’identité de l’instance, avec ses propres volumes.
 
 L’installateur réserve une base issue de `template0` et lui retire les accès par défaut de `PUBLIC`. Il crée PostGIS, charge le modèle v0.7.0 en Lambert-93 et importe le jeu complet avec le chargeur versionné. Les groupes `<base>_consultation`, `<base>_prestations` et `<base>_patrimoine` reçoivent les permissions du modèle commun. Le compte prérempli hérite des écritures métier du groupe `<base>_patrimoine`. PostgreSQL contrôle les opérations de chaque session. L’URL PostgreSQL du conteneur contient la destination et les paramètres TLS. La connexion web utilise les identifiants individuels, dont le mot de passe public généré pour ce compte.
 
-Le script vérifie la connexion individuelle depuis l’image applicative, compare les références SQL aux JPEG livrés et installe les photos dans le volume média. Il démarre les trois services et vérifie la vivacité HTTP, le préremplissage, l’ouverture d’une session, une lecture métier et un JPEG protégé. Après réussite, il publie le fichier privé `.env` ou `.env.demo` avec les UUID d’instance et de génération PWA. Ouvrir l’origine locale affichée pour voir le formulaire prérempli.
+Le script vérifie la connexion individuelle depuis l’image applicative, compare les références SQL aux JPEG livrés et installe les photos dans le volume média. Il démarre les trois services et vérifie la vivacité HTTP, le préremplissage, l’ouverture d’une session, une lecture métier et un JPEG protégé. Après réussite, il enregistre la fin de l’installation dans `.gemapi-demo/`. Les UUID d’instance et de génération PWA figurent dans la configuration privée. Ouvrir l’origine locale affichée pour voir le formulaire prérempli.
 
 ## Redémarrer, mettre à jour ou reprendre
 
-Les commandes courantes utilisent la configuration publiée et les volumes existants.
+Pour ajouter ou renouveler une clé, éditer le fichier privé utilisé lors de l’installation puis appliquer le changement. Pour une installation locale :
 
 ```bash
-docker compose up -d --build
-# Avec la configuration séparée
-docker compose --env-file .env.demo up -d --build
+nano .env
+bash scripts/install-demo.sh --start-local
 ```
+
+Compose recrée les services dont la configuration a changé et réutilise les images et les volumes. Relancer `bash scripts/install-demo.sh` pour rejouer aussi les contrôles d’accès et de médias. Sur un serveur préparé, relancer le parcours `--prepared` de l’installation. Une simple commande `docker compose restart` redémarre avec l’ancien environnement.
 
 Conserver ensemble la sauvegarde SQL, le volume média, le fichier d’environnement et `.gemapi-demo/`. Pour la conduite d’une mise à jour, voir [les étapes de mise à jour](GEMAPI-NOMENCLATURE.md).
 
 - Si la connexion Docker échoue, vérifier depuis ce réseau la résolution du nom, le port, le SAN du certificat, la CA et l’adresse source enregistrée par PostgreSQL. Relancer la même commande après correction. La reprise reconnaît le marqueur SQL, garde les UUID et complète les copies JPEG manquantes pendant l’installation.
-- Après une installation réussie, le même appel vérifie la base, les JPEG existants et les services actifs. Redémarrer la pile avec Compose si elle est arrêtée. Un JPEG homonyme différent, une cible SQL inconnue ou une modification du fichier privé engendrent un refus explicite. Les opérations ordinaires via Compose utilisent le fichier privé tel que configuré par l’opérateur.
+- Après une installation réussie, le même appel vérifie la base, les JPEG existants et les services actifs. Il remet en marche les services arrêtés. Un JPEG homonyme différent, une cible SQL inconnue ou une modification des paramètres techniques protégés engendrent un refus explicite. Les opérations ordinaires via Compose utilisent le fichier privé tel que configuré par l’opérateur.
 - `CREATE DATABASE` s’exécute hors transaction. Une interruption entre la demande de création et l’enregistrement du marqueur demande une vérification DBA. Le script conserve la cible et l’état de reprise. Si une base ou des rôles homonymes appartiennent à un autre déploiement, choisir une nouvelle destination dans un clone distinct.
 - Le mécanisme est prévu pour une démonstration locale. L’origine HTTP est liée à la boucle locale. L’exposition publique et les mises à niveau SQL relèvent de leurs procédures d’exploitation.
 
-Les recettes `bash tests/model/qualify_local_deploy.sh socket` et `bash tests/model/qualify_local_deploy.sh tcp` installent la démonstration GEMAPI avec un client déjà connecté à une base tierce. Elles contrôlent ses droits, sa session et ses données jusqu’au retour arrière.
+Les recettes acceptent un second argument facultatif (`absent`, `template`, `providers`, `recover`, `repair` ou `reset`) pour contrôler le fichier initial. Les commandes `bash tests/model/qualify_local_deploy.sh socket` et `bash tests/model/qualify_local_deploy.sh tcp` installent la démonstration GEMAPI avec un client déjà connecté à une base tierce. Elles contrôlent ses droits, sa session et ses données jusqu’au retour arrière.
 
 Le test `python3 tests/model/test_install_demo.py` construit son propre cluster avec TLS, qualifie SCRAM, les effectifs du jeu de données de démonstration, la réexécution et l’isolation d’une base tierce témoin. Il vérifie que le compte prérempli peut créer, modifier et supprimer un système d’endiguement et contrôle l’absence de privilèges d’administration. La recette Docker et les résultats propres au poste sont consignés dans `audits/`. La [reconstruction de référence](../demo/README.md) reste disponible pour les installations SQL locales et QGIS.
