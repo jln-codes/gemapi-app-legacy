@@ -457,7 +457,7 @@
       } finally { if (generation === territoryGeneration) updateImportControls(); }
     };
     function territoryChanged(key) {
-      dispatchEvent(new Event("gemapi:territoire-service"));
+      if (key !== "communes") dispatchEvent(new Event("gemapi:territoire-service"));
       if (key === "communes") {
         hideOverlay(key);
         return;
@@ -697,9 +697,14 @@
     $("#close-lightbox").onclick = closePhoto;
     $("#previous-photo").onclick = () => void showPhoto(photoIndex-1);
     $("#next-photo").onclick = () => void showPhoto(photoIndex+1);
+    function invalidateRelief(family) {
+      if (["systemes","digues","troncons","ah","ah_ouvrage","ah_stockage"].includes(family))
+        dispatchEvent(new Event("gemapi:patrimoine-lidar"));
+    }
     const formEditor=MapEditing.mount({map,host,panel:editor,
       onReturn:(key,id)=>{closeDetail();if(id)perform(inspect(key,id));},
       onSave:(key,id)=>{
+        invalidateRelief(key);
         closeDetail();refresh();perform(heritage.invalidate());
         window.InterPageBus?.publish("edition-validee",{famille:key,id});
         if(id)perform(inspect(key,id));
@@ -875,6 +880,7 @@
       }
       createToggle.disabled=!createList.children.length;
       window.InterPageBus?.subscribe("edition-validee",item=>{
+        invalidateRelief(item?.famille);
         refresh();perform(heritage.invalidate());
         if(active?.id===item?.id && !host.querySelector("#terrain-edition"))perform(inspect(item.famille,item.id));
       });

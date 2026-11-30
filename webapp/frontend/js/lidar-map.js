@@ -51,18 +51,17 @@
     return [...selected.values()].sort((a, b) =>
       a.type.localeCompare(b.type) || a.id.localeCompare(b.id));
   }
-  function create({ map, L, proj4, geotiff, core, canvas, runtime, getPatrimoine,
+  function create({ map, L, proj4, geotiff, core, canvas, runtime, getPatrimoine, loadLibraries,
     offline = globalThis.OfflineRuntime, storage = globalThis.OfflineBasemapStore,
     documentObject = document, navigatorObject = navigator, onMetrics = () => {} }) {
-    if (!map || !runtime?.context || !runtime.can("business.read") || !L || !proj4 ||
-        !geotiff || !core || !canvas || (storage && !storage.createLidarStore) || typeof getPatrimoine !== "function") {
+    if (!map || !runtime?.context || !runtime.can("business.read") || !L || ((!proj4 || !geotiff) && !loadLibraries) ||
+        !core || !canvas || (storage && !storage.createLidarStore) || typeof getPatrimoine !== "function") {
       throw new Error("Contexte cartographique LiDAR indisponible.");
     }
     const $ = id => documentObject.getElementById(id);
     const widget = $("lidar-legend-item"), toggle = $("lidar-toggle"), controls = $("lidar-legend-controls");
     const status = $("lidar-status"), rangeOutput = $("lidar-range");
     if (!widget || !toggle || !controls) throw new Error("Légende LiDAR absente.");
-    canvas.defineProjection(proj4);
     const store = storage?.createLidarStore({ core });
     const contextKey = runtime.context.key;
     let patrimoine = null;
@@ -327,7 +326,17 @@
       state.memory.clear(); clear();
       say("Relief désactivé.");
     }
-    function activate() {
+    async function activate() {
+      try {
+        if (!proj4 || !geotiff) ({proj4, geotiff} = await loadLibraries());
+        if (state.disposed || !toggle.checked || state.enabled) return;
+        canvas.defineProjection(proj4);
+      } catch (error) {
+        if (!state.disposed && toggle.checked) {
+          toggle.checked = false; controls.hidden = false; say(error.message, true);
+        }
+        return;
+      }
       state.enabled = true;
       state.overlay = canvas.createOverlay(map, L);
       state.overlay.canvas.style.opacity = String(Number($("lidar-opacity").value) / 100);

@@ -172,6 +172,7 @@
       const data = await response.json();
       if (owner !== context || signal.aborted) throw new DOMException("Session terminée", "AbortError");
       if (response.status === 401) dispatchEvent(new Event("gemapi:access-lost"));
+      if (response.status === 403 || response.status === 409) reset();
       if (!response.ok) throw new Error(data.detail || "Service indisponible.");
       return data;
     }
@@ -407,7 +408,7 @@
       vigicruesStationLayer = null;
       hydroStatus.textContent = "";
     }
-    hydroToggle.addEventListener("change", async () => {
+    async function loadHydro() {
       clearHydro();
       if (!hydroToggle.checked || !context) return;
       const signal = (hydroController = new AbortController()).signal;
@@ -426,9 +427,31 @@
       } catch (error) {
         if (!signal.aborted) hydroStatus.textContent = error.message;
       }
-    });
+    }
+    hydroToggle.addEventListener("change", loadHydro);
 
     let relief;
+    const libraryLoads = new Map();
+    function loadLibrary(url) {
+      if (!libraryLoads.has(url)) {
+        const script = document.createElement("script");
+        script.src = url;
+        libraryLoads.set(url, new Promise((resolve, reject) => {
+          script.onload = resolve;
+          script.onerror = () => {
+            libraryLoads.delete(url);
+            script.remove();
+            reject(new Error("Chargement des bibliothèques LiDAR indisponible."));
+          };
+        }));
+        document.head.append(script);
+      }
+      return libraryLoads.get(url);
+    }
+    async function loadLidarLibraries() {
+      await Promise.all([loadLibrary("/static/vendor/proj4/proj4.js"), loadLibrary("/static/vendor/geotiff/geotiff.js")]);
+      return {proj4:window.proj4, geotiff:window.GeoTIFF};
+    }
     function startLidar(owner) {
       const runtime = {
         context: {key:owner}, isActive: () => context === owner, can: action => action === "business.read",
@@ -441,7 +464,7 @@
           return response;
         },
       };
-      return LidarMap.create({map, L, proj4:window.proj4, geotiff:window.GeoTIFF, core:LidarPrototypeCore,
+      return LidarMap.create({map, L, loadLibraries:loadLidarLibraries, core:LidarPrototypeCore,
         canvas:LidarCanvas, runtime, storage:null, getPatrimoine: ({signal}) => read("/api/lidar/emprises",signal)});
     }
     function reset() {
@@ -457,7 +480,12 @@
       relief = context ? startLidar(context) : null;
       reset();
     });
-    addEventListener("gemapi:territoire-service", () => { reset(); relief?.invalidatePatrimoine(); });
+    addEventListener("gemapi:territoire-service", () => {
+      clearWeather();
+      if (rain.checked && context) void loadWeather();
+      if (hydroToggle.checked && context) void loadHydro();
+    });
+    addEventListener("gemapi:patrimoine-lidar", () => relief?.invalidatePatrimoine());
   }
   window.EnvironmentMap = {attach};
 })();

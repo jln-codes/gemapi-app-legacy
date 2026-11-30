@@ -31,7 +31,9 @@ class PwaBackendTest(unittest.TestCase):
             "LIDAR_INTERNAL_TOKEN": "synthetic-token-for-qualification",
         }), TestClient(app) as client:
             self.assertEqual(client.get("/dev/lidar").status_code, 200)
-            self.assertEqual(client.get("/api/lidar/policy").status_code, 403)
+            denied = client.get("/api/lidar/policy")
+            self.assertEqual(denied.status_code, 401)
+            self.assertIn("no-store", denied.headers["cache-control"])
             self.assertEqual(client.post("/api/lidar/blocks/v1/read").status_code, 403)
 
     def test_manifest_is_served_with_manifest_media_type(self):

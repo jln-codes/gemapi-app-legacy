@@ -14,6 +14,8 @@ async function capture(page, name) {
     path:path.join(process.env.GEMAPI_HEADER_CAPTURES, name + ".png"),animations:"disabled"});
 }
 async function header(page) {
+  await expect(page.locator("#network-status")).toBeVisible();
+  await expect(page.locator("#open-interface-settings")).toBeVisible();
   const metrics = await page.evaluate(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();
     const frame = rect(".app-brand"), img = rect(".app-brand img"), gear = rect("#open-interface-settings");
@@ -153,6 +155,7 @@ test("le logo respecte les modifications de Carte non enregistrées",async ({pag
   await page.locator("#open-interface-settings").click();
   await page.locator("#open-interface-in-new-tab").uncheck(); await page.keyboard.press("Escape");
   await page.locator("#toggle-create-menu").click();
+  await header(page);
   const group=page.locator("#create-menu-list details").filter({hasText:"Hydrographie"});
   await group.locator("summary").click();await group.locator("[data-create-type=cours_eau]").click();
   const field=page.locator('#editor-panel input[type="text"]:visible').first();

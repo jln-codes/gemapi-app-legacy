@@ -716,7 +716,7 @@ class VigicruesEndpointTest(unittest.TestCase):
         )
         self.assertIn('data-layer-toggle="vigicrues"', page)
         self.assertIn("Stations hydrométriques", page)
-        self.assertIn('hydroToggle.addEventListener("change", async () =>', script)
+        self.assertIn('hydroToggle.addEventListener("change", loadHydro)', script)
         self.assertIn('read("/api/hydrometrie/sites", signal)', script)
         self.assertIn("configureVigicruesStation", script)
         self.assertIn('series_resolution?.height?.status === "multiple_unresolved"', script)
@@ -730,7 +730,7 @@ class VigicruesEndpointTest(unittest.TestCase):
         )[0]
         self.assertNotIn("Code Hydro", popup)
         self.assertNotIn("Code Vigicrues", popup)
-        startup = script.split('hydroToggle.addEventListener("change"', 1)[0]
+        startup = script.split("async function loadHydro()", 1)[0]
         self.assertNotIn("/api/hydrometrie/sites", startup)
         self.assertIn(".vigicrues-station-marker", css)
         self.assertIn("#176b87", css)
