@@ -148,6 +148,16 @@ for (const width of [1280, 390]) test.describe(width + " px", () => {
       expect(response.status()).toBe(200);
       expect(response.request().postDataJSON().heritage_exclusions.sites_terrestres).toContain(id);
     }
+    const remaining = base.locator("#data-view-result-body button[data-entity-id]").first();
+    const retainedId = await remaining.getAttribute("data-entity-id");
+    expect(retainedId).not.toBe(id);
+    await remaining.click();
+    const children = base.locator("#data-entity-detail .base-detail__children");
+    await children.getByRole("button", {name:"Photographies", exact:true}).click();
+    await expect(children.locator(".base-followup__navigation [aria-live]")).toHaveText(/^(?:1 \/ \d+|Aucune photographie\.)$/);
+    await base.locator("#data-entity-detail-back").click();
+    await expect(remaining).toHaveAttribute("data-entity-id", retainedId);
+    await expect(base.locator(`#data-view-result-body button[data-entity-id="${id}"]`)).toHaveCount(0);
     await page.close();
     await base.reload();
     await expect(stat).toHaveText(String(siteTotal - 1),{timeout:30000});

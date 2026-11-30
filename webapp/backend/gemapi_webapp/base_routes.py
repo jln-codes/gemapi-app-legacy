@@ -49,11 +49,29 @@ def register_base_routes(app, read, verify_origin):
     @app.get("/api/data/view-catalog")
     def base_view_catalog(request: Request):
         with read(request):
-            return {**base_reads.catalogue(), "observation_parents": OBSERVATION_PARENTS}
+            return {**base_reads.catalogue(), "observation_parents": OBSERVATION_PARENTS,
+                    "parents_with_children": sorted({family for parents in PARENTS.values() for family in parents.values()})}
 
     @app.get("/api/base/suivi/{famille}/{id}")
-    def base_followup(famille: str, id: UUID, request: Request, offset: int = Query(0, ge=0)):
+    def base_followup(famille: str, id: UUID, request: Request, offset: int = Query(0, ge=0),
+                      photographies: bool = False):
         with read(request) as db:
+            if photographies:
+                parent = OBSERVATION_PARENTS.get(famille)
+                if not parent:
+                    fail(404, "Cette famille ne porte pas d’observations directes.")
+                rows = db.rows(f"""WITH photos AS (
+                    SELECT p.id, p.designation, p.date_photo, o.id AS observation_id,
+                        o.date_observation, o.designation AS observation, p.storage_key IS NOT NULL AS media
+                    FROM {db.schema}.observations o JOIN {db.schema}.photos p ON p.observation_id=o.id
+                    WHERE o.{parent}=%s)
+                    SELECT total, page.* FROM (SELECT count(*) AS total FROM photos) n
+                    LEFT JOIN (SELECT * FROM photos ORDER BY coalesce(date_photo,date_observation) DESC, id
+                               LIMIT 20 OFFSET %s) page ON true
+                    ORDER BY coalesce(page.date_photo,page.date_observation) DESC, page.id""", (id, offset))
+                total = rows[0]["total"]
+                return {"items": [{k: v for k, v in row.items() if k != "total"} for row in rows if row["id"]],
+                        "total": total}
             if famille == "observations":
                 sql = f"""SELECT id, designation, date_photo, photographe, commentaire,
                     storage_key IS NOT NULL AS media FROM {db.schema}.photos WHERE observation_id=%s

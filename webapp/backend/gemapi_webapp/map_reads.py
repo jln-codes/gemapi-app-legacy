@@ -165,6 +165,17 @@ DETAIL_FIELDS = {
     "observations": "nombre_desordres suite_apporter_id version", "photos": "valid version",
     "prestations": "surface_ha nombre_points position rive type_geometrie",
 }
+# Libellés supplémentaires des fiches détaillées, hors projections des couches.
+DETAIL_REFERENCES = {
+    "observations": {"suite_apporter_id": "suites_apporter"},
+    "troncons": {
+        "type_rive_id": "rives", "source_id": "sources_information",
+        "cote_id": "cotes", "position_id": "positions",
+        **{name + suffix + "_id": table for name, table in (
+            ("fonction", "fonctions_structure"), ("nature", "natures_structure"),
+            ("materiau", "materiaux_structure")) for suffix in ("", "_haut", "_bas")},
+    },
+}
 LAYERS = {key for key, spec in FAMILIES.items() if spec.geom}
 INITIAL = ("cours_eau", "troncons", "ah_ouvrage", "ah_stockage", "sites_terrestres")
 
@@ -411,11 +422,16 @@ class MapReader:
             args["communes"] = communes
         return predicates, args
 
-    def reference_labels(self, family):
+    def reference_labels(self, family, *, detail=False):
         fields, joins = [], []
-        for key, table in REFERENCE_FIELDS.get(family, []):
-            fields.append(f"{table}.libelle AS {key.removesuffix('_id')}")
-            joins.append(f"LEFT JOIN {self.schema}.{table} {table} ON {table}.id=t.{key}")
+        references = dict(REFERENCE_FIELDS.get(family, ()))
+        if detail:
+            references.update(DETAIL_REFERENCES.get(family, {}))
+        for key, table in references.items():
+            name = key.removesuffix("_id")
+            alias = f"ref_{name}"
+            fields.append(f"{alias}.libelle AS {name}")
+            joins.append(f"LEFT JOIN {self.schema}.{table} {alias} ON {alias}.id=t.{key}")
         return fields, " ".join(joins)
 
     def projection(self, family):
@@ -488,7 +504,7 @@ class MapReader:
     def detail(self, family, identifier):
         spec = FAMILIES[family]
         fields, joins = self.projection(family)
-        labels, lookup = self.reference_labels(family)
+        labels, lookup = self.reference_labels(family, detail=True)
         joins += " " + lookup
         labels.extend("t." + field for field in DETAIL_FIELDS.get(family, "").split())
         if family == "prestations":

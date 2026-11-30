@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from io import BytesIO
 import os
 from pathlib import Path as FilePath
+from typing import Literal
 from uuid import UUID
 
 import psycopg
@@ -172,11 +173,12 @@ def register_map_routes(app, auth):
         return {"bbox": rows[0]["bbox"] if rows else None}
 
     @app.get("/api/photos/{photo_id}/content")
-    def carte_photo(photo_id: UUID, miniature: bool = False, db=read):
+    def carte_photo(photo_id: UUID, miniature: bool = False,
+                    variant: Literal["original", "preview", "thumbnail"] = "original", db=read):
         rows = db.rows(f"SELECT storage_key FROM {db.schema}.photos WHERE id=%s", (photo_id,))
         if not rows or not rows[0]["storage_key"]:
             fail(404, "Photographie indisponible.")
-        return photo_content(rows[0]["storage_key"], miniature)
+        return photo_content(rows[0]["storage_key"], "thumbnail" if miniature else variant)
 
     @app.get("/api/consultation/prestations/{id}/photos/{numero}")
     def carte_photo_prestation(id: UUID, numero: int = Path(ge=1, le=2), db=read):
@@ -206,7 +208,7 @@ def register_map_routes(app, auth):
     return contextmanager(reader)
 
 
-def photo_content(key, miniature=False):
+def photo_content(key, variant="original"):
     configured = os.getenv("MEDIA_ROOT")
     if not configured or os.getenv("MEDIA_BACKEND") != "filesystem":
         fail(404, "Photographie indisponible.")
@@ -227,14 +229,15 @@ def photo_content(key, miniature=False):
     if len(data) > 16 * 1024 * 1024:
         fail(413, "Photographie trop volumineuse.")
     media_type = types[path.suffix.lower()]
-    if miniature:
+    if variant != "original":
+        size = (256, 256) if variant == "thumbnail" else (960, 960)
         try:
             with Image.open(BytesIO(data)) as image:
                 if image.width * image.height > 25_000_000:
                     fail(413, "Photographie trop volumineuse.")
-                image.draft("RGB", (256, 256))
+                image.draft("RGB", size)
                 image = ImageOps.exif_transpose(image)
-                image.thumbnail((256, 256))
+                image.thumbnail(size)
                 thumbnail = BytesIO()
                 image.convert("RGB").save(thumbnail, "JPEG")
                 data = thumbnail.getvalue()
