@@ -100,11 +100,20 @@ def answer(auth, request, question):
             verify()
         # Le message libre, les UUID, les chaînes de la base, le SQL et l'historique
         # du navigateur ne franchissent pas cette frontière.
-        message = {"operation":"présenter les effectifs, les bornes et les relations disponibles",
+        if tokens & {"combien", "nombre", "effectif", "total"}:
+            objective = "Donner les effectifs demandés pour chaque famille consultée."
+        elif examples:
+            objective = "Décrire les exemples, les dates, les mesures et les rattachements disponibles."
+        else:
+            objective = "Présenter les données métier et environnementales consultées."
+        message = {"operation":objective,
                    "selection":selected.family if selected else None,"resultats":facts,"environnement":summaries,
                    "themes_precedents":[{"familles":turn[0],"services":turn[1]} for turn in history]}
         messages = [{"role":"system","content":SYSTEM_PROMPT +
-                     "\nPrésente uniquement les résultats fournis. Distingue les bornes des totaux. "
+                     "\nTu interviens à l’étape de restitution. Le backend a déjà exécuté les lectures PostgreSQL "
+                     "autorisées. Le champ resultats de l’enveloppe JSON contient leurs résultats vérifiés. "
+                     "Réponds en français à l’opération reformulée en t’appuyant sur ces données. "
+                     "Pour un dénombrement, donne le nombre contenu dans effectif. Distingue les bornes des totaux. "
                      "Le statut des données environnementales s’apprécie séparément."},
                     {"role":"user","content":json.dumps(message,ensure_ascii=False, allow_nan=False)}]
         response = ai._completion(messages, api_key=ai._api_key(), tools=None, tool_choice=None)

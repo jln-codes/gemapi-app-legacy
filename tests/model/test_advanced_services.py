@@ -133,6 +133,11 @@ class ServicesTest(DisposableDemo, unittest.TestCase):
                     sent = json.loads(provider.call_args.args[0][-1]["content"])
                     self.assertEqual(sent["themes_precedents"], [{"familles":["observations"],"services":[]}])
                     self.assertIn("observations", sent["resultats"])
+                    count = client.post(path, json={"message":"Combien de digues ?"})
+                    self.assertEqual(count.status_code, 200, count.text)
+                    sent = json.loads(provider.call_args.args[0][-1]["content"])
+                    self.assertIn("effectifs demandés", sent["operation"])
+                    self.assertEqual(sent["resultats"]["digues"]["effectif"], 3)
                     before = provider.call_count
                     for invalid in ({"message":"nom du technicien"}, {"message":"SQL du schéma voisin"},
                                     {"message":"observations","selection":{"family":"voisin.prive","id":one}},
