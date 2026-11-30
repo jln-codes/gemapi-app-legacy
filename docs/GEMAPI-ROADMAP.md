@@ -185,7 +185,9 @@ Le clone contient les GeoPackages, leurs exports SQL et les médias. Les reconst
 
 ## Suites de GEMAPI-SERVICES-01
 
-L’audit de reprise a identifié les composants disponibles dans GEMAPI et les évolutions du donneur. Les lots de restauration retenus sont **METEO-01, HYDRO-01, LIDAR-01 et IA-01**. [Inventaire et preuves de qualification (rapport local)](../audits/GEMAPI-SERVICES-01.md)
+L’audit de reprise a identifié les composants disponibles dans GEMAPI et les évolutions du donneur. Carte propose les prévisions AROME/ARPEGE, les stations et mesures Hub’Eau/Vigicrues et les blocs LiDAR IGN à la demande. Carte et Base proposent l’assistant de consultation sous la session PostgreSQL individuelle. Les sources, paramètres privés, limites de qualification et étapes de mise à jour figurent dans le [contrat des services avancés](GEMAPI-SERVICES.md). [Inventaire et preuves de qualification (rapport local)](../audits/GEMAPI-SERVICES-01.md)
+
+**Suites de qualification.** TESTS-01 a restauré des sondes et la collecte des tests utiles aux services. Soixante erreurs de collecte historiques subsistent dans les suites globales. Poursuivre leur traitement par dépendance et périmètre métier. Le parcours LiDAR en ligne est qualifié pour les systèmes d’endiguement et aménagements hydrauliques. Une préparation du relief dans le dossier terrain chiffré demanderait sa propre recette. Une prévision Vigicrues disponible a été exercée par simulation. La disponibilité réelle dépend du site et du bulletin.
 
 ### GEMAPI-SQL-01 — Annulé
 
@@ -195,7 +197,7 @@ Prévoir un nettoyage ciblé du panneau dormant de Base, de `sql-tool.js`, des s
 
 ### GEMAPI-IA-01 — Assistant de consultation métier
 
-**Statut.** Lot planifié. Les instructions de dialogue et de résumé sont actualisées. La route de chat reste fermée en attendant la qualification des garanties ci-dessous.
+**Statut.** La route de consultation est ouverte pour les projections métier qualifiées. La mémoire conserve les thèmes des quatre derniers tours dans la session. La transmission de textes libres, des médias ou d’un résumé narratif reste exclue du contrat qualifié.
 
 **Périmètre.** Couvrir toutes les familles du schéma GEMAPI configuré, leurs référentiels et leurs relations, dans la limite des lectures effectives du login PostgreSQL individuel. Cela inclut les aménagements hydrauliques et leurs composants, les sites terrestres, les prestations et leurs dix cibles, les observations et leurs douze cibles, ainsi que les associations multiples des désordres. Appliquer les exclusions à la donnée concernée en gardant accessibles les autres attributs et relations. Le schéma installé et ses droits font autorité.
 
