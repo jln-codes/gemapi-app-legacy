@@ -46,7 +46,7 @@
             <details id="legend-territories" open>
               <summary>Contexte</summary>
               <div id="basemap-selector" class="basemap-selector"></div>
-              <div id="legend-territory-controls" data-legend-private hidden>
+              <div id="legend-territory-controls">
                 <div data-terr-layer="masque">
                   <label><input type="checkbox" data-terr-visible>Masque extérieur</label>
                   <label class="legend-territory-opacity">Opacité du masque extérieur
@@ -70,7 +70,7 @@
                 </div>
               </div>
             </details>
-            <div id="legend-private-layers" data-legend-private hidden>
+            <div id="legend-private-layers">
               <div id="legend-business-layers" class="legend-business-group">
                 <label data-legend-category="troncons"><input type="checkbox" data-layer-toggle="troncons" checked><i class="line troncon"></i>Tronçons</label>
                 <div class="legend-disorders-group">
@@ -95,7 +95,7 @@
                 <input type="checkbox" data-layer-toggle="LineString" data-disorder-layer-toggle checked hidden aria-hidden="true" tabindex="-1">
                 <input type="checkbox" data-layer-toggle="Polygon" data-disorder-layer-toggle checked hidden aria-hidden="true" tabindex="-1">
               </div>
-              <div class="legend-external-group" hidden>
+              <div class="legend-external-group">
                 <div class="legend-live-external-group" data-capability="external-map-layers">
                   <label><input type="checkbox" data-layer-toggle="vigicrues"><i class="vigicrues" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19.875c0 .621-.512 1.125-1.143 1.125h-5.714a1.134 1.134 0 0 1-1.143-1.125v-15.875a1 1 0 0 1 1-1h5.857c.631 0 1.143.504 1.143 1.125l0 15.75M16 9h-2M16 6h-3M16 12h-3M16 18h-3M16 15h-2"/></svg></i>Hub'Eau · Stations hydrométriques</label><small id="hydro-status" role="status"></small>
                   <div class="legend-weather-item">
@@ -115,8 +115,8 @@
                     <div id="weather-legend" class="weather-legend" aria-label="Légende météo" hidden></div>
                   </div>
                 </div>
-                <div id="lidar-legend-item" class="legend-lidar-item" hidden>
-                  <label><input id="lidar-toggle" type="checkbox"><i class="lidar-relief" aria-hidden="true"></i>Relief LiDAR HD</label>
+                <div id="lidar-legend-item" class="legend-lidar-item">
+                  <label><input id="lidar-toggle" type="checkbox" disabled><i class="lidar-relief" aria-hidden="true"></i>Relief LiDAR HD</label>
                   <div id="lidar-legend-controls" class="legend-lidar-controls" hidden>
                     <label>Opacité <input id="lidar-opacity" type="range" min="0" max="100" value="68"><output id="lidar-opacity-label">68 %</output></label>
                     <div class="legend-lidar-ramp" aria-hidden="true"></div>
@@ -136,7 +136,7 @@
           <p id="heritage-selection-summary" class="heritage-selection-summary" role="status"></p>
           <section class="navigation-panel-scroll heritage-tree-section" aria-label="Navigation patrimoniale">
             <button id="create-troncon-observation" type="button" hidden>+ Observation sur ce tronçon</button>
-            <p id="heritage-loading" class="field-help">Ouvrez le module pour charger l’arbre.</p>
+            <p id="heritage-loading" class="field-help">Connectez-vous pour consulter le patrimoine.</p>
             <div id="heritage-tree" class="heritage-tree" role="tree"></div>
           </section>
         </aside>

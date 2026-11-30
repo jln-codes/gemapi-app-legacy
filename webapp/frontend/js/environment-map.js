@@ -3,7 +3,6 @@
   "use strict";
   function attach(map) {
     const $ = selector => document.querySelector(selector);
-    const group = $(".legend-external-group");
     const rain = $('[data-layer-toggle="precipitations"]');
     const weatherLegend = $("#weather-legend");
     const weatherLegendToggle = $("#toggle-weather-legend");
@@ -472,8 +471,11 @@
       hydroToggle.checked = false;
       clearWeather();
       rain.checked = false;
-      group.hidden = !context;
+      hydroToggle.disabled = rain.disabled = !context;
+      $("#lidar-toggle").disabled = !relief;
+      $("#lidar-legend-item").hidden = false;
     }
+    reset();
     addEventListener("gemapi:session", event => {
       relief?.dispose();
       context = event.detail?.context;

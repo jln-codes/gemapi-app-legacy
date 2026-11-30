@@ -463,7 +463,7 @@
       onVisibilityChange(hiddenTronconIds, getSelection(), { origin });
       return true;
     }
-    function setOpen(open) {
+    function setOpen(open, {loadTree = true} = {}) {
       clearTimeout(closeTimer);
       closeTimer = null;
       if (open) {
@@ -479,7 +479,7 @@
       toggleButton.setAttribute("aria-expanded", String(open));
       toggleButton.setAttribute("aria-label", `${open ? "Fermer" : "Ouvrir"} le patrimoine`);
       toggleButton.title = `${open ? "Fermer" : "Ouvrir"} le patrimoine`;
-      if (open) load();
+      if (open && loadTree) load();
     }
     function selectById(kind, identifier, parentId = null, { notify = true } = {}) {
       const button = findSelectionButton(kind, identifier, parentId);
