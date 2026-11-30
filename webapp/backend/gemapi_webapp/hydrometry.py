@@ -354,10 +354,12 @@ class HydrometryClient(VigicruesClient):
                     except VigicruesError:
                         results[key] = (None, "unavailable")
 
+        self.unavailable_series = set()
         successful_requests = 0
         for index, batch, requested_quantity in jobs:
             rows, error = results[(index, requested_quantity)]
             if error is not None:
+                self.unavailable_series.update((code, requested_quantity) for code in batch)
                 errors.append({
                     "quantity": requested_quantity,
                     "station_count": len(batch),
@@ -1239,6 +1241,8 @@ def build_reference_sites(
     station_rows: Iterable[dict[str, Any]],
     site_rows: Iterable[dict[str, Any]],
     territory_geometry: dict[str, Any] | None,
+    *,
+    include_sites_without_stations: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Construit les candidats de rattachement sans appliquer l'activité H/Q."""
 
@@ -1257,11 +1261,17 @@ def build_reference_sites(
             continue
         grouped[station["code_site"]].append(station)
 
+    if include_sites_without_stations:
+        for code_site in site_reference:
+            grouped.setdefault(code_site, [])
+
     sites: dict[str, dict[str, Any]] = {}
     for code_site, stations in grouped.items():
         reference = site_reference.get(code_site, {})
         coordinates = _site_coordinates(reference)
         if coordinates is None:
+            if not stations:
+                continue
             first_position = stations[0]["position"]
             coordinates = (
                 first_position["longitude"], first_position["latitude"]
@@ -1281,7 +1291,7 @@ def build_reference_sites(
         sites[code_site] = {
             "code_site": code_site,
             "name": _clean_string(reference.get("libelle_site"))
-            or stations[0]["name"],
+            or (stations[0]["name"] if stations else code_site),
             "watercourse": {
                 "name": _clean_string(reference.get("libelle_cours_eau"))
                 or next((

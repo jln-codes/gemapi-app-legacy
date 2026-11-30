@@ -2,12 +2,17 @@
 from fastapi import HTTPException, Query, Request
 import psycopg
 
-from . import weather
+from typing import Literal
+from . import weather, hydrometric_stations as hydro
+from .vigicrues import VigicruesError
+from .environment_tools import EnvironmentToolError
 from .map_reads import MapReader
 from .vigicrues import territory_bbox
 
 WEATHER = "/api/meteo/precipitations"
 OPEN_ENVIRONMENT = {("GET", WEATHER), ("GET", WEATHER + "/echances")}
+HYDRO = "/api/hydrometrie"
+OPEN_ENVIRONMENT.update({("GET", HYDRO + path) for path in ("/sites", "/mesures", "/series")})
 PRIVATE = {"Cache-Control": "private, no-store"}
 
 
@@ -58,3 +63,24 @@ def register_environment_routes(app, auth):
     @app.get(WEATHER)
     def carte_prevision_pluie(request: Request, valid_time: str | None = Query(None, max_length=40)):
         return forecast(request, weather.fetch_precipitations, valid_time=valid_time)
+
+    def hydrometric(request, operation):
+        try:
+            return territorial_service(auth, request, operation)
+        except EnvironmentToolError:
+            raise HTTPException(422, "Site ou série indisponible dans le territoire.", headers=PRIVATE) from None
+        except VigicruesError:
+            raise HTTPException(503, "Service hydrométrique indisponible.", headers=PRIVATE) from None
+
+    @app.get(HYDRO + "/sites")
+    def carte_sites_hydrometriques(request: Request):
+        return hydrometric(request, hydro.fetch_hydrometric_sites)
+
+    @app.get(HYDRO + "/mesures")
+    def carte_mesures_hydrometriques(request: Request, offset: int = Query(0, ge=0, le=100000)):
+        return hydrometric(request, lambda territory: hydro.fetch_hydrometric_latest(territory, offset))
+
+    @app.get(HYDRO + "/series")
+    def carte_series_hydrometriques(request: Request, station: str = Query(min_length=1, max_length=100),
+                                    kind: Literal["observation", "forecast"] = "observation"):
+        return hydrometric(request, lambda territory: hydro.site_details(territory, station=station, kind=kind))

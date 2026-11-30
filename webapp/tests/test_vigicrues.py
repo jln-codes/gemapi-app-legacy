@@ -686,12 +686,11 @@ class VigicruesEndpointTest(unittest.TestCase):
             route for route in app.routes
             if route.path == "/api/hydrometrie/sites"
         )
-        from fastapi import HTTPException
+        from fastapi.testclient import TestClient
         from gemapi_webapp.hydrometry import fetch_hydrometric_sites
 
-        with self.assertRaises(HTTPException) as denied:
-            route.endpoint()
-        self.assertEqual(denied.exception.status_code, 403)
+        with TestClient(app) as client:
+            self.assertEqual(client.get(route.path).status_code, 401)
         connection = FakeConnection()
         with patch("gemapi_webapp.hydrometry.fetch_hydrometric_territorial_dataset",
                    return_value={"sites": [], "cache_date": "2026-09-07"}) as fetch_sites:
@@ -709,7 +708,7 @@ class VigicruesEndpointTest(unittest.TestCase):
 
     def test_frontend_layer_is_distinct_and_loaded_only_on_demand(self):
         page = (FRONTEND_DIRECTORY / "map.html").read_text(encoding="utf-8")
-        script = (FRONTEND_DIRECTORY / "js" / "map.js").read_text(
+        script = (FRONTEND_DIRECTORY / "js" / "environment-map.js").read_text(
             encoding="utf-8"
         )
         css = (FRONTEND_DIRECTORY / "css" / "app.css").read_text(
@@ -717,8 +716,8 @@ class VigicruesEndpointTest(unittest.TestCase):
         )
         self.assertIn('data-layer-toggle="vigicrues"', page)
         self.assertIn("Stations hydrométriques", page)
-        self.assertIn("function toggleVigicruesLayer(input)", script)
-        self.assertIn('fetchGeoJSON("/api/hydrometrie/sites")', script)
+        self.assertIn('hydroToggle.addEventListener("change", async () =>', script)
+        self.assertIn('read("/api/hydrometrie/sites", signal)', script)
         self.assertIn("configureVigicruesStation", script)
         self.assertIn('series_resolution?.height?.status === "multiple_unresolved"', script)
         self.assertIn("Plusieurs séries H", script)
@@ -727,14 +726,12 @@ class VigicruesEndpointTest(unittest.TestCase):
         self.assertIn('fields.push(["Mesure hauteur", "height_time"])', script)
         self.assertIn('fields.push(["Mesure débit", "discharge_time"])', script)
         popup = script.split("function configureVigicruesStation", 1)[1].split(
-            "function errorDetail", 1
+            "async function loadHydrometricMeasurements", 1
         )[0]
         self.assertNotIn("Code Hydro", popup)
         self.assertNotIn("Code Vigicrues", popup)
-        startup = script.split("async function loadMapData()", 1)[1].split(
-            "loadMapData();", 1
-        )[0]
-        self.assertNotIn("/api/vigicrues/stations", startup)
+        startup = script.split('hydroToggle.addEventListener("change"', 1)[0]
+        self.assertNotIn("/api/hydrometrie/sites", startup)
         self.assertIn(".vigicrues-station-marker", css)
         self.assertIn("#176b87", css)
 

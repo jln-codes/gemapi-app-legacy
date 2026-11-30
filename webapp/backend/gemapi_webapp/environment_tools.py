@@ -261,8 +261,12 @@ def _observation_series(
     for variable in variables:
         unit, value_key, source_key = mapping[variable]
         resolution = observations.get("series_resolution", {}).get(variable, {})
-        if resolution.get("status") == "multiple_unresolved":
-            for station_series in observations.get("series", {}).get(variable, []):
+        status = resolution.get("status")
+        if any(error.get("quantity") == variable for error in observations.get("errors", [])):
+            status = "partial"
+        station_series_list = observations.get("series", {}).get(variable, [])
+        if status in ("multiple_unresolved", "partial") and station_series_list:
+            for station_series in station_series_list:
                 points = [
                     {
                         "target_time": item.get("target_time"),
@@ -285,7 +289,7 @@ def _observation_series(
                     "variable": variable,
                     "unit": unit,
                     "station_code": station_series.get("station_code"),
-                    "resolution": "multiple_unresolved",
+                    "resolution": status,
                     "points": points[-limit:],
                     "data_available": any(point["value"] is not None for point in points),
                     "truncated": len(points) > limit,
@@ -309,7 +313,7 @@ def _observation_series(
             "variable": variable,
             "unit": unit,
             "station_code": resolution.get("selected_station_code"),
-            "resolution": resolution.get("status"),
+            "resolution": status,
             "points": points,
             "data_available": any(point["value"] is not None for point in points),
             "truncated": truncated,

@@ -215,7 +215,222 @@
       selectedWeatherStepIndex = Number(weatherTimelineRange.value);
       void loadWeather();
     });
+    const vigicruesStationIcon = L.divIcon({
+      className: "vigicrues-station-marker",
+      html: `
+        <span>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M16 19.875c0 .621-.512 1.125-1.143 1.125h-5.714a1.134 1.134 0 0 1-1.143-1.125v-15.875a1 1 0 0 1 1-1h5.857c.631 0 1.143.504 1.143 1.125l0 15.75M16 9h-2M16 6h-3M16 12h-3M16 18h-3M16 15h-2"
+            />
+          </svg>
+        </span>
+      `,
+      iconAnchor: [12, 12],
+      iconSize: [24, 24],
+    });
+
+    function text(value, fallback = "—") {
+      if (value === null || value === undefined || value === "") {
+        return fallback;
+      }
+      return String(value);
+    }
+
+    function popupContent(properties, popupFields) {
+      const list = document.createElement("dl");
+      list.className = "popup-fields";
+      popupFields.forEach(([label, key]) => {
+        const term = document.createElement("dt");
+        const value = document.createElement("dd");
+        term.textContent = label;
+        value.textContent = text(properties[key]);
+        list.append(term, value);
+      });
+      return list;
+    }
+
+    function configureVigicruesStation(feature, layer) {
+      const properties = feature.properties || {};
+      const observations = properties.observations || {};
+      const height = observations.latest?.height;
+      const discharge = observations.latest?.discharge;
+      const hasHeight = Number.isFinite(height?.value);
+      const hasDischarge = Number.isFinite(discharge?.value);
+      const heightTime = hasHeight ? height.source_time : null;
+      const dischargeTime = hasDischarge ? discharge.source_time : null;
+      const popup = document.createElement("div");
+      const title = document.createElement("strong");
+      const stationName = text(properties.name, "Site sans nom");
+      const watercourse = properties.watercourse?.name;
+      title.textContent = watercourse
+        ? `${stationName} — ${watercourse}`
+        : stationName;
+      popup.append(title);
+
+      const values = {};
+      const fields = [];
+      if (observations.series_resolution?.height?.status === "multiple_unresolved") {
+        values.height = "Plusieurs séries H (aucune série de référence)";
+        fields.push(["Hauteur", "height"]);
+      }
+      if (observations.series_resolution?.discharge?.status === "multiple_unresolved") {
+        values.discharge = "Plusieurs séries Q (aucune série de référence)";
+        fields.push(["Débit", "discharge"]);
+      }
+      if (hasHeight && observations.series_resolution?.height?.status !== "multiple_unresolved") {
+        values.height = `${height.value} m`;
+        fields.push(["Hauteur", "height"]);
+      }
+      if (hasDischarge && observations.series_resolution?.discharge?.status !== "multiple_unresolved") {
+        values.discharge = `${discharge.value} m³/s`;
+        fields.push(["Débit", "discharge"]);
+      }
+      if (heightTime && dischargeTime && heightTime === dischargeTime) {
+        values.measure_time = formatWeatherDate(heightTime) + " UTC";
+        fields.push(["Mesure", "measure_time"]);
+      } else {
+        if (heightTime) {
+          values.height_time = formatWeatherDate(heightTime) + " UTC";
+          fields.push(["Mesure hauteur", "height_time"]);
+        }
+        if (dischargeTime) {
+          values.discharge_time = formatWeatherDate(dischargeTime) + " UTC";
+          fields.push(["Mesure débit", "discharge_time"]);
+        }
+      }
+      for (const [quantity, measurements] of Object.entries(observations.station_series || {})) {
+        const [label, unit] = quantity === "height" ? ["H", "m"] : ["Q", "m³/s"];
+        for (const measurement of measurements) {
+          const key = quantity + measurement.station_code;
+          values[key] = `${measurement.value} ${unit} · ${formatWeatherDate(measurement.source_time)} UTC`;
+          fields.push([`${label} · ${measurement.station_code}`, key]);
+        }
+      }
+      if (fields.length) popup.append(popupContent(values, fields));
+      const note = document.createElement("p");
+      if (properties.measurementError) {
+        note.textContent = "Les mesures Hub’Eau sont temporairement indisponibles.";
+      } else if (!properties.observations) {
+        note.textContent = "Recherche des dernières mesures Hub’Eau…";
+      } else {
+        const sources = [height?.station_code && `H · ${height.station_code}`, discharge?.station_code && `Q · ${discharge.station_code}`].filter(Boolean);
+        const partial = Object.values(observations.series_resolution || {}).some(r => r.status === "partial");
+        note.textContent = partial ? "Réponse Hub’Eau partielle. Certaines séries sont indisponibles."
+          : fields.length ? "Source : Hub’Eau Hydrométrie" : "Aucune mesure Hub’Eau disponible sur les dernières 24 h.";
+        if (sources.length) note.textContent += " · " + sources.join(", ");
+      }
+      popup.append(note);
+      for (const [kind, label] of [["observation", "Historique Hub’Eau"], ["forecast", "Prévisions Vigicrues"]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        const output = document.createElement("div");
+        button.addEventListener("click", async () => {
+          const signal = hydroController.signal;
+          button.disabled = true;
+          try {
+            const params = new URLSearchParams({station: properties.code_site, kind});
+            const data = await read("/api/hydrometrie/series?" + params, signal);
+            const points = data.series.flatMap(series => series.points.map(point =>
+              [point.source_time || point.forecast_time || point.time, point.value, series.unit].filter(v => v != null).join(" · ")));
+            output.textContent = [data.source, ...(points.length ? points : ["Aucune valeur disponible."])].join(" / ");
+          } catch (error) {
+            if (!signal.aborted) output.textContent = error.message;
+          } finally {
+            button.disabled = false;
+          }
+        });
+        popup.append(button, output);
+      }
+      if (layer.getPopup()) layer.setPopupContent(popup);
+      else layer.bindPopup(popup);
+    }
+
+    async function loadHydrometricMeasurements(group) {
+      if (group.measurementsPending || Date.now() - (group.measurementsUpdatedAt || 0) < 300_000) return;
+      group.measurementsPending = true;
+      const remaining = new Map(group.getLayers().map(marker => [marker.feature.properties.code_site, marker]));
+      function markUnavailable() {
+        for (const marker of remaining.values()) {
+          delete marker.feature.properties.observations;
+          marker.feature.properties.measurementError = true;
+          configureVigicruesStation(marker.feature, marker);
+        }
+      }
+      try {
+        let offset = 0;
+        do {
+          const url = "/api/hydrometrie/mesures" + (offset ? `?offset=${offset}` : "");
+          const data = await read(url, group.signal);
+          if (group !== vigicruesStationLayer) return;
+          if (data.territory_fingerprint !== group.territoryFingerprint) throw new Error("Territoire modifié");
+          for (const [code, observations] of Object.entries(data.sites)) {
+            const marker = remaining.get(code);
+            if (!marker) continue;
+            marker.feature.properties.observations = observations;
+            marker.feature.properties.measurementError = false;
+            configureVigicruesStation(marker.feature, marker);
+            remaining.delete(code);
+          }
+          if (data.next_offset == null) break;
+          if (!Number.isSafeInteger(data.next_offset) || data.next_offset <= offset) throw new Error("Page de mesures invalide");
+          offset = data.next_offset;
+        } while (remaining.size);
+        markUnavailable();
+        group.measurementsUpdatedAt = Date.now();
+      } catch {
+        if (group === vigicruesStationLayer) markUnavailable();
+      } finally {
+        group.measurementsPending = false;
+      }
+    }
+
+
+    const hydroToggle = document.querySelector('[data-layer-toggle="vigicrues"]');
+    const hydroStatus = document.getElementById("hydro-status");
+    let hydroController, vigicruesStationLayer;
+    function clearHydro() {
+      hydroController?.abort();
+      vigicruesStationLayer?.remove();
+      vigicruesStationLayer = null;
+      hydroStatus.textContent = "";
+    }
+    hydroToggle.addEventListener("change", async () => {
+      clearHydro();
+      if (!hydroToggle.checked || !context) return;
+      const signal = (hydroController = new AbortController()).signal;
+      hydroStatus.textContent = "Chargement des stations…";
+      try {
+        const data = await read("/api/hydrometrie/sites", signal);
+        if (signal.aborted) return;
+        vigicruesStationLayer = L.geoJSON(data, {
+          pointToLayer: (_, point) => L.marker(point, {icon: vigicruesStationIcon, pane: LeafletLayerOrder.PANES.HYDROMETRY.name}),
+          onEachFeature: configureVigicruesStation,
+        }).addTo(map);
+        vigicruesStationLayer.signal = signal;
+        vigicruesStationLayer.territoryFingerprint = data.territory_fingerprint;
+        hydroStatus.textContent = data.features.length ? "" : "Aucun site dans le territoire.";
+        if (data.features.length) void loadHydrometricMeasurements(vigicruesStationLayer);
+      } catch (error) {
+        if (!signal.aborted) hydroStatus.textContent = error.message;
+      }
+    });
+
     function reset() {
+      clearHydro();
+      hydroToggle.checked = false;
       clearWeather();
       rain.checked = false;
       group.hidden = !context;
