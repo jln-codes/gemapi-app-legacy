@@ -255,7 +255,7 @@ def install_sql(settings, groups, login, marker, local=None):
         GRANT {works} TO {asset};
         CREATE ROLE {account} LOGIN INHERIT PASSWORD {literal(scram_verifier(settings['password']))};
         {role_marker}
-        GRANT {reader} TO {account};
+        GRANT {asset} TO {account};
         GRANT CONNECT ON DATABASE {db_name} TO {reader};
     """ + demo(database, "gemapi", installation_marker=initial_marker) + permissions("gemapi", groups) + f"""
         DO $$ BEGIN
@@ -313,7 +313,7 @@ def install(args, local=None):
         "run", "--rm", "--no-deps", "-T", "--user", "10001:10001",
         "-v", f"{PHOTOS}:/mnt/montagny:ro",
         "-v", f"{ROOT / 'scripts/demo_runtime.py'}:/mnt/demo-runtime.py:ro",
-        "app", "python", "/mnt/demo-runtime.py", "verify" if completed else "seed", marker,
+        "app", "python", "/mnt/demo-runtime.py", "verify" if completed else "seed", marker, groups[2],
         stdout=subprocess.PIPE, text=True,
     )
     sample_id = UUID(sample.stdout.strip())

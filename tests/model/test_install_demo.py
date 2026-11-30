@@ -150,11 +150,22 @@ class DemoInstallTests(unittest.TestCase):
         passfile.chmod(0o600)
         public_env = {**env, "PGHOST": "localhost", "PGUSER": login, "PGPASSFILE": str(passfile),
                       "PGSSLROOTCERT": str(cert), "PGREQUIREAUTH": "scram-sha-256"}
-        self.assertEqual(installer.psql(database, """
-            SELECT ssl, has_table_privilege('gemapi.prestations','SELECT'),
-                has_table_privilege('gemapi.prestations','INSERT, UPDATE, DELETE')
+        self.assertEqual(installer.psql(database, f"""
+            SELECT ssl, pg_has_role(current_user, '{groups[2]}', 'USAGE'),
+                   has_database_privilege(current_database(), 'CREATE'),
+                   has_schema_privilege('gemapi', 'CREATE'),
+                   has_table_privilege('gemapi.systemes', 'TRUNCATE'),
+                   EXISTS (SELECT FROM pg_roles WHERE pg_has_role(oid, 'MEMBER')
+                           AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls))
             FROM pg_stat_ssl WHERE pid=pg_backend_pid();
-        """, public_env), "t|t|f")
+        """, public_env), "t|t|f|f|f|f")
+        self.assertEqual(installer.psql(database, r"""
+            BEGIN;
+            INSERT INTO gemapi.systemes (libelle) VALUES ('Témoin DEPLOY-03') RETURNING id \gset
+            UPDATE gemapi.systemes SET commentaire='modifié' WHERE id=:'id' RETURNING commentaire;
+            DELETE FROM gemapi.systemes WHERE id=:'id' RETURNING libelle;
+            ROLLBACK;
+        """, public_env), "modifié\nTémoin DEPLOY-03")
         forbidden = subprocess.run(["psql", "-XAtw", "-d", "digues_app", "-c", "SELECT 1"],
                                    env=public_env, capture_output=True, text=True)
         self.assertNotEqual(forbidden.returncode, 0)

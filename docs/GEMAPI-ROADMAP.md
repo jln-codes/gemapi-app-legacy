@@ -157,11 +157,15 @@ La future démonstration publique sera modifiable. Conditionner son ouverture à
 
 ### GEMAPI-DEPLOY-01 — Automatiser l’installation de la démonstration
 
-L’installateur prépare explicitement la base Montagny sur PostgreSQL/PostGIS indépendant, les permissions SQL, le compte public Consultation, les médias, la configuration Compose et les identifiants PWA. La recette couvre la connexion individuelle TLS/SCRAM depuis Docker, le préremplissage et les lectures protégées, ainsi que la préservation de la base et des médias lors des redémarrages. [Parcours d’installation](GEMAPI-DEPLOY.md)
+L’installateur prépare explicitement la base Montagny sur PostgreSQL/PostGIS indépendant, les permissions SQL, le compte public de démonstration, les médias, la configuration Compose et les identifiants PWA. La recette couvre la connexion individuelle TLS/SCRAM depuis Docker, le préremplissage et les lectures protégées, ainsi que la préservation de la base et des médias lors des redémarrages. [Parcours d’installation](GEMAPI-DEPLOY.md)
 
 ### GEMAPI-DEPLOY-02 — Préparer PostgreSQL sur le poste local
 
 La préparation autorisée sélectionne le cluster Ubuntu, qualifie le socket Docker ou prépare une instance native TLS dédiée, sauvegarde le HBA et fournit son retour arrière. [Installation locale et parcours DBA](GEMAPI-DEPLOY.md)
+
+### GEMAPI-DEPLOY-03 — Profil du compte de démonstration
+
+Les nouvelles installations attribuent au compte prérempli le profil Gestion du patrimoine. La recette vérifie ses écritures métier et l’absence de privilèges d’administration SQL.
 
 ### Construction et publication des images Docker (chantier futur)
 
