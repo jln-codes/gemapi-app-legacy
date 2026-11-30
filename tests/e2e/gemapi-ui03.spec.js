@@ -17,7 +17,7 @@ async function checkLayout(page, panel, width, height, touch) {
   const zoom = page.locator(".leaflet-control-zoom");
   const [legend, heritage, controls] = await Promise.all([tabs.first().boundingBox(), tabs.last().boundingBox(), zoom.boundingBox()]);
   const box = panel ? await panel.boundingBox() : null;
-  expect(Math.abs(legend.x - (box ? box.x + box.width : 0))).toBeLessThan(2);
+  expect(legend.x).toBe(0);
   expect(heritage.x).toBe(legend.x);
   expect(legend.width).toBe(heritage.width);
   expect(legend.width).toBeGreaterThanOrEqual(touch ? 44 : 24);
@@ -25,7 +25,12 @@ async function checkLayout(page, panel, width, height, touch) {
   expect(heritage.y + heritage.height).toBeLessThanOrEqual(height);
   expect(controls.x).toBeGreaterThanOrEqual(legend.x + legend.width);
   expect(controls.x + controls.width).toBeLessThanOrEqual(width);
-  if (box) expect(box.y).toBeGreaterThanOrEqual(await page.locator(".app-header").evaluate(h => h.getBoundingClientRect().bottom - 1));
+  if (box) {
+    expect(box.x).toBe(legend.x + legend.width);
+    expect(box.x + box.width).toBeLessThanOrEqual(controls.x);
+    expect(box.y).toBeGreaterThanOrEqual(await page.locator(".app-header").evaluate(h => h.getBoundingClientRect().bottom - 1));
+  }
+  await zoom.locator(".leaflet-control-zoom-in").click({trial: true});
 }
 
 for (const [width,height,touch] of [[1280,844,false],[820,1024,true],[390,844,true],[844,390,true]]) {
@@ -49,15 +54,18 @@ for (const [width,height,touch] of [[1280,844,false],[820,1024,true],[390,844,tr
       await legendTab.click();
       await expect(legendTab).toHaveAttribute("aria-expanded","true");
       await expect(treeTab).toHaveAttribute("aria-expanded","false");
-      const choice = legend.getByRole("combobox",{name:"Fond cartographique"});
+      const contextGroup = legend.locator("#legend-territories");
+      await expect(contextGroup.locator("summary")).toHaveText("Contexte");
+      const choices = contextGroup.getByRole("radio");
       expect(entries).toHaveLength(3);
-      await expect(choice.locator("option")).toHaveCount(3);
+      await expect(choices).toHaveCount(3);
       await shot(page,"legende-"+width);
       for (const entry of entries) {
-        await choice.selectOption(entry.id);
-        await expect(page.locator('#basemap-selector .basemap-selector-toggle')).toHaveAttribute("aria-label", "Choisir un fond de carte. Actif : " + entry.name);
+        const radio = contextGroup.getByRole("radio", {name: entry.name, exact: true});
+        await radio.check();
+        await expect(radio).toBeChecked();
+        await expect(contextGroup.locator("input:checked[type=radio]")).toHaveCount(1);
       }
-      await legend.locator("#legend-territories > summary").click();
       const slider = legend.locator("[data-terr-layer=bassin] [data-terr-opacity]");
       await slider.focus();
       await slider.press("Home");
@@ -83,7 +91,7 @@ for (const [width,height,touch] of [[1280,844,false],[820,1024,true],[390,844,tr
       await expect(tree).toBeHidden();
       expect(await scroll.evaluate(e => e.scrollTop)).toBe(scrollTop);
       await expect(slider).toHaveValue("1");
-      await expect(choice).toHaveValue(entries.at(-1).id);
+      await expect(contextGroup.getByRole("radio", {name: entries.at(-1).name, exact: true})).toBeChecked();
       await expect(legend.locator("#legend-territories")).toHaveAttribute("open","");
       await treeTab.click();
       expect(await treeScroll.evaluate(e => e.scrollTop)).toBe(treeTop);
@@ -122,16 +130,18 @@ test("légende publique et hors ligne, retour clavier et panneau commun de Base"
   await expect(page.locator("#toggle-heritage")).toBeDisabled();
   await tab.focus();
   await tab.press("Enter");
-  await expect(legend.getByRole("combobox")).toBeVisible();
+  await expect(legend.getByRole("radio")).toHaveCount(3);
   await expect(legend.locator("#legend-private-layers")).toBeHidden();
+  await expect(legend.locator("#legend-territory-controls")).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(legend).toBeHidden();
   await expect(tab).toBeFocused();
   await context.setOffline(true);
   await tab.click();
-  await expect(legend.getByRole("combobox")).toBeDisabled();
+  await expect(legend.getByRole("radio")).toHaveCount(0);
   await expect(legend.getByRole("status")).toContainText(/hors connexion/);
   await expect(legend.locator("#legend-private-layers")).toBeHidden();
+  await expect(legend.locator("#legend-territory-controls")).toBeHidden();
   await context.setOffline(false);
   await page.goto("/base");
   await expect(page.locator("#toggle-map-legend")).toHaveCount(0);

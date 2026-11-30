@@ -300,7 +300,7 @@ test("map page loads selector before map and PWA shell includes it", () => {
   assert.equal(shell.match(/"\/static\/js\/basemap-selector\.js"/g)?.length, 1);
 });
 
-test("la liste de la légende sélectionne uniquement les paquets disponibles hors ligne", async () => {
+test("les boutons radio de la légende sélectionne uniquement les paquets disponibles hors ligne", async () => {
   const h = harness(catalogue(), true);
   h.win.navigator.onLine = false;
   h.localState({ catalogue: catalogue(["ign-epure", "ign-plan"]), packages: {
@@ -308,11 +308,12 @@ test("la liste de la légende sélectionne uniquement les paquets disponibles ho
       options:{minZoom:0, maxNativeZoom:19, maxZoom:20} },
   } });
   await h.selector.start();
-  const choice = h.root.children[1].children[0];
-  assert.equal(choice.tag, "select");
-  assert.equal(choice.value, "ign-plan");
-  assert.deepEqual(choice.children.map(option => [option.value, option.disabled]),
-    [["ign-epure", true], ["ign-plan", false]]);
-  assert.match(choice.children[1].textContent, /couverture partielle/);
+  const panel = h.root.children[1];
+  assert.equal(panel.attributes.role, "radiogroup");
+  assert.deepEqual(panel.children.map(label => {
+    const [radio] = label.children;
+    return [radio.type, radio.value, radio.disabled, radio.checked];
+  }), [["radio", "ign-epure", true, false], ["radio", "ign-plan", false, true]]);
+  assert.match(panel.children[1].children[1], /couverture partielle/);
   assert.equal(h.requested.length + h.tilejson.length, 0);
 });

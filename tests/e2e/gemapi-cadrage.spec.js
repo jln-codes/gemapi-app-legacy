@@ -54,7 +54,8 @@ async function territory(page, ensemble) {
 async function openTerritoryLegend(page) {
   await page.getByRole("button",{name:"Légende",exact:true}).click();
   await expect(page.locator("#map-legend")).toBeVisible();
-  await page.locator("#legend-territories summary").click();
+  const collapsedContext = page.locator("#legend-territories:not([open]) > summary");
+  if (await collapsedContext.isVisible()) await collapsedContext.click();
   return page.locator("#legend-territories");
 }
 
