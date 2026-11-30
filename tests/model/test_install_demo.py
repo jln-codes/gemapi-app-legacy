@@ -1,6 +1,9 @@
 """Recette DEPLOY-01 sur un cluster PostgreSQL/PostGIS jetable avec TLS."""
 from argparse import Namespace
+from contextlib import redirect_stdout
 import hashlib
+import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -37,19 +40,267 @@ class DemoInstallTests(unittest.TestCase):
             self.assertEqual((volume / "extra.jpg").read_bytes(), b"operator")
             self.assertFalse((volume / "second.jpg").exists())
 
-    def test_existing_env_is_preserved(self):
-        with TemporaryDirectory() as directory, patch.object(installer, "ROOT", Path(directory)):
+    @staticmethod
+    def options(mode=None):
+        return Namespace(database=None, db_host=None, db_port=None, web_port=None,
+                         env_file=None, ca=None, maintenance_db=None, cluster=None,
+                         mode=mode, approve_local=True, recover_env=None, prepare_env_only=False)
+
+    def test_incompatible_configuration_is_refused_before_local_preparation(self):
+        for text in ("existing-private-settings", "DATABASE_URL=private-production-dsn",
+                     "AUTH_DEPLOYMENT=production", "COMPOSE_FILE=elsewhere.yaml",
+                     "DATABASE_AI_READONLY_URL=private-secret", "PGHOST=elsewhere",
+                     "MISTRAL_API_KEY=first\nMISTRAL_API_KEY=second",
+                     "MISTRAL_API_KEY=$(touch sentinel)", "GEMAPI_ENVIRONMENT=production",
+                     "GEMAPI_LOCAL_POSTGRES_PASSWORD=private-secret"):
+            with self.subTest(key=text.partition("=")[0]), TemporaryDirectory() as directory:
+                root = Path(directory)
+                shutil.copy(ROOT / ".env.example", root)
+                target = root / ".env"
+                target.write_text(text)
+                with patch.object(installer, "ROOT", root), patch.object(installer, "PRIVATE", root), \
+                     patch.object(installer.local_pg, "prepare") as prepare:
+                    with self.assertRaises(ValueError) as error:
+                        installer.dispatch(self.options("local"))
+                    prepare.assert_not_called()
+                    self.assertNotIn("private-secret", str(error.exception))
+                self.assertEqual(target.read_text(), text)
+                self.assertFalse((root / ".env.demo").exists())
+                self.assertFalse((root / "installation.json").exists())
+
+    def test_new_resume_rotate_and_restart(self):
+        template = (ROOT / ".env.example").read_text()
+        secret = "synthetic-$cash # literal"
+        for initial in (None, template, template.replace("MISTRAL_API_KEY=", f"MISTRAL_API_KEY='{secret}'")):
+            with self.subTest(prepared=initial is not None, provider=bool(initial and secret in initial)), \
+                 TemporaryDirectory() as directory:
+                root = Path(directory)
+                private = root / ".gemapi-demo"
+                private.mkdir()
+                shutil.copy(ROOT / ".env.example", root)
+                target = root / ".env"
+                if initial is not None:
+                    target.write_text(initial)
+                local = {"project": "gemapi-test", "transport": "socket", "socket": "/run/postgresql"}
+                (private / "local.json").write_text(json.dumps(local))
+                logs = io.StringIO()
+                with patch.object(installer, "ROOT", root), patch.object(installer, "PRIVATE", private), \
+                     patch.object(installer, "verify_http"), patch.object(installer, "install_sql") as sql, \
+                     patch.object(installer.subprocess, "run") as run, redirect_stdout(logs):
+                    run.return_value.stdout = "d6974a8f-88aa-49ef-a030-abeb2b4a1a48"
+                    installer.install(self.options(), local)
+                    self.assertFalse((root / ".env.demo").exists())
+                    archive = private / "before-install.env.backup"
+                    self.assertEqual(archive.exists(), initial is not None)
+                    if initial is not None:
+                        self.assertTrue(archive.read_text() == initial)
+                        self.assertEqual(archive.stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+                    installed_values, _ = installer.demo_env.assignments(target.read_text(), None)
+                    self.assertGreaterEqual(len(installed_values["LIDAR_INTERNAL_TOKEN"]), 32)
+                    settings = (private / "installation.json").read_bytes()
+                    if initial and secret in initial:
+                        self.assertIn(f"MISTRAL_API_KEY='{secret}'", target.read_text())
+                    edited = target.read_text().replace(
+                        next(line for line in target.read_text().splitlines() if line.startswith("MISTRAL_API_KEY=")),
+                        "MISTRAL_API_KEY=synthetic-renewed")
+                    target.write_text("# commentaire opérateur\n" + edited)
+                    run.reset_mock()
+                    installer.install(self.options(), local)
+                    installer.dispatch(self.options("start"))
+                    self.assertEqual(sql.call_count, 1)
+                    commands = [call.args[0] for call in run.call_args_list]
+                    self.assertEqual(sum(cmd[-3:] == ["up", "-d", "--no-build"] for cmd in commands), 2)
+                    self.assertFalse(any("build" in cmd for cmd in commands))
+                    self.assertEqual(target.read_text(), "# commentaire opérateur\n" + edited)
+                    self.assertEqual(settings, (private / "installation.json").read_bytes())
+                    for mutation in (edited.replace("DATABASE_SCHEMA='gemapi'", "DATABASE_SCHEMA=foreign"),
+                                     edited.replace("FIELD_DATA_EPOCH=", "#FIELD_DATA_EPOCH=")):
+                        target.write_text(mutation)
+                        run.reset_mock()
+                        with self.assertRaisesRegex(ValueError, "configuration technique"):
+                            installer.dispatch(self.options("start"))
+                        with self.assertRaisesRegex(ValueError, "configuration technique"):
+                            installer.install(self.options(), local)
+                        run.assert_not_called()
+                    self.assertNotIn(secret, logs.getvalue())
+                    self.assertNotIn("synthetic-renewed", logs.getvalue())
+
+    def test_existing_installation_keeps_recorded_alternate_file_and_identity(self):
+        with TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / ".env").write_bytes(b"existing-private-settings")
-            args = Namespace(database=None, db_host=None, db_port=None, web_port=None,
-                             env_file=None, ca=None, maintenance_db=None)
-            with patch.object(installer, "PRIVATE", root):
-                with self.assertRaisesRegex(ValueError, "Configuration existante conservée"):
-                    installer.load_settings(args)
-                args.env_file = ".env.demo"
-                settings = installer.load_settings(args)
-                self.assertEqual(installer.load_settings(args), settings)
-            self.assertEqual((root / ".env").read_bytes(), b"existing-private-settings")
+            private = root / ".gemapi-demo"
+            private.mkdir()
+            shutil.copy(ROOT / ".env.example", root)
+            original = b"AUTH_DEPLOYMENT=production\n"
+            (root / ".env").write_bytes(original)
+            options = self.options()
+            options.env_file = ".env.demo"
+            local = {"project": "gemapi-test", "transport": "socket", "socket": "/run/postgresql"}
+            with patch.object(installer, "ROOT", root), patch.object(installer, "PRIVATE", private):
+                settings = installer.load_settings(options)
+                database = settings["database"]
+                config = installer.runtime_config(settings, database + "_consultation", database + "_web", local)
+                snapshot = "".join(f"{key}='{value}'\n" for key, value in config.items())
+                (private / "compose.env").write_text(snapshot)
+                (private / "local.json").write_text(json.dumps(local))
+                (root / ".env.demo").write_text(snapshot + "MISTRAL_API_KEY=updated\n")
+                with patch.object(installer.subprocess, "run") as run:
+                    installer.dispatch(self.options("start"))
+                    self.assertEqual(run.call_args.args[0][-3:], ["up", "-d", "--no-build"])
+                self.assertEqual((root / ".env").read_bytes(), original)
+                self.assertEqual(installer.load_settings(options), settings)
+
+    def test_concurrent_operator_edit_is_kept_and_links_are_refused(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copy(ROOT / ".env.example", root)
+            (root / ".gemapi-demo").mkdir(mode=0o700)
+            path = root / ".env"
+            path.write_text("MISTRAL_API_KEY=initial")
+            prepared = installer.demo_env.configuration(root, path)
+            path.write_text("MISTRAL_API_KEY=edited")
+            with self.assertRaisesRegex(ValueError, "modifié pendant"):
+                installer.demo_env.write_configuration(path, *prepared, {})
+            self.assertEqual(path.read_text(), "MISTRAL_API_KEY=edited")
+            path.unlink()
+            path.symlink_to(root / ".env.example")
+            with self.assertRaisesRegex(ValueError, "sans lien"):
+                installer.demo_env.configuration(root, path)
+
+    def test_epoch_edit_preserves_other_bytes(self):
+        old = "# configuration opérateur\r\nFIELD_DATA_EPOCH='ancien' # génération\r\n\r\n# fin"
+        _, lines = installer.demo_env.assignments(old)
+        self.assertEqual(installer.demo_env.rendered(old, lines, {"FIELD_DATA_EPOCH": "'nouveau'"}),
+                         old.replace("'ancien'", "'nouveau'"))
+
+    def test_media_volume_must_be_exclusive_and_local(self):
+        from demo_reset import media_target
+
+        container = "c" * 64
+        volume = {"Driver": "local", "Options": None, "Labels": {
+            "com.docker.compose.project": "qualification", "com.docker.compose.volume": "media"}}
+        mount = {"Name": "qualification_media", "Type": "volume", "RW": True,
+                 "Destination": "/var/lib/gemapi/media"}
+
+        def compose(*args, **kwargs):
+            return subprocess.CompletedProcess(args, 0, stdout=container)
+
+        for other_user, options, project, success in [
+            (False, None, "qualification", True),
+            (True, None, "qualification", False),
+            (False, {"device": "/srv/partage"}, "qualification", False),
+            (False, None, "tiers", False),
+        ]:
+            with self.subTest(other_user=other_user, options=options, project=project):
+                volume["Options"] = options
+                volume["Labels"]["com.docker.compose.project"] = project
+                responses = [str(ROOT), "qualification", json.dumps([mount]), json.dumps([volume]),
+                             container + ("\n" + "d" * 64 if other_user else ""), container]
+                with patch("demo_reset.subprocess.check_output", side_effect=responses):
+                    if success:
+                        self.assertEqual(media_target(compose, {}, ROOT, "qualification"),
+                                         "qualification_media")
+                    else:
+                        with self.assertRaises(ValueError):
+                            media_target(compose, {}, ROOT, "qualification")
+
+    def test_prepare_only_recovers_external_or_in_place_file(self):
+        for external in (True, False):
+            with self.subTest(external=external), TemporaryDirectory() as directory:
+                root = Path(directory) / "clone"
+                private = root / ".gemapi-demo"
+                private.mkdir(parents=True, mode=0o700)
+                shutil.copy(ROOT / ".env.example", root)
+                target = root / ".env"
+                source = root.parent / "old.env" if external else target
+                old = ("AUTH_DEPLOYMENT=demo\r\nDATABASE_URL=host=obsolete\r\n"
+                       "GEMAPI_LOCAL_POSTGRES_PASSWORD=old-password\r\n"
+                       "FIELD_INSTANCE_ID=old-instance\r\nOTHER_SECRET=unused\r\n"
+                       "MISTRAL_API_KEY='synthetic-$test # literal' # unrelated metadata\r\n"
+                       "AUTH_MAX_SESSIONS=13\r\nINFOCLIMAT_API_KEY=reserved\r\n").encode()
+                if external:
+                    shutil.copy(root / ".env.example", target)
+                source.write_bytes(old)
+                options = self.options()
+                options.recover_env = source
+                options.prepare_env_only = True
+                output = io.StringIO()
+                with patch.object(installer, "ROOT", root), patch.object(installer, "PRIVATE", private), \
+                     patch.object(installer.subprocess, "run") as docker, \
+                     patch.object(installer.local_pg, "prepare") as prepare, redirect_stdout(output):
+                    docker.return_value.stdout = b""
+                    installer.dispatch(options)
+                    prepare.assert_not_called()
+                    self.assertEqual(docker.call_count, 1)
+                    self.assertEqual(docker.call_args.args[0][:3], ["docker", "ps", "-aq"])
+                    self.assertFalse((private / "installation.json").exists())
+                    self.assertTrue((private / "source.env.backup").read_bytes() == old)
+                    self.assertEqual((private / "source.env.backup").stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+                    if external:
+                        self.assertTrue(source.read_bytes() == old)
+                        self.assertTrue((private / "destination.env.backup").read_bytes() == (root / ".env.example").read_bytes())
+                    expected = (root / ".env.example").read_text().replace(
+                        "MISTRAL_API_KEY=\n", "MISTRAL_API_KEY='synthetic-$test # literal'\n"
+                    ).replace("AUTH_MAX_SESSIONS=20", "AUTH_MAX_SESSIONS=13").replace(
+                        "INFOCLIMAT_API_KEY=\n", "INFOCLIMAT_API_KEY=reserved\n")
+                    self.assertTrue(target.read_text() == expected)
+                    self.assertNotIn("synthetic-", output.getvalue())
+                    installer.demo_env.configuration(root, target)
+
+    def test_durable_user_file_keeps_comments_during_installation_and_new_setup(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            private = root / ".gemapi-demo"
+            private.mkdir()
+            shutil.copy(ROOT / ".env.example", root)
+            path = root / ".env"
+            path.write_text("# Repère opérateur\nMISTRAL_API_KEY='synthetic-key' # fournisseur\n"
+                            "DATABASE_SCHEMA=gemapi # schéma attribué\n")
+            prepared = installer.demo_env.configuration(root, path)
+            installer.demo_env.write_configuration(path, *prepared, {
+                "DATABASE_SCHEMA": "gemapi", "AUTH_DEPLOYMENT": "demo", "FIELD_DATA_EPOCH": "old-epoch"})
+            self.assertIn("DATABASE_SCHEMA='gemapi' # schéma attribué", path.read_text())
+            self.assertIn("AROME_API_KEY=\n", path.read_text())
+            _, _, fresh = installer.demo_env.recovery_plan(root, path)
+            self.assertIn("# Repère opérateur\nMISTRAL_API_KEY='synthetic-key' # fournisseur", fresh)
+            self.assertIn("DATABASE_SCHEMA=gemapi # schéma attribué", fresh)
+            self.assertNotIn("old-epoch", fresh)
+
+    def test_recovery_refuses_ambiguous_or_installed_targets(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            private = root / ".gemapi-demo"
+            private.mkdir()
+            shutil.copy(ROOT / ".env.example", root)
+            source = root / "legacy"
+            target = root / ".env"
+            source.write_text("MISTRAL_API_KEY=synthetic-source")
+            options = self.options()
+            options.recover_env = source
+            options.prepare_env_only = True
+            with patch.object(installer, "ROOT", root), patch.object(installer, "PRIVATE", private), \
+                 patch.object(installer.subprocess, "run") as docker:
+                docker.return_value.stdout = b"existing-container"
+                with self.assertRaisesRegex(ValueError, "conteneurs"):
+                    installer.dispatch(options)
+                docker.return_value.stdout = b""
+                marker = private / "local.json"
+                marker.touch()
+                with self.assertRaisesRegex(ValueError, "état"):
+                    installer.dispatch(options)
+                marker.unlink()
+                for text, in_place in (("AUTH_DEPLOYMENT=production", True), ("DATABASE_URL=foreign", True),
+                                       ("MISTRAL_API_KEY=another", False),
+                                       ("AUTH_DEPLOYMENT=demo\nMISTRAL_API_KEY=duplicate", True)):
+                    target.write_text(text + ("\nMISTRAL_API_KEY=synthetic-source" if in_place else ""))
+                    options.recover_env = target if in_place else source
+                    before = target.read_bytes()
+                    with self.assertRaises(ValueError):
+                        installer.dispatch(options)
+                    self.assertTrue(target.read_bytes() == before)
+                self.assertEqual(list(private.iterdir()), [])
 
     @unittest.skipUnless(shutil.which("pg_config") and shutil.which("openssl"),
                          "PostgreSQL et openssl requis")

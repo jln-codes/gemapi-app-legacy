@@ -1,6 +1,7 @@
 """Installer explicitement la démonstration GEMAPI sur PostgreSQL indépendant."""
 import argparse
 import base64
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import hmac
@@ -13,8 +14,10 @@ import secrets
 import ssl
 import subprocess
 import sys
+from tempfile import NamedTemporaryFile
 from uuid import UUID, uuid4
 
+import demo_env
 import local_postgres as local_pg
 from demo_runtime import photo_files, verify_http
 
@@ -55,8 +58,7 @@ def load_settings(args):
             "maintenance_db": "postgres",
         }
         settings.update((key, value) for key, value in vars(args).items() if key != "ca" and value is not None)
-        if os.path.lexists(ROOT / settings["env_file"]):
-            raise ValueError("Configuration existante conservée. Pour une installation séparée, utiliser --env-file .env.demo.")
+        demo_env.configuration(ROOT, ROOT / settings["env_file"])
         if not re.fullmatch(r"gemapi_demo_[a-z0-9_]{1,32}", settings["database"]):
             raise ValueError("Utiliser un nom de base dédié commençant par gemapi_demo_.")
         if not re.fullmatch(r"[a-zA-Z0-9_.:-]+", settings["db_host"]):
@@ -274,54 +276,86 @@ def install_sql(settings, groups, login, marker, local=None):
         execute(database, body, env)
 
 
-def install(args, local=None):
+@contextmanager
+def verified_compose(env_file, config):
+    # Compose relit son fichier à chaque commande. Figer les valeurs validées
+    # pour qu’une édition simultanée ne change pas la destination en cours de recette.
+    original, _, _ = demo_env.configuration(ROOT, env_file, config)
+    env_file.chmod(0o600)
+    env = local_pg.docker_environment(ROOT)
+    with NamedTemporaryFile(dir=PRIVATE) as snapshot:
+        snapshot.write(original.encode())
+        snapshot.flush()
+        command = ["docker", "compose", "--project-directory", str(ROOT), "--env-file", snapshot.name]
+
+        def compose(*arguments, **kwargs):
+            return subprocess.run([*command, *arguments], cwd=ROOT, env=env, check=True, **kwargs)
+
+        yield compose
+
+
+def installed(env_file):
+    return (PRIVATE / "installed").is_file() or (
+        (PRIVATE / "compose.env").is_file() and env_file.is_file()
+    )
+
+
+def installation_marker(settings):
+    # Le marqueur appartient à l’installation et à sa sauvegarde HBA.
+    epoch = settings.get("marker_epoch", settings["epoch"])
+    return f"gemapi:montagny:{settings['instance']}:{epoch}"
+
+
+def install(args, local=None, *, existing_images=False):
     settings = load_settings(args)
     database = settings["database"]
     groups = tuple(f"{database}_{profile}" for profile in ("consultation", "prestations", "patrimoine"))
     login = f"{database}_web"
-    marker = "gemapi:montagny:" + settings["instance"] + ":" + settings["epoch"]
+    marker = installation_marker(settings)
     config = runtime_config(settings, groups[0], login, local)
     env_file = ROOT / settings["env_file"]
-    content = ("# Installation locale de la démonstration GEMAPI. Conserver avec les sauvegardes.\n" +
-               "".join(f"{key}='{value}'\n" for key, value in config.items())).encode()
-    completed = os.path.lexists(env_file)
-    if completed and (env_file.is_symlink() or env_file.read_bytes() != content):
-        raise ValueError("Configuration privée modifiée ou d’origine inconnue. Elle est conservée.")
-    if not completed and settings["env_file"] == ".env.demo" and os.path.lexists(ROOT / ".env"):
-        print("Le fichier .env existant est conservé. La démonstration utilise .env.demo.", flush=True)
-
-    compose_env = local_pg.docker_environment(ROOT)
-    candidate = PRIVATE / "compose.env"
-    if not candidate.exists():
-        publish(candidate, content)
-    if candidate.read_bytes() != content:
-        raise ValueError("La configuration de reprise diffère de l’installation enregistrée.")
-    command = ["docker", "compose", "--project-directory", str(ROOT),
-               "--env-file", str(env_file if completed else candidate)]
-
-    def compose(*arguments, **kwargs):
-        return subprocess.run([*command, *arguments], cwd=ROOT, env=compose_env, check=True, **kwargs)
-
-    compose("config", "--quiet")
-    subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], check=True)
-    if not completed:
-        print("Préparation de l’image et installation PostgreSQL explicite.", flush=True)
-        compose("build", "app")
-        install_sql(settings, groups, login, marker, local)
-    print("Vérification du transport, de SCRAM, des droits et des médias depuis Docker.", flush=True)
-    sample = compose(
-        "run", "--rm", "--no-deps", "-T", "--user", "10001:10001",
-        "-v", f"{PHOTOS}:/mnt/montagny:ro",
-        "-v", f"{ROOT / 'scripts/demo_runtime.py'}:/mnt/demo-runtime.py:ro",
-        "app", "python", "/mnt/demo-runtime.py", "verify" if completed else "seed", marker, groups[2],
-        stdout=subprocess.PIPE, text=True,
-    )
-    sample_id = UUID(sample.stdout.strip())
-    if not completed:
-        compose("up", "-d", "--build")
-    verify_http(config["AUTH_ORIGIN"], {"login": login, "password": settings["password"]}, sample_id)
-    if not completed:
-        publish(env_file, content)
+    # Les anciennes versions publiaient le fichier opérateur seulement après
+    # la recette HTTP. Leur snapshot compose.env contient les réglages techniques.
+    completed = installed(env_file)
+    managed = completed or (PRIVATE / "environment-written").exists()
+    if not managed:
+        # Reprise d’une interruption entre le remplacement atomique et le marqueur.
+        try:
+            demo_env.configuration(ROOT, env_file, config)
+        except ValueError:
+            template = demo_env.configuration(ROOT, env_file)
+            initial_values, _ = demo_env.assignments(template[1], set(template[2].values()))
+            generated = config.copy()
+            if not initial_values.get("LIDAR_INTERNAL_TOKEN"):
+                generated["LIDAR_INTERNAL_TOKEN"] = secrets.token_urlsafe(32)
+            if template[0] is not None:
+                backup_original("before-install.env.backup", template[0])
+            demo_env.write_configuration(env_file, *template, generated)
+        publish(PRIVATE / "environment-written", b"1")
+    with verified_compose(env_file, config) as compose:
+        compose("config", "--quiet")
+        subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], check=True)
+        if completed and not existing_images:
+            # Compose prépare uniquement ce qui manque. Les contrôles suivants
+            # vérifient les médias existants avant de démarrer la pile.
+            compose("create", "--no-recreate")
+        if not completed:
+            print("Préparation de l’image et installation PostgreSQL explicite.", flush=True)
+            compose("build", "app")
+            install_sql(settings, groups, login, marker, local)
+        print("Vérification du transport, de SCRAM, des droits et des médias depuis Docker.", flush=True)
+        sample = compose(
+            "run", "--rm", "--no-deps", "-T", "--user", "10001:10001",
+            "-v", f"{PHOTOS}:/mnt/montagny:ro",
+            "-v", f"{ROOT / 'scripts/demo_runtime.py'}:/mnt/demo-runtime.py:ro",
+            "app", "python", "/mnt/demo-runtime.py", "verify" if completed else "seed", marker, groups[2],
+            stdout=subprocess.PIPE, text=True,
+        )
+        sample_id = UUID(sample.stdout.strip())
+        compose("up", "-d", "--no-build" if completed else "--build")
+        verify_http(config["AUTH_ORIGIN"], {"login": login, "password": settings["password"]}, sample_id)
+    if not (PRIVATE / "installed").exists():
+        publish(PRIVATE / "installed", b"1")
     print(f"Démonstration vérifiée sur {config['AUTH_ORIGIN']}/. Configuration : {env_file.name}.")
 
 
@@ -332,6 +366,143 @@ def port(value):
     return result
 
 
+def backup_original(name, content):
+    path = PRIVATE / name
+    if os.path.lexists(path):
+        if demo_env.read_private(path) != content:
+            # Une nouvelle édition après interruption mérite sa propre sauvegarde.
+            path = PRIVATE / (uuid4().hex + "-" + name)
+        else:
+            return
+    publish(path, content.encode())
+
+
+def recover_environment(source):
+    target = ROOT / ".env"
+    backups = {"source.env.backup", "destination.env.backup"}
+    if any(p.name not in backups | {"lock"} for p in PRIVATE.iterdir()):
+        raise ValueError("Ce clone contient un état d’installation. Utiliser un clone neuf pour la récupération.")
+    legacy, original, recovered = demo_env.recovery_plan(ROOT, source)
+    containers = subprocess.run(
+        ["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project.working_dir={ROOT}"],
+        check=True, capture_output=True, env=local_pg.docker_environment(ROOT),
+    )
+    if containers.stdout.strip():
+        raise ValueError("Des conteneurs Compose utilisent déjà ce clone. Utiliser un clone distinct.")
+    copies = {"source.env.backup": legacy}
+    if original is not None and source.resolve() != target.resolve():
+        copies["destination.env.backup"] = original
+    for name, content in copies.items():
+        backup = PRIVATE / name
+        if os.path.lexists(backup):
+            if demo_env.read_private(backup) != content:
+                raise ValueError("Une sauvegarde de récupération différente existe déjà. Elle est conservée.")
+        else:
+            backup_original(name, content)
+    demo_env.replace_private(target, original, recovered, staging=PRIVATE)
+    print("Réglages de services récupérés. Original sauvegardé dans .gemapi-demo/source.env.backup.", flush=True)
+
+
+def reset_demo(args, local):
+    from demo_reset import media_target, reset_body, restore_media
+
+    if not (PRIVATE / "installation.json").is_file():
+        raise ValueError("Aucune installation enregistrée à réinitialiser.")
+    settings = load_settings(args)
+    database = settings["database"]
+    env_file = ROOT / settings["env_file"]
+    if not installed(env_file) or not re.fullmatch(r"gemapi_demo_[a-z0-9_]{1,32}", database):
+        raise ValueError("La cible doit être une installation de démonstration achevée.")
+    marker = installation_marker(settings)
+    cluster = (PRIVATE / "database-requested").read_text()
+    journal = PRIVATE / "reset.json"
+    pending = json.loads(journal.read_text()) if journal.exists() else None
+    old = pending["old"] if pending else settings["epoch"]
+    new = pending["new"] if pending else str(uuid4())
+    if settings["epoch"] not in (old, new):
+        raise ValueError("Le journal de réinitialisation ne correspond pas à cette génération.")
+    config = runtime_config(settings, database + "_consultation", database + "_web", local)
+    # Une interruption peut survenir entre les écritures atomiques du .env et de installation.json.
+    try:
+        demo_env.configuration(ROOT, env_file, config)
+    except ValueError:
+        if not pending:
+            raise
+        config["FIELD_DATA_EPOCH"] = new
+        demo_env.configuration(ROOT, env_file, config)
+    admin = None if local else admin_environment()
+
+    def sql(statement):
+        if local:
+            return local_pg.sql(local, statement, database)
+        return psql(database, statement, admin)
+
+    guard = f"""
+    DO $$ BEGIN
+        IF current_database() <> {literal(database)}
+           OR (SELECT system_identifier::text FROM pg_control_system()) <> {literal(cluster)}
+           OR (SELECT shobj_description(oid,'pg_database') FROM pg_database WHERE datname=current_database())
+                IS DISTINCT FROM {literal(marker)}
+        THEN RAISE EXCEPTION 'Provenance SQL de démonstration incompatible'; END IF;
+    END $$;
+    """
+    state = json.loads(sql(guard + """
+        SELECT json_build_array(datconnlimit, current_setting('gemapi.demo_epoch', true))
+        FROM pg_database WHERE datname=current_database();
+    """))
+    limit, sql_epoch = state
+    original_limit = pending["limit"] if pending else limit
+    if limit not in (original_limit, 0) or sql_epoch not in (old, new, None):
+        raise ValueError("L’état SQL ne correspond pas à cette génération.")
+    if sql_epoch is None and settings.get("marker_epoch"):
+        raise ValueError("Marqueur de génération SQL manquant.")
+    if not pending and limit == 0:
+        raise ValueError("La base est déjà en maintenance.")
+    docker_env = local_pg.docker_environment(ROOT)
+    with verified_compose(env_file, config) as compose:
+        # Une pile en marche peut encore utiliser des images dont les tags
+        # ont disparu. Vérifier les trois références avant toute interruption.
+        images = compose("config", "--images", capture_output=True, text=True).stdout.splitlines()
+        subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", *images],
+                       check=True, stdout=subprocess.DEVNULL, env=docker_env)
+        # Une reconstruction peut avoir remplacé l’image de l’ancien
+        # conteneur. Exécuter la copie avec l’image désormais publiée localement.
+        image, = compose("config", "--images", "app", capture_output=True, text=True).stdout.splitlines()
+        volume = media_target(compose, docker_env, ROOT, config["COMPOSE_PROJECT_NAME"])
+        if pending and pending["volume"] != volume:
+            raise ValueError("Le volume média de la réinitialisation a changé.")
+        print(f"Réinitialiser les données SQL et tous les médias de {database}. "
+              "Les modifications locales de la démonstration seront perdues.", flush=True)
+        if input("Confirmer en saisissant le nom complet de la base : ").strip() != database:
+            raise ValueError("Réinitialisation annulée.")
+        body = reset_body()
+        photo_files(PHOTOS)
+        if not pending:
+            backup_original("before-reset-" + old + ".env.backup", demo_env.read_private(env_file))
+            publish(journal, json.dumps(dict(old=old, new=new, limit=limit, volume=volume)).encode())
+        db = identifier(database)
+        if settings["epoch"] != new:
+            compose("stop", "app")
+            sql(transaction(guard + f"ALTER DATABASE {db} CONNECTION LIMIT 0;"))
+            if sql_epoch != new:
+                idle = """DO $$ BEGIN IF EXISTS (SELECT FROM pg_stat_activity
+                    WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type='client backend')
+                    THEN RAISE EXCEPTION 'Déconnecter les autres clients de cette démonstration'; END IF; END $$;"""
+                sql(transaction(guard + idle + "SET LOCAL lock_timeout='10s';" + body
+                                + f"ALTER DATABASE {db} SET gemapi.demo_epoch = {literal(new)};"))
+            restore_media(docker_env, volume, image, PHOTOS, ROOT / "scripts/demo_runtime.py")
+            original, source, lines = demo_env.configuration(ROOT, env_file, config)
+            text = demo_env.rendered(source, lines, {"FIELD_DATA_EPOCH": "'" + new + "'"})
+            demo_env.replace_private(env_file, original, text, staging=PRIVATE)
+            settings.setdefault("marker_epoch", old)
+            settings["epoch"] = new
+            path = PRIVATE / "installation.json"
+            demo_env.replace_private(path, demo_env.read_private(path), json.dumps(settings), staging=PRIVATE)
+        sql(transaction(guard + f"ALTER DATABASE {db} CONNECTION LIMIT {int(original_limit)};"))
+    journal.unlink()
+    install(args, local, existing_images=True)
+
+
 def dispatch(options):
     args = argparse.Namespace(**{name: getattr(options, name) for name in (
         "database", "maintenance_db", "db_host", "db_port", "ca", "web_port", "env_file"
@@ -339,6 +510,14 @@ def dispatch(options):
     mode = options.mode
     if options.cluster and mode not in (None, "local"):
         raise ValueError("--cluster sélectionne un serveur dans le parcours local partagé.")
+    if options.prepare_env_only and not options.recover_env:
+        raise ValueError("--prepare-env-only nécessite --recover-env FICHIER.")
+    if options.recover_env:
+        if mode in ("start", "rollback", "reset") or args.env_file not in (None, ".env"):
+            raise ValueError("--recover-env prépare le .env d’une nouvelle installation.")
+        recover_environment(options.recover_env)
+        if options.prepare_env_only:
+            return
     record = PRIVATE / "local.json"
     existing = PRIVATE / "installation.json"
     if mode == "prepared" and record.exists():
@@ -349,12 +528,18 @@ def dispatch(options):
             print("Retour arrière déjà effectué.")
             return
         raise ValueError("Cette installation a fait l’objet d’un retour arrière. Base et sauvegardes conservées.")
+    if mode == "reset":
+        return reset_demo(args, json.loads(record.read_text()) if record.is_file() else None)
+    if (PRIVATE / "reset.json").exists():
+        raise ValueError("Réinitialisation interrompue. Reprendre avec --reset-demo.")
     if mode in ("rollback", "start"):
         local = json.loads(record.read_text())
-        settings = json.loads(existing.read_text())
+        if not existing.is_file():
+            raise ValueError("État d’installation absent. Vérifier la préparation avant le démarrage ou le retour arrière.")
+        settings = load_settings(args) if mode == "start" else json.loads(existing.read_text())
         if mode == "rollback":
             local_pg.confirm(options.approve_local, "Désactiver le compte de démonstration et restaurer le HBA sauvegardé ?")
-            marker = "gemapi:montagny:" + settings["instance"] + ":" + settings["epoch"]
+            marker = installation_marker(settings)
             local_pg.configure_hba(PRIVATE, local, settings["database"], marker, rollback=True)
             if local["transport"] == "tcp":
                 subprocess.run([f"/usr/lib/postgresql/{local['version']}/bin/pg_ctl", "-D",
@@ -363,12 +548,14 @@ def dispatch(options):
             print("Configuration restaurée. Base et médias conservés.")
         else:
             deployed = ROOT / settings["env_file"]
-            if deployed.is_symlink() or deployed.read_bytes() != (PRIVATE / "compose.env").read_bytes():
-                raise ValueError("Le fichier Compose privé diffère de celui de l’installation.")
-            if local["transport"] == "tcp":
-                local_pg.prepare_native(PRIVATE, local)
-            subprocess.run(["docker", "compose", "--env-file", settings["env_file"], "up", "-d"],
-                           cwd=ROOT, env=local_pg.docker_environment(ROOT), check=True)
+            if not installed(deployed):
+                raise ValueError("Installation inachevée. Relancer install-demo.sh avant le démarrage.")
+            database = settings["database"]
+            config = runtime_config(settings, database + "_consultation", database + "_web", local)
+            with verified_compose(deployed, config) as compose:
+                if local["transport"] == "tcp":
+                    local_pg.prepare_native(PRIVATE, local)
+                compose("up", "-d", "--no-build")
         return
     local = None
     remote_options = args.db_host or args.db_port or args.ca or args.maintenance_db
@@ -381,10 +568,10 @@ def dispatch(options):
         if existing.exists() and not record.exists():
             raise ValueError("Ce clone contient une installation DEPLOY-01.")
         if not existing.exists():
-            if not args.env_file and (ROOT / ".env").exists():
-                args.env_file = ".env.demo"
-            if os.path.lexists(ROOT / (args.env_file or ".env")):
-                raise ValueError("Configuration privée existante. Choisir un clone neuf.")
+            prefilled = ROOT / (args.env_file or ".env")
+            demo_env.configuration(ROOT, prefilled)
+            if prefilled.exists():
+                prefilled.chmod(0o600)
         local = local_pg.prepare(ROOT, PRIVATE, options.cluster, options.approve_local, mode == "private")
         if not existing.exists():
             args.web_port = local_pg.select_web_port(ROOT, local["project"], args.web_port)
@@ -403,8 +590,14 @@ def main():
     cli.add_argument("--db-port", type=port, help="Port PostgreSQL vu depuis Docker (défaut : 5432)")
     cli.add_argument("--ca", help="Fichier PEM de l’autorité PostgreSQL si elle est privée")
     cli.add_argument("--web-port", type=port, help="Port HTTP sur la boucle locale (défaut : 8080)")
-    cli.add_argument("--env-file", choices=(".env", ".env.demo"), help="Configuration Compose à créer (défaut : .env)")
+    cli.add_argument("--env-file", choices=(".env", ".env.demo"), help="Configuration privée à utiliser (défaut : .env)")
+    cli.add_argument("--recover-env", type=Path, metavar="FICHIER",
+                     help="Sauvegarder un ancien .env et récupérer ses réglages de services dans une nouvelle installation")
+    cli.add_argument("--prepare-env-only", action="store_true",
+                     help="Avec --recover-env, préparer uniquement le nouveau .env puis quitter avant l’installation")
     mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--reset-demo", dest="mode", action="store_const", const="reset",
+                      help="Restaurer le jeu de données et les médias de cette démonstration, après confirmation")
     mode.add_argument("--prepared", dest="mode", action="store_const", const="prepared", help="Serveur préparé par le DBA (DEPLOY-01)")
     mode.add_argument("--local", dest="mode", action="store_const", const="local", help="Préparer PostgreSQL local (défaut sur un clone neuf)")
     mode.add_argument("--rollback-local", dest="mode", action="store_const", const="rollback", help="Désactiver le login public et restaurer le HBA")

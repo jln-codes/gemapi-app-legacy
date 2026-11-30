@@ -1,6 +1,7 @@
 """Distribution des paramètres privés des services externes dans le Compose actif."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,6 +9,13 @@ import unittest
 
 
 class ServicesComposeTest(unittest.TestCase):
+    def test_documented_active_options_have_a_compose_consumer(self):
+        root = Path(__file__).resolve().parents[1]
+        options = set(re.findall(r"^([A-Z][A-Z_0-9]*)=", (root / ".env.example").read_text(), re.M))
+        inputs = set(re.findall(r"\$\{([A-Z][A-Z_0-9]*)", (root / "compose.yaml").read_text()))
+        self.assertEqual(options - inputs, {"INFOCLIMAT_API_KEY"})
+        self.assertEqual(inputs - options, {"AUTH_ORIGIN"})
+
     def test_only_the_application_receives_provider_keys(self):
         if not shutil.which("docker") or subprocess.run(["docker","compose","version"],capture_output=True).returncode:
             self.skipTest("Docker Compose absent")

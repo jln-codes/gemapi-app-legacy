@@ -136,6 +136,18 @@ def verify_http(origin, credentials, sample_id):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["reset-media"]:
+        source, destination = Path("/mnt/montagny"), Path("/media")
+        if not any(line.split()[4] == str(destination) for line in Path("/proc/self/mountinfo").read_text().splitlines()):
+            sys.exit("Volume média dédié absent.")
+        photo_files(source)
+        for item in destination.iterdir():
+            if item.is_symlink() or not item.is_dir():
+                item.unlink()
+            else:
+                shutil.rmtree(item)
+        install_photos(source, destination / "photos", seed=True)
+        sys.exit(0)
     seed, marker, patrimoine = sys.argv[1:]
     try:
         check_container(marker, patrimoine, seed=seed == "seed")

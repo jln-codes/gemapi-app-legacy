@@ -8,19 +8,25 @@ Les commandes d’installation, de diagnostic météo et de capture des formulai
 
 ## Démarrer sur la machine locale
 
-Pour installer la démonstration GEMAPI avec son compte public, ses données et ses photos,
-lancer `bash scripts/install-demo.sh` sous Ubuntu ou WSL2. [Préparation locale et parcours DBA distant](docs/GEMAPI-DEPLOY.md)
-Il configure et vérifie la pile Compose sur la boucle locale.
+Depuis un clone neuf sous Ubuntu ou WSL2, vous pouvez renseigner les clés de vos services externes avant de charger le jeu de données de démonstration.
 
-```sh
-docker compose up --build
+```bash
+cp .env.example .env
+nano .env
+bash scripts/install-demo.sh
 ```
+
+Les deux premières commandes sont facultatives. L’installateur crée ou complète `.env` et génère le compte public de démonstration. Après un changement de clé, exécutez `bash scripts/install-demo.sh --start-local` pour appliquer la configuration. [Préparation locale et parcours DBA distant](docs/GEMAPI-DEPLOY.md)
+
+Pour réutiliser les clés d’une ancienne démonstration, lancez `bash scripts/install-demo.sh --recover-env .env` ou indiquez le chemin du fichier source hors du clone. Ajoutez `--prepare-env-only` pour sauvegarder l’original et préparer le fichier maintenant, puis installer plus tard avec la commande habituelle.
+
+Une démonstration installée peut être remise à zéro avec `bash scripts/install-demo.sh --reset-demo`. La confirmation efface les données modifiées et les médias ajoutés, recharge le jeu de référence et renouvelle la génération hors ligne. Les images, le compte et les clés API sont conservés. [Commandes de mise à jour et de réinitialisation](docs/GEMAPI-DEPLOY.md#mettre-à-jour-lapplication-ou-réinitialiser-une-démonstration-existante)
 
 L’image FastAPI utilise Python et GDAL de Debian trixie dans un environnement
 virtuel dédié à l’application.
 
-Ouvrir http://127.0.0.1:8080/ pour se connecter. Les pages /carte et /base servent aussi le shell technique public. Pour un autre
-port local, renseigner `GEMAPI_PORT`. Le proxy publie seulement sur la boucle
+Ouvrir l’adresse indiquée par l’installateur (par défaut http://127.0.0.1:8080/) pour se connecter. Les pages /carte et /base servent aussi le shell technique public. Pour réserver un autre
+port à l’installation, utiliser `--web-port`. Le proxy publie seulement sur la boucle
 locale. Le renderer et FastAPI restent sur le réseau Compose. Les fonds IGN
 nécessitent un accès aux services cartographiques publics. Le sélecteur signale
 l’indisponibilité d’un fond et dispose du repli OpenStreetMap. Dans le réseau
