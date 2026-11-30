@@ -16,13 +16,20 @@ async function capture(page, name) {
 async function header(page) {
   const metrics = await page.evaluate(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();
-    const img = rect(".app-brand img"), gear = rect("#open-interface-settings");
-    return {height:gear.height, logo:[img.width,img.height], logoTop:img.y, gearTop:gear.y,
+    const frame = rect(".app-brand"), img = rect(".app-brand img"), gear = rect("#open-interface-settings");
+    const textButtons = [...document.querySelectorAll(".main-navigation .menu-button")]
+      .map(b => b.getBoundingClientRect()).filter(b => b.width && b.height)
+      .map(b => [b.top, b.bottom]);
+    return {height:gear.height, logo:[img.width,img.height], logoTop:frame.y, gearTop:gear.y,
+      frame:[frame.top,frame.bottom], ink:[img.top + img.height*15/400,img.bottom - img.height*15/400],textButtons,
       actions:["#open-interface-settings","#session-account","#network-status"].map(s => {
         const b=rect(s); return [b.x,b.y,b.width,b.height];
       }), width:document.documentElement.clientWidth, pageWidth:document.documentElement.scrollWidth};
   });
-  expect(metrics.logo[1]).toBe(metrics.height);
+  expect(metrics.frame[1] - metrics.frame[0]).toBe(metrics.height);
+  expect(metrics.textButtons.length).toBeGreaterThan(0);
+  for (const edges of metrics.textButtons) expect(edges).toEqual(metrics.frame);
+  for (let i=0;i<2;i++) expect(Math.abs(metrics.frame[i] - metrics.ink[i])).toBeLessThan(.02);
   expect(metrics.logo[0]/metrics.logo[1]).toBeCloseTo(3,2);
   expect(Math.abs(metrics.logoTop-metrics.gearTop)).toBeLessThan(1);
   for (const [,y,w,h] of metrics.actions) {

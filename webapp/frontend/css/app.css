@@ -1,5 +1,6 @@
 :root {
   --app-header-height: 4rem;
+  --header-command-size: 2.75rem;
   --side-panel-width: 28rem;
   --side-panel-max-width: 92vw;
   /*
@@ -776,11 +777,24 @@ main.heritage-open, main.legend-open {
 }
 
 .app-brand {
-  display: inline-flex;
-  align-items: center;
+  display: block;
+  position: relative;
   flex: 0 0 auto;
-  height: 2.75rem;
+  height: var(--header-command-size);
+  /* Cadre visible du cartouche dans le PNG 1200 × 400 (seuil alpha médian). */
+  aspect-ratio: 1185 / 370;
+  overflow: hidden;
   border-radius: .3rem;
+}
+.app-brand img {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: calc(100% * 400 / 370);
+  width: auto;
+  max-width: none;
 }
 .app-brand:focus-visible { outline: 2px solid var(--app-white); outline-offset: 2px; }
 
@@ -813,10 +827,10 @@ main.heritage-open, main.legend-open {
   border-radius: 0.3rem;
   color: var(--app-white);
   display: inline-flex;
-  flex: 0 0 2.75rem;
-  height: 2.75rem;
+  flex: 0 0 var(--header-command-size);
+  height: var(--header-command-size);
   justify-content: center;
-  min-width: 2.75rem;
+  min-width: var(--header-command-size);
   padding: 0;
 }
 
@@ -917,7 +931,8 @@ button.header-action:focus-visible {
 }
 
 .header-navigation {
-  align-self: stretch;
+  height: var(--header-command-size);
+  align-self: center;
   display: flex;
   flex: 1 1 auto;
   max-width: 100%;
@@ -979,6 +994,8 @@ button.header-action:focus-visible {
   );
   color: var(--app-green-dark);
 }
+
+.main-navigation .menu-button { height: var(--header-command-size); }
 
 .menu-button {
   background: transparent;
@@ -4313,7 +4330,7 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
   }
 
   [data-technical-shell] .app-brand {
-    padding-inline: 0.375rem;
+    margin-inline: 0.375rem;
   }
 
   .header-navigation {
@@ -4675,12 +4692,6 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 
 [data-technical-shell] [hidden] {
   display: none !important;
-}
-.app-brand img {
-  display: block;
-  height: 100%;
-  width: auto;
-  object-fit: contain;
 }
 
 .technical-access-status {
