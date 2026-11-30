@@ -269,7 +269,7 @@ ${technical ? "" : `
         <div class="app-navigation-viewport">
           <nav class="main-navigation" aria-label="Navigation ${interfaceType === "map" ? "principale" : "Données"}">
             ${commands}
-            <button ${technical ? "hidden" : ""} id="toggle-ai" type="button" class="menu-button"
+            <button ${technical ? "disabled" : ""} id="toggle-ai" type="button" class="menu-button"
               aria-controls="ai-panel" aria-expanded="false">Assistant IA</button>
             <button ${technical && interfaceType === "map" ? "hidden" : ""} id="toggle-help" ${technical && interfaceType === "data" ? "disabled" : ""} type="button" class="menu-button"
               aria-controls="help-modal" aria-expanded="false" aria-haspopup="dialog">Aide</button>

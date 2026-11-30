@@ -719,6 +719,7 @@
       if (!catalogue.has(key)) return false;
       if (!closeDetail()) return false; const signal = begin("detail");
       const data = await read(catalogue.get(key).fiche+encodeURIComponent(id),signal);
+      dispatchEvent(new CustomEvent("gemapi:selection-assistant", {detail:{family:key,id}}));
       active = data; selectedObject = {resource:key,item:{id,libelle:data.libelle}}; syncUrl();
       if (status) status.textContent = "";
       selectionGeometry = data.geometry && {type:"Feature", geometry:data.geometry,properties:{}};
@@ -812,6 +813,7 @@
     form.onsubmit = event => { event.preventDefault(); perform(search()); };
     form.elements.archives.onchange = () => { refresh(); perform(search()); };
     function reset() {
+      dispatchEvent(new CustomEvent("gemapi:selection-assistant", {detail:null}));
       selectedObject = null; BaseAccess.reset(null);
       ready = false; viewportVersion++; clearTimeout(timer); identity = null; preferenceKey = null; queue = Promise.resolve();
       preferences.refresh();

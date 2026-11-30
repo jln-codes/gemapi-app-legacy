@@ -84,3 +84,57 @@ class ServicesTest(DisposableDemo, unittest.TestCase):
                 result = client.post("/api/lidar/blocks/v1/read",json=body | {"bloc":{"ix":0,"iy":0,"id":"0"*64}})
                 self.assertIn(result.status_code,(401,403))
                 self.assertNotIn(b"terrain-prive",result.content)
+
+    def test_assistant_private_projection_and_readonly(self):
+        import json
+        import os
+        from types import SimpleNamespace
+        from gemapi_webapp import ai
+        from gemapi_webapp.assistant_consultation import TABLES, consultation
+        from gemapi_webapp.map_reads import MapReader
+        from test_map_consultation import SCHEMA
+        self.admin.execute("CREATE SCHEMA voisin; CREATE TABLE voisin.prive(nom text)")
+        self.admin.execute("UPDATE observations SET observateur='TemoinPriveAlpha', designation='TemoinPriveBeta'")
+        one = str(self.admin.execute("SELECT id FROM observations LIMIT 1").fetchone()[0])
+        schema_tables = {r[0] for r in self.admin.execute(
+            "SELECT tablename FROM pg_tables WHERE schemaname=%s", (SCHEMA,))}
+        self.assertTrue(schema_tables - {"techniciens"} <= TABLES)
+        def capture(messages, **options):
+            outbound = json.dumps(messages,ensure_ascii=False)
+            for marker in ("TemoinPrive",one,SCHEMA,"voisin.prive"):
+                self.assertNotIn(marker,outbound)
+            self.assertIsNone(options["tools"])
+            return {"role":"assistant","content":"Réponse synthétique"}
+        with patch.dict(os.environ,{"MISTRAL_API_KEY":"synthetique"}), patch.object(ai,"_completion",side_effect=capture) as provider:
+            for user in ("lecture","prestation","patrimoine"):
+                with self.login(user) as client:
+                    path = "/api/ai/chat"
+                    good = client.post(path,json={"message":"Observations TemoinPriveDuNavigateur",
+                                                  "selection":{"family":"observations","id":one}})
+                    self.assertEqual(good.status_code,200,good.text)
+                    self.assertIn("no-store",good.headers["cache-control"])
+                    self.assertTrue(good.json()["executed_queries"])
+                    before = provider.call_count
+                    for invalid in ({"message":"nom du technicien"}, {"message":"SQL du schéma voisin"},
+                                    {"message":"observations","selection":{"family":"voisin.prive","id":one}},
+                                    {"message":"observations","sql":"autre opération"}):
+                        self.assertEqual(client.post(path,json=invalid).status_code,422)
+                    self.assertEqual(provider.call_count,before)
+                    client.headers["X-Gemapi-Context"]="autre"
+                    self.assertEqual(client.post(path,json={"message":"prestations"}).status_code,409)
+            self.admin.execute(sql.SQL("CREATE ROLE ia_test LOGIN PASSWORD {} IN ROLE {}").format(
+                               sql.Literal(self.password),sql.Identifier(GROUPS[0])))
+            def revoke(*args, **kwargs):
+                self.admin.execute("ALTER ROLE ia_test NOLOGIN")
+                return {"content":"reponse-tardive"}
+            provider.side_effect = revoke
+            with self.login("ia_test") as client:
+                denied = client.post("/api/ai/chat",json={"message":"photos", "previous_topics":["photos"]})
+                self.assertIn(denied.status_code,(401,403))
+                self.assertNotIn("reponse-tardive",denied.text)
+        with self.admin.transaction():
+            self.admin.execute("SET TRANSACTION READ ONLY")
+            db = MapReader(SimpleNamespace(connection=self.admin,schema=SCHEMA))
+            facts,_ = consultation(db, sorted(TABLES))
+            self.assertEqual(set(facts), TABLES)
+            self.assertTrue(all(isinstance(value["effectif"],int) for value in facts.values()))

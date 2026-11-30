@@ -355,7 +355,7 @@ def _completion(
                 "Content-Type": "application/json",
             },
             json=request_payload,
-            timeout=MISTRAL_TIMEOUT_SECONDS,
+            timeout=MISTRAL_TIMEOUT_SECONDS, allow_redirects=False,
         )
     except requests.Timeout as exc:
         LOGGER.warning("Délai d’attente Mistral dépassé")
@@ -366,6 +366,8 @@ def _completion(
         LOGGER.warning("Connexion à Mistral impossible: %s", type(exc).__name__)
         raise AiServiceError("L’assistant IA est temporairement indisponible.") from exc
 
+    if 300 <= response.status_code < 400:
+        raise AiServiceError("Redirection du fournisseur refusée.")
     if response.status_code in {401, 403}:
         LOGGER.warning("Authentification Mistral refusée (HTTP %s)", response.status_code)
         raise AiServiceError("L’authentification de l’assistant IA a échoué.")

@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from .assistant_routes import OPEN_ASSISTANT, register_assistant
 from .lidar_routes import OPEN_LIDAR, register_lidar_routes
 from .environment_routes import OPEN_ENVIRONMENT, register_environment_routes
 from .edit_routes import OPEN_WRITES, register_edit_routes
@@ -113,7 +114,8 @@ def create_app() -> FastAPI:
     def health():
         return {"status": "ok"}
 
-    register_closed_routes(application, OPEN_HISTORICAL | OPEN_BASE | OPEN_WRITES | OPEN_ENVIRONMENT | OPEN_LIDAR)
+    register_closed_routes(application, OPEN_HISTORICAL | OPEN_BASE | OPEN_WRITES | OPEN_ENVIRONMENT | OPEN_LIDAR | OPEN_ASSISTANT)
+    register_assistant(application, auth)
     register_lidar_routes(application, auth)
     register_environment_routes(application, auth)
     read = register_map_routes(application, auth)

@@ -109,6 +109,7 @@
     const aiConversationHistory = [];
     let aiMemory = loadMemory(storage);
     let aiRequestPending = false;
+    let generation = 0;
 
   async function copyTextToClipboard(text) {
     if (navigator.clipboard?.writeText) {
@@ -562,6 +563,7 @@
       return;
     }
   
+    const requestGeneration = generation;
     appendAiMessage("user", message);
     aiMessageInput.value = "";
     setAiRequestPending(true);
@@ -575,6 +577,7 @@
           message,
         }),
       });
+      if (generation !== requestGeneration) return;
       if (typeof response.answer !== "string" || !response.answer.trim()) {
         throw new Error("Réponse invalide du service IA.");
       }
@@ -597,15 +600,17 @@
       });
       saveMemory(storage, aiMemory);
     } catch (error) {
-      console.error("Réponse de l’assistant impossible", error);
+      if (generation !== requestGeneration) return;
       appendAiMessage(
         "assistant",
         error.message || "Impossible d’obtenir une réponse de l’assistant.",
         { error: true, remember: false },
       );
     } finally {
-      setAiRequestPending(false);
-      aiMessageInput.focus();
+      if (generation === requestGeneration) {
+        setAiRequestPending(false);
+        aiMessageInput.focus();
+      }
     }
   });
   
@@ -625,6 +630,15 @@
     }
 
     return {
+      reset() {
+        generation++;
+        aiMemory = normalizedMemory(null);
+        aiConversationHistory.length = 0;
+        aiConversation.replaceChildren();
+        aiMessageInput.value = "";
+        setAiRequestPending(false);
+        setOpen(false);
+      },
       closeButton: aiCloseButton,
       panel: aiPanel,
       setOpen,
@@ -634,3 +648,31 @@
 
   return { createController };
 });
+
+if (typeof document !== "undefined" && document.querySelector("[data-technical-shell] #ai-panel")) {
+  let context, selection, topics = [], pending;
+  const panel = AiPanel.createController({storage:null, async fetchJson(url, options) {
+    pending?.abort();
+    const owner = context, target = selection, signal = (pending = new AbortController()).signal;
+    const response = await fetch(url, {method:"POST",signal,credentials:"same-origin",cache:"no-store",
+      headers:{"Content-Type":"application/json","X-Gemapi-Context":owner,"X-Gemapi-CSRF":"1"},
+      body:JSON.stringify({message:JSON.parse(options.body).message,selection,previous_topics:topics})});
+    const data = await response.json();
+    if (!owner || context !== owner || target !== selection || signal.aborted) throw new DOMException("Session terminée", "AbortError");
+    if (response.status === 401) dispatchEvent(new Event("gemapi:access-lost"));
+    if (!response.ok) throw new Error(data.detail || "Assistant indisponible.");
+    topics = data.topics || [];
+    return data;
+  }});
+  panel.toggleButton.addEventListener("click", () => { if (context) panel.setOpen(panel.panel.hidden); });
+  panel.closeButton.addEventListener("click", () => panel.setOpen(false));
+  addEventListener("gemapi:selection-assistant", event => { selection = event.detail; });
+  addEventListener("gemapi:session", event => {
+    pending?.abort();
+    selection = null;
+    topics = [];
+    context = event.detail?.context;
+    panel.reset();
+    panel.toggleButton.disabled = !context;
+  });
+}

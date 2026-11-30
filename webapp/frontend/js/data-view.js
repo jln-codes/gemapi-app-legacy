@@ -118,6 +118,7 @@
     repository:{read}, readExtensions:extensions, onLocate:locate,
     getSource:() => central, onShow:() => { followup.clear(); setMode("detail"); },
     onReady:({entityClass:key,entityId:id}) => {
+      dispatchEvent(new CustomEvent("gemapi:selection-assistant", {detail:{family:key,id}}));
       selected = {key,id};
       scope = {resource:key,item:{id}};
       heritage.focusResource(key,id);
@@ -125,7 +126,8 @@
       const received = remoteSelection?.famille === key && remoteSelection.id === id;
       if (selectionSync.checked && !received) window.InterPageBus?.publish("base-selection",{famille:key,id});
     },
-    onClose:({source}) => { followup.clear(); selected = null; syncUrl(); setMode(source);
+    onClose:({source}) => { dispatchEvent(new CustomEvent("gemapi:selection-assistant", {detail:null}));
+      followup.clear(); selected = null; syncUrl(); setMode(source);
       if (focusedRow) workspace.querySelector(`button[data-entity-id="${CSS.escape(focusedRow)}"]`)?.focus(); },
   });
   const heritage = HeritagePanel.createController({
