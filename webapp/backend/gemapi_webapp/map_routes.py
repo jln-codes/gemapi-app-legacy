@@ -11,7 +11,7 @@ from fastapi import Depends, Path, Query, Request
 from fastapi.responses import Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .map_reads import FAMILIES, INITIAL, LAYERS, MapReader, bounds, fail
+from .map_reads import FAMILIES, INITIAL, LAYERS, HeritageScope, MapReader, bounds, fail
 
 PRIVATE = {"Cache-Control": "private, no-store"}
 COLLECTIONS = {key: "/api/" + spec.path for key, spec in FAMILIES.items() if spec.path and key in LAYERS}
@@ -97,6 +97,12 @@ def register_map_routes(app, auth):
         if famille in COLLECTIONS:
             fail(404, "Utilisez le chemin de collection du catalogue.")
         return db.features(famille, bounds(bbox), commune, archives, curseur, limite)
+
+    @app.post("/api/consultation/couches/{famille}")
+    def carte_couche_filtree(famille: str, body: HeritageScope, bbox: str | None = None,
+                             commune: list[str] = Query(default=[]), archives: bool = False,
+                             curseur: UUID | None = None, limite: int = Query(500, ge=1, le=2000), db=read):
+        return db.features(famille, bounds(bbox), commune, archives, curseur, limite, body)
 
     @app.get("/api/systemes-endiguement")
     def carte_patrimoine(db=read):

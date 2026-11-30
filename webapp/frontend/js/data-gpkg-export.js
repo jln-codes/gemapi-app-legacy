@@ -59,6 +59,7 @@
       hidden_troncon_ids: [...new Set(
         (dataset?.hiddenTronconIds || []).map(String),
       )],
+      ...(dataset?.selection && dataset.heritageExclusions && {heritage_exclusions:dataset.heritageExclusions}),
       ...(dataset?.selection ? dataset.selection : {entity_classes: [...new Set(dataset?.entityClasses || [])]}),
     };
   }

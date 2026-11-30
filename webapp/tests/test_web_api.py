@@ -1372,11 +1372,10 @@ const zooms = [];
 let selected = null;
 const controller = HeritagePanel.createController({
   rootElement,
-  hiddenTronconIds: hidden,
   canZoom: (ids) => ids.length > 0,
   onZoom: (_kind, _item, ids) => zooms.push(ids),
   onSelection: (value) => { selected = value; },
-  onVisibilityChange: () => visibilitySnapshots.push([...hidden].sort()),
+  onScopeChange: (scope) => visibilitySnapshots.push(scope.excluded),
 });
 const t1 = { id: "t1", libelle: "T1", valid: true };
 const t2 = { id: "t2", libelle: "T2", valid: true };
@@ -1395,12 +1394,13 @@ function find(className) {
 const visibility = find("tree-visibility");
 const zoom = find("tree-zoom");
 const names = find("tree-name");
+visibility[0].checked = false;
 visibility[0].listeners.click({ stopPropagation() {} });
 zoom[3].listeners.click({ stopPropagation() {} });
 names[0].click();
 process.stdout.write(JSON.stringify({
   descendants: HeritagePanel.descendantTronconIds("Système d'endiguement", s1),
-  hidden: [...hidden].sort(),
+  hidden: controller.getSelection().excluded.troncons,
   visibilitySnapshots,
   zooms,
   selectedKind: selected.kind,
@@ -1412,7 +1412,7 @@ process.stdout.write(JSON.stringify({
         ))
         self.assertEqual(result["descendants"], ["t1", "t2"])
         self.assertEqual(result["hidden"], ["t1", "t2"])
-        self.assertEqual(result["visibilitySnapshots"], [["t1", "t2"]])
+        self.assertEqual(result["visibilitySnapshots"], [{"systemes":["s1"], "digues":["d1"], "troncons":["t1","t2"]}])
         self.assertEqual(result["zooms"], [["t2"]])
         self.assertEqual(result["selectedKind"], "Système d'endiguement")
         self.assertEqual(result["selectedLabel"], "SE1")

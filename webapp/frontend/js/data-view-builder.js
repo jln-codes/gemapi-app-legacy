@@ -244,6 +244,7 @@
 
     const documentTarget = rootElement.ownerDocument || document;
     hiddenTronconIds = new Set(hiddenTronconIds);
+    let heritageExclusions = {};
     let catalog = { defaultRoot: "", roots: [], relations: [], tables: [] };
     let catalogPromise = null;
     let selectedFields = [];
@@ -424,6 +425,7 @@
         selection: filters ? { ...criteria, sort, descending, selected_ids: [...picked] } : null,
         root: currentRoot(),
         fields: selectedFields,
+        heritageExclusions,
         hiddenTronconIds: [...hiddenTronconIds],
         columns: result.columns || [],
         entityClasses: [...entityClasses],
@@ -446,6 +448,7 @@
           root: activeDefinition.root,
           fields: activeDefinition.fields,
           hidden_troncon_ids: [...activeDefinition.hiddenTronconIds],
+          ...(filters && {heritage_exclusions:activeDefinition.heritageExclusions}),
           offset: requestedOffset,
           ...(filters ? {...criteria, sort, descending} : {}),
           page_size: filters ? 100 : PAGE_SIZE,
@@ -523,6 +526,7 @@
       activeDefinition = {
         root,
         fields: selectedFields.map((field) => ({ ...field })),
+        heritageExclusions,
         hiddenTronconIds: [...hiddenTronconIds],
       };
       return loadNextBatch(generation, propagateError === true);
@@ -723,7 +727,7 @@
       reset() {
         ++requestSequence; ++catalogVersion; catalogPromise = null; initialized = false; open = false;
         selectedFields = []; chosenRoot = ""; result = {columns:[],rows:[]}; resetCriteria();
-        catalog = {roots:[],tables:[]}; activeDefinition = null; loadingRequest = null; hiddenTronconIds.clear();
+        catalog = {roots:[],tables:[]}; activeDefinition = null; loadingRequest = null; hiddenTronconIds.clear(); heritageExclusions = {};
         workspace.hidden = true; rootSelect.replaceChildren(); fillTableSelect(); renderSelectedFields(); renderResult();
       },
       dependsOn,
@@ -734,6 +738,12 @@
       refresh,
       setBuilderHeight,
       setHiddenTronconIds,
+      setHeritageExclusions(excluded) {
+        heritageExclusions = excluded;
+        picked.clear();
+        if (open) return query();
+        needsRefresh = true;
+      },
       setOpen,
     };
   }

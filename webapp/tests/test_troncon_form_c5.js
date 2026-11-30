@@ -75,14 +75,10 @@ test('Digue and AH are independently optional and changing one never rewrites th
  form.elements.amenagement_hydraulique_id.value='';
  assert.deepEqual(Form.payload(form,Form.profile(),null,feature),{amenagement_hydraulique_id:null});
 });
-test('Patrimoine selection deduplicates both paths and includes AH-only and parentless roots',()=>{
+test('Patrimoine deduplicates a tronçon appearing under multiple parents by family and identity',()=>{
  const Heritage=require('../frontend/js/heritage-panel.js');
- const data={systemes:[{id:'S',digues:[{id:'D',troncons:[{id:'shared'}]}]}],
-   amenagements_hydrauliques:[{id:'A',troncons:[{id:'shared'},{id:'AH-only'}]}],troncons_sans_parent:[{id:'no-parent'}]};
- assert.deepEqual(Heritage.selectionFromVisibility(data,new Set()).tronconIds,['shared','AH-only','no-parent']);
- const hidden=Heritage.selectionFromVisibility(data,new Set(['shared']));
- assert.deepEqual(hidden,{systemeIds:[],digueIds:[],tronconIds:['AH-only','no-parent']});
- assert.deepEqual(Heritage.normalizeSelection(hidden),hidden);
+ assert.deepEqual(Heritage.normalizeSelection({excluded:{ah:['shared'],troncons:['shared','shared','no-parent']}}),
+   {excluded:{ah:['shared'],troncons:['shared','no-parent']}});
 });
 
 test('each subtype exposes its own ordinary characteristics instead of every structure field',()=>{

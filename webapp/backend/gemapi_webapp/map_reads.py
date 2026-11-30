@@ -3,9 +3,12 @@
 from dataclasses import dataclass
 from functools import cached_property
 from math import isfinite
+from typing import Annotated
+from uuid import UUID
 
 from fastapi import HTTPException
 from psycopg.rows import dict_row
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .database import quote_identifier, read_business_crs
 from .territoire import CONTOURS
@@ -190,6 +193,7 @@ LAND = {
     "ah_section_id": "ah_sections",
 }
 PATRIMONY_ELEMENTS = ("vegetation", "mobilier", "cheminements")
+TREE_EQUIPMENT = ("ouvrages_hydrauliques", "ouvrages_particuliers", "equipements_mesure")
 for family in PATRIMONY_ELEMENTS:
     PARENTS[family] = LAND
 TARGETS = {
@@ -240,6 +244,64 @@ for col, target in (
             target,
         )
     )
+
+
+ACTIVITY_FAMILIES = {"desordres", "observations", "photos", "prestations"}
+TREE_FAMILIES = FAMILIES.keys() - ACTIVITY_FAMILIES - {"communes"}
+
+
+class HeritageScope(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    heritage_exclusions: dict[str, Annotated[list[UUID], Field(max_length=5000)]] = Field(
+        default_factory=dict, max_length=len(TREE_FAMILIES))
+
+    @field_validator("heritage_exclusions")
+    @classmethod
+    def known_families(cls, excluded):
+        if excluded.keys() - TREE_FAMILIES:
+            raise ValueError("Famille de sélection patrimoniale inconnue.")
+        return excluded
+
+    def predicate(self, db, family, args, alias="t"):
+        """Même filtre avant comptage, pagination et export. Les identités viennent des FK, jamais de la géométrie."""
+        excluded = self.heritage_exclusions
+        if not excluded or family == "communes":
+            return "TRUE"
+
+        def matches(key, expression):
+            param = "scope_" + key
+            args[param] = excluded[key]
+            return f"{expression}=ANY(%({param})s)"
+
+        def excluded_targets(key, alias):
+            terms = []
+            if key in TREE_FAMILIES and excluded.get(key):
+                terms.append(matches(key, f"{alias}.id"))
+            if key in ACTIVITY_FAMILIES:
+                for fk, parent in PARENTS[key].items():
+                    if parent in ACTIVITY_FAMILIES:
+                        nested = "scope_" + parent
+                        paths = excluded_targets(parent, nested)
+                        if paths:
+                            terms.append(f"EXISTS (SELECT FROM {db.schema}.{parent} {nested} WHERE "
+                                         f"{nested}.id={alias}.{fk} AND ({' OR '.join(paths)}))")
+                    elif excluded.get(parent):
+                        terms.append(matches(parent, f"{alias}.{fk}"))
+            for table_name, left, a, right, b in LINKS:
+                # Un ouvrage peut également être rattaché à une berge, une digue
+                # ou un autre objet sans en être un enfant dans l'arbre.
+                if key == a and excluded.get(b):
+                    target, fk, linked = b, left, right
+                elif key == b and key in ACTIVITY_FAMILIES and excluded.get(a):
+                    target, fk, linked = a, right, left
+                else:
+                    continue
+                terms.append(f"EXISTS (SELECT FROM {db.schema}.{table_name} link "
+                             f"WHERE link.{fk}={alias}.id AND {matches(target, 'link.' + linked)})")
+            return terms
+
+        terms = excluded_targets(family, alias)
+        return "(" + " OR ".join(terms) + ") IS NOT TRUE" if terms else "TRUE"
 
 
 def fail(status, detail):
@@ -376,11 +438,13 @@ class MapReader:
             columns.append("st.libelle AS statut")
         return ", ".join(columns), joins
 
-    def features(self, family, bbox, communes, archives, cursor, limit):
+    def features(self, family, bbox, communes, archives, cursor, limit, scope=None):
         if family not in LAYERS:
             fail(404, "Couche inconnue.")
         spec = FAMILIES[family]
         where, args = self.filters(family, bbox, communes, archives)
+        if scope:
+            where.append(scope.predicate(self, family, args))
         where.append(f"t.{spec.geom} IS NOT NULL")
         if cursor:
             where.append("t.id > %(cursor)s")
@@ -557,7 +621,7 @@ class MapReader:
             "ah_sections": ("ah_id", "cours_eau_id"),
             "cours_eau": (),
             "sites_terrestres": (),
-            **{element: tuple(LAND) for element in PATRIMONY_ELEMENTS},
+            **{key: tuple(PARENTS[key]) for key in (*PATRIMONY_ELEMENTS, *TREE_EQUIPMENT)},
         }
         parts = []
         river_references = [
@@ -602,14 +666,18 @@ class MapReader:
             ("cours_eau", "ah_sections", "cours_eau_id", "sections"),
         ]:
             attach(parent, child, fk, slot)
-        for fk, parent in LAND.items():
-            for child in PATRIMONY_ELEMENTS:
+        for child in (*PATRIMONY_ELEMENTS, *TREE_EQUIPMENT):
+            for fk, parent in PARENTS[child].items():
                 attach(parent, child, fk, child)
         for family, slots in (("digues", ("troncons", "reperes")), ("systemes", ("digues",)),
                               ("ah", ("ouvrages", "zones_stockage", "sections"))):
             for row in groups[family]:
                 row["localisable"] = any(child["localisable"] for slot in slots for child in row[slot])
         return {
+            "equipements_sans_parent": {
+                key: [row for row in groups[key] if not any(row[fk] for fk in PARENTS[key])]
+                for key in TREE_EQUIPMENT
+            },
             "systemes": groups["systemes"],
             "amenagements_hydrauliques": groups["ah"],
             "sites_terrestres": groups["sites_terrestres"],

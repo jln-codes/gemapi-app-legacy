@@ -9,7 +9,7 @@ from fastapi.responses import Response
 
 from . import base_reads, base_reports
 from .geopackage import DataGeoPackageError, build_geopackage
-from .map_reads import PARENTS, fail
+from .map_reads import PARENTS, HeritageScope, fail
 from .resources import frontend_directory
 
 REPORT_PATHS = {k: f"/api/{path}/{{{param}}}/desordres/catalogue"
@@ -39,7 +39,12 @@ def register_base_routes(app, read, verify_origin):
     @app.get("/api/base-summary")
     def base_summary(request: Request):
         with read(request) as db:
-            return base_reads.summary(db)
+            return base_reads.summary(db, HeritageScope())
+
+    @app.post("/api/base-summary", dependencies=[Depends(csrf)])
+    def base_filtered_summary(body: HeritageScope, request: Request):
+        with read(request) as db:
+            return base_reads.summary(db, body)
 
     @app.get("/api/data/view-catalog")
     def base_view_catalog(request: Request):
