@@ -52,7 +52,7 @@ def install_photos(source, destination, *, seed):
                     raise ValueError(f"Photographie différente dans le volume : {original.name}")
 
 
-def check_container(marker, *, seed):
+def check_container(marker, patrimoine, *, seed):
     from gemapi_webapp.database import quote_identifier
     from gemapi_webapp.session_database import open_individual
 
@@ -66,16 +66,13 @@ def check_container(marker, *, seed):
         """).fetchone()
         if comment != marker or not (unix if "host=/run/gemapi-pg " in os.environ["DATABASE_URL"] else secure):
             raise ValueError("L’endpoint Docker ne désigne pas la base et le transport de cette installation.")
-        writable = connection.execute("""
-            SELECT EXISTS (
-                SELECT FROM pg_class AS c JOIN pg_namespace AS n ON n.oid=c.relnamespace
-                WHERE n.nspname=%s AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-                  AND (has_table_privilege(c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE')
-                       OR has_any_column_privilege(c.oid, 'INSERT,UPDATE'))
-            )
-        """, (schema,)).fetchone()[0]
-        if writable:
-            raise ValueError("Le login public dispose de droits d’écriture sur le modèle.")
+        can_manage = connection.execute("""
+            SELECT pg_has_role(current_user, %s, 'USAGE')
+               AND bool_and(has_table_privilege(%s, privilege))
+              FROM unnest(ARRAY['INSERT', 'UPDATE', 'DELETE']) AS p(privilege)
+        """, (patrimoine, f"{quote_identifier(schema)}.systemes")).fetchone()[0]
+        if not can_manage:
+            raise ValueError("Le compte de démonstration doit disposer du profil Gestion du patrimoine.")
         source = Path("/mnt/montagny")
         sample_ids = connection.execute(
             f"SELECT id FROM {quote_identifier(schema)}.photos WHERE storage_key = %s ORDER BY id LIMIT 1",
@@ -139,9 +136,9 @@ def verify_http(origin, credentials, sample_id):
 
 
 if __name__ == "__main__":
-    seed, marker = sys.argv[1:]
+    seed, marker, patrimoine = sys.argv[1:]
     try:
-        check_container(marker, seed=seed == "seed")
+        check_container(marker, patrimoine, seed=seed == "seed")
     except (OSError, ValueError) as exc:
         sys.exit(str(exc))
     except Exception as exc:
