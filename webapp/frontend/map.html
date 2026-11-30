@@ -43,13 +43,10 @@
             <button id="close-map-legend" class="icon-button" type="button" aria-label="Fermer la légende" title="Fermer la légende">×</button>
           </header>
           <div class="navigation-panel-scroll">
-            <section class="legend-basemaps" aria-labelledby="legend-basemap-title">
-              <h3 id="legend-basemap-title">Fond cartographique</h3>
+            <details id="legend-territories" open>
+              <summary>Contexte</summary>
               <div id="basemap-selector" class="basemap-selector"></div>
-            </section>
-            <div id="legend-private-layers" hidden>
-              <details id="legend-territories">
-                <summary>Territoires</summary>
+              <div id="legend-territory-controls" data-legend-private hidden>
                 <div data-terr-layer="masque">
                   <label><input type="checkbox" data-terr-visible>Masque extérieur</label>
                   <label class="legend-territory-opacity">Opacité du masque extérieur
@@ -71,7 +68,9 @@
                     <output>0 %</output>
                   </label>
                 </div>
-              </details>
+              </div>
+            </details>
+            <div id="legend-private-layers" data-legend-private hidden>
               <div id="legend-business-layers" class="legend-business-group">
                 <label data-legend-category="troncons"><input type="checkbox" data-layer-toggle="troncons" checked><i class="line troncon"></i>Tronçons</label>
                 <div class="legend-disorders-group">

@@ -18,10 +18,10 @@ test("Carte, Base et branding depuis le proxy", async ({ page }) => {
   await page.goto("/carte");
   await expect(page.getByRole("img", { name: "gemapi.dev" })).toBeVisible();
   await expect(page.locator(".leaflet-container")).toBeVisible();
-  await page.getByRole("button", { name: "Fonds de carte" }).click();
-  await expect(page.getByRole("heading", { name: "Fond cartographique", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Légende" }).click();
+  await expect(page.locator("#legend-territories > summary").filter({hasText: "Contexte"})).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Fonds de carte" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Légende" })).toBeFocused();
   await page.getByRole("link", { name: "Base", exact: true }).click();
   await expect(page).toHaveURL(/\/base$/);
   await expect(page.getByText("Connectez-vous pour consulter le patrimoine.", {exact:true})).toBeVisible();

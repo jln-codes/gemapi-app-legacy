@@ -114,7 +114,7 @@ test("familles de création, outils de présentation et dossier hors ligne",asyn
         await page.setViewportSize({width,height:width===390?844:800});
         await page.locator("#toggle-map-legend").click();
         await expect(page.locator("#map-legend")).toBeVisible();
-        await expect(page.getByRole("combobox",{name:"Fond cartographique"})).toBeVisible();
+        await expect(page.getByRole("radiogroup",{name:"Fonds de carte disponibles"})).toBeVisible();
         const checkbox=page.locator('[data-map-layer="troncons"]');
         const checked=await checkbox.isChecked();await checkbox.setChecked(!checked);await checkbox.setChecked(checked);
         await capture(page,browserName,"legende-"+width);

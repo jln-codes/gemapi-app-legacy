@@ -79,15 +79,10 @@
     status.setAttribute("aria-live", "polite");
     status.hidden = true;
     container.append(trigger, panel, status);
-    const choice = embedded ? doc.createElement("select") : null;
     if (embedded) {
       trigger.hidden = true;
       panel.hidden = false;
-      choice.setAttribute("aria-labelledby", "legend-basemap-title");
-      choice.addEventListener("change", () => {
-        void select(choice.value, {remember:true}).then(render);
-      });
-      panel.append(choice);
+      panel.setAttribute("role", "radiogroup");
     }
     L.DomEvent?.disableClickPropagation?.(container);
     L.DomEvent?.disableScrollPropagation?.(container);
@@ -118,27 +113,40 @@
       showNotice();
     }
 
-    function addOption(text, value, disabled = false) {
-      const option = doc.createElement("option");
-      option.textContent = text;
-      option.value = value;
-      option.disabled = disabled;
-      choice.append(option);
+    function addRadio(entry, ready) {
+      const label = doc.createElement("label");
+      const radio = doc.createElement("input");
+      radio.type = "radio";
+      radio.name = "basemap-choice";
+      radio.value = entry.id;
+      radio.disabled = !ready;
+      radio.checked = active?.id === entry.id;
+      const availability = offline
+        ? ready ? (packages[entry.id].partial ? " · couverture partielle" : " · hors ligne") : " · indisponible"
+        : packages[entry.id] ? " · disponible hors ligne" : "";
+      radio.addEventListener("change", async () => {
+        if (!await select(entry.id, { remember: true })) render();
+      });
+      label.append(radio, entry.name + availability);
+      panel.append(label);
+      return radio;
     }
 
     function render() {
       trigger.textContent = `Fond : ${active?.name || "aucun"}`;
       trigger.setAttribute("aria-label", `Choisir un fond de carte. Actif : ${active?.name || "aucun"}`);
-      if (embedded) {
-        choice.replaceChildren();
-        if (!active?.id) addOption(active?.name || "Aucun fond sélectionné", "", true);
-      } else panel.replaceChildren();
+      const focusedId = embedded && panel.contains(doc.activeElement) ? doc.activeElement.value : null;
+      panel.replaceChildren();
+      if (embedded && active && !active.id) {
+        const fallback = doc.createElement("small");
+        fallback.textContent = active.name;
+        panel.append(fallback);
+      }
       for (const entry of entries) {
         const ready = !offline || Boolean(packages[entry.id]);
         if (embedded) {
-          const availability = offline ? (ready ? (packages[entry.id].partial ? " · couverture partielle" : " · hors ligne") : " · indisponible")
-            : packages[entry.id] ? " · disponible hors ligne" : "";
-          addOption(entry.name + availability, entry.id, !ready);
+          const radio = addRadio(entry, ready);
+          if (entry.id === focusedId && ready) radio.focus({ preventScroll: true });
           continue;
         }
         const button = doc.createElement("button");
@@ -157,7 +165,6 @@
         panel.append(button);
       }
       trigger.disabled = entries.length === 0;
-      if (embedded) { choice.value = active?.id || ""; choice.disabled = !entries.length; }
       if (trigger.disabled) setOpen(false);
       updateScaleNotice();
     }

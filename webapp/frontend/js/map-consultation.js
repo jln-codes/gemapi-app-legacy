@@ -9,7 +9,7 @@
     "Éléments patrimoniaux": ["vegetation", "mobilier", "cheminements"],
     "Ouvrages et équipements": ["ouvrages_hydrauliques", "ouvrages_particuliers", "equipements_mesure"],
     "Interventions": ["prestations"], "Suivi": ["desordres"],
-    "Territoires": ["communes"],
+    "Contexte": ["communes"],
   };
   const createGroups = {
     "Systèmes d’endiguement":["systemes","digues","digues_reperes","troncons"],
@@ -625,15 +625,15 @@
     }
     narrow.addEventListener("change", leaveRoomForEditor);
     new MutationObserver(leaveRoomForEditor).observe(editor,{attributes:true, attributeFilter:["hidden"]});
-    const legendHost = $("#legend-business-layers"), territoryLegend = $("#legend-territories");
+    const legendHost = $("#legend-business-layers"), territoryControls = $("#legend-territory-controls");
     const tronconLabel = $('[data-legend-category="troncons"]');
     const disorderBlock = $(".legend-disorders-group");
     function buildLegend() {
       for (const node of legendHost.querySelectorAll(":scope > details")) node.remove();
-      territoryLegend.querySelector('[data-legend-category="communes"]')?.remove();
+      territoryControls.querySelector('[data-legend-category="communes"]')?.remove();
       for (const [title,keys] of Object.entries(groups)) {
-        const section = title === "Territoires" ? territoryLegend : document.createElement("details");
-        if (section !== territoryLegend) {
+        const section = title === "Contexte" ? territoryControls : document.createElement("details");
+        if (section !== territoryControls) {
           const heading = document.createElement("summary");
           section.open = true; heading.textContent = title; section.append(heading); legendHost.append(section);
         }
@@ -825,7 +825,7 @@
       map.getContainer().setAttribute("aria-busy","false");
       for (const slot of requests.keys()) cancel(slot);
       closeDetail(true); createList.replaceChildren(); createToggle.disabled=true; openCreate(false); setNavigationPanel(legend.hidden ? null : "legend"); heritage.reset();
-      $("#legend-private-layers").hidden = true;
+      for (const group of legend.querySelectorAll("[data-legend-private]")) group.hidden = true;
       setSearchOpen(false); searchButton.disabled = true;
       setPrivateTools(false); heritage.toggleButton.disabled = true;
       for (const item of layers.values()) { item.group.clearLayers(); map.removeLayer(item.group); }
@@ -851,7 +851,7 @@
       }
       loadTerritoryPreferences();
       buildLegend();
-      $("#legend-private-layers").hidden = false;
+      for (const group of legend.querySelectorAll("[data-legend-private]")) group.hidden = false;
       heritage.toggleButton.disabled = searchButton.disabled = false;
       setPrivateTools(true);
       let permissions = new Map();

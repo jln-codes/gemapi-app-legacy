@@ -1323,13 +1323,21 @@ button.header-action:focus-visible {
   position: static;
 }
 
-.legend-basemaps { border-bottom: 1px solid var(--app-separator); padding-bottom: .65rem; }
-.legend-basemaps h3 { margin: 0 0 .3rem; font-size: .92rem; }
-.legend-basemaps .basemap-selector-options, .legend-basemaps .basemap-selector-status {
-  position: static; width: 100%; border: 0; box-shadow: none; padding: 0;
+#basemap-selector .basemap-selector-options {
+  display: grid;
+  gap: .25rem;
+  margin-block: .25rem .45rem;
+  max-height: none;
+  overflow: visible;
 }
-.legend-basemaps select { width: 100%; min-height: 2.35rem; padding: .3rem .45rem; font: inherit; }
-.legend-basemaps .basemap-selector-status { margin-top: .25rem; color: var(--app-text-muted); }
+#basemap-selector :is(.basemap-selector-options, .basemap-selector-status) {
+  position: static;
+  width: auto;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+#basemap-selector .basemap-selector-status { color: var(--app-text-muted); }
 .basemap-selector-toggle[hidden] { display: none; }
 
 .legend-lidar-item { display: grid; gap: 0.35rem; }
@@ -1837,9 +1845,16 @@ button.header-action:focus-visible {
   transform: translateX(var(--heritage-shift));
   z-index: 1250;
 }
-.map-page #map .leaflet-top.leaflet-left { left: calc(var(--heritage-shift) + 1.6rem); }
+.map-page main {
+  --navigation-tab-width: 24px;
+  --heritage-panel-width: min(24rem, calc(100vw - var(--navigation-tab-width) - 3.25rem));
+}
+.map-page .navigation-tabs { transform: none; }
+.map-page .navigation-panel { left: var(--navigation-tab-width); }
+.map-page .heritage-tab { width: var(--navigation-tab-width); }
+.map-page #map .leaflet-top.leaflet-left { left: calc(var(--navigation-tab-width) + var(--heritage-shift)); }
 @media (pointer: coarse) {
-  .map-page #map .leaflet-top.leaflet-left { left: calc(var(--heritage-shift) + 2.75rem); }
+  .map-page main { --navigation-tab-width: 44px; }
 }
 @media (max-width: 960px) {
   .map-page main.editor-open .navigation-tabs { display: none; }
@@ -4730,7 +4745,7 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 #map-results { display: grid; gap: .2rem; max-height: 13rem; overflow-y: auto; }
 #map-results:empty { display: none; }
 #legend-business-layers details { display: block; }
-#legend-business-layers summary { cursor: pointer; font-weight: 650; }
+:is(#legend-business-layers, #legend-territories) summary { cursor: pointer; font-weight: 650; }
 #legend-business-layers .prestation-status-key { display: block; padding-left: 1.3rem; }
 
 #legend-territories [data-terr-layer] { margin: 0.4rem 0; }
