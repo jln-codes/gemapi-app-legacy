@@ -1,4 +1,4 @@
-"""Installer explicitement la démonstration Montagny sur PostgreSQL indépendant."""
+"""Installer explicitement la démonstration GEMAPI sur PostgreSQL indépendant."""
 import argparse
 import base64
 import fcntl
@@ -166,7 +166,7 @@ def check_hba(query, database, login, *, unix=False):
     if not allowed or len(relevant) < allowed + 2 or (
         host_deny not in relevant[allowed:allowed + 2] or local_deny not in relevant[allowed:allowed + 2]
     ):
-        raise ValueError("Isoler le login public avec les règles HBA Montagny documentées, avant les règles générales.")
+        raise ValueError("Isoler le login public avec les règles HBA documentées pour la base de démonstration, avant les règles générales.")
 
 
 def scram_verifier(password):
@@ -264,7 +264,7 @@ def install_sql(settings, groups, login, marker, local=None):
                 UNION SELECT photo_1 FROM gemapi.prestations WHERE photo_1 IS NOT NULL
                 UNION SELECT photo_2 FROM gemapi.prestations WHERE photo_2 IS NOT NULL
             ) AS media) IS DISTINCT FROM ARRAY[{keys}]
-            THEN RAISE EXCEPTION 'Les références SQL et les JPEG Montagny diffèrent'; END IF;
+            THEN RAISE EXCEPTION 'Les références SQL et les JPEG du jeu de données de démonstration diffèrent'; END IF;
         END $$;
         COMMENT ON DATABASE {db_name} IS {literal(marker)};
     """
@@ -282,7 +282,7 @@ def install(args, local=None):
     marker = "gemapi:montagny:" + settings["instance"] + ":" + settings["epoch"]
     config = runtime_config(settings, groups[0], login, local)
     env_file = ROOT / settings["env_file"]
-    content = ("# Installation locale de Montagny. Conserver avec les sauvegardes.\n" +
+    content = ("# Installation locale de la démonstration GEMAPI. Conserver avec les sauvegardes.\n" +
                "".join(f"{key}='{value}'\n" for key, value in config.items())).encode()
     completed = os.path.lexists(env_file)
     if completed and (env_file.is_symlink() or env_file.read_bytes() != content):

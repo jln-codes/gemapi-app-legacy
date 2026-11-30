@@ -1,4 +1,4 @@
-"""Rapports du patrimoine de Montagny sur une base neuve du conteneur de test."""
+"""Rapports du patrimoine fictif de démonstration sur une base neuve du conteneur de test."""
 import os
 from pathlib import Path
 import time

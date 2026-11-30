@@ -1,4 +1,6 @@
-# Installer la démonstration de Montagny
+# Installer la démonstration GEMAPI
+
+Le modèle métier définit les tables, les relations et les permissions communes à toutes les installations. L’installation de démonstration charge le jeu de données de démonstration et configure son compte public. Chaque installation de production utilise le même code et le même modèle avec sa propre base ou son schéma dédié, ses comptes et ses données.
 
 ## Installation locale sous Ubuntu ou WSL2
 
@@ -74,6 +76,6 @@ Conserver ensemble la sauvegarde SQL, le volume média, le fichier d’environne
 - `CREATE DATABASE` s’exécute hors transaction. Une interruption entre la demande de création et l’enregistrement du marqueur demande une vérification DBA. Le script conserve la cible et l’état de reprise. Si une base ou des rôles homonymes appartiennent à un autre déploiement, choisir une nouvelle destination dans un clone distinct.
 - Le mécanisme est prévu pour une démonstration locale. L’origine HTTP est liée à la boucle locale. L’exposition publique et les mises à niveau SQL relèvent de leurs procédures d’exploitation.
 
-Les recettes `bash tests/model/qualify_local_deploy.sh socket` et `bash tests/model/qualify_local_deploy.sh tcp` installent Montagny avec un client déjà connecté à une base tierce. Elles contrôlent ses droits, sa session et ses données jusqu’au retour arrière.
+Les recettes `bash tests/model/qualify_local_deploy.sh socket` et `bash tests/model/qualify_local_deploy.sh tcp` installent la démonstration GEMAPI avec un client déjà connecté à une base tierce. Elles contrôlent ses droits, sa session et ses données jusqu’au retour arrière.
 
-Le test `python3 tests/model/test_install_demo.py` construit son propre cluster avec TLS, qualifie SCRAM, les effectifs Montagny, la réexécution et l’isolation d’une base tierce témoin. Il vérifie que le compte prérempli peut créer, modifier et supprimer un système d’endiguement et contrôle l’absence de privilèges d’administration. La recette Docker et les résultats propres au poste sont consignés dans `audits/`. La [reconstruction de référence](../demo/README.md) reste disponible pour les installations SQL locales et QGIS.
+Le test `python3 tests/model/test_install_demo.py` construit son propre cluster avec TLS, qualifie SCRAM, les effectifs du jeu de données de démonstration, la réexécution et l’isolation d’une base tierce témoin. Il vérifie que le compte prérempli peut créer, modifier et supprimer un système d’endiguement et contrôle l’absence de privilèges d’administration. La recette Docker et les résultats propres au poste sont consignés dans `audits/`. La [reconstruction de référence](../demo/README.md) reste disponible pour les installations SQL locales et QGIS.

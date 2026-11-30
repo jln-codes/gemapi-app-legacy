@@ -6,7 +6,7 @@ Les opérations suivantes exigent le cookie HTTP de la session, son contexte `X-
 
 | Opération | Entrée et résultat |
 | --- | --- |
-| GET `/api/base-summary` | `effectifs` contient les 19 familles, plus `desordres_actifs` et `desordres_archives`. Chaque compteur part de la table racine. `crs.srid` et `crs.label` identifient le CRS métier installé. Le jeu de Montagny utilise EPSG:2154 et la démonstration antérieure des Hauts-de-France EPSG:3950. |
+| GET `/api/base-summary` | `effectifs` contient les 19 familles, plus `desordres_actifs` et `desordres_archives`. Chaque compteur part de la table racine. `crs.srid` et `crs.label` identifient le CRS métier installé. Le jeu de données de démonstration actuel utilise EPSG:2154 et la démonstration antérieure des Hauts-de-France EPSG:3950. |
 | GET `/api/data/view-catalog` | Racines groupées, projection initiale Désordres et descripteurs des champs et familles compatibles. |
 | POST `/api/data/view-query` | `root`, liste ordonnée `fields[{table, field}]` (1–100), `offset`, `page_size` (1–2 000). Base charge 100 lignes à la fois. Réponse avec colonnes, identités, valeurs, total filtré, offset et indicateur de suite. Une identité par ligne, y compris en présence de N:N. |
 | POST `/api/data/export-csv` | Définition du tableau et éventuels `selected_ids`. UTF-8 avec BOM, séparateur point-virgule, première colonne UUID, puis les colonnes choisies. Protection des champs texte interprétables comme formules. |

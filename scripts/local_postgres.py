@@ -345,8 +345,8 @@ def prepare(root, private, selection, approved, private_cluster):
         owner = pwd.getpwuid(row["owneruid"]).pw_name
         state.update(version=row["version"], cluster=f"{row['version']}/{row['cluster']}", socket=row["socketdir"],
                      owner=owner, admin=owner, port=int(row["port"]))
-    confirm(approved, "Préparer un cluster PostgreSQL natif privé pour Montagny ?"
-            if private_cluster else f"Préparer le login de Montagny et son HBA dans {state['cluster']} "
+    confirm(approved, "Préparer un cluster PostgreSQL natif privé pour la démonstration GEMAPI ?"
+            if private_cluster else f"Préparer le compte public de démonstration et ses règles HBA dans {state['cluster']} "
             "si le socket est accessible, ou créer un cluster privé TLS sur ce poste ?")
     transport, network = probe(root, state, private_cluster)
     print(f"{system}, Docker {'Desktop' if desktop else 'Engine'}, transport {transport}.")

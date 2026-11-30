@@ -17,7 +17,7 @@ def photo_files(source):
     if not files or any(
         item.is_symlink() or not item.is_file() or item.suffix != ".jpg" for item in files
     ):
-        raise ValueError("Le répertoire des photographies Montagny est incomplet ou invalide.")
+        raise ValueError("Le répertoire des photographies de démonstration est incomplet ou invalide.")
     return files
 
 
@@ -36,7 +36,7 @@ def install_photos(source, destination, *, seed):
         elif not matches(original, copy):
             raise ValueError(f"Photographie différente dans le volume : {original.name}")
     if missing and not seed:
-        raise ValueError(f"{len(missing)} photographies Montagny manquent dans le volume.")
+        raise ValueError(f"{len(missing)} photographies de démonstration manquent dans le volume.")
     if missing:
         destination.mkdir(mode=0o700, exist_ok=True)
     for original in missing:
@@ -79,7 +79,7 @@ def check_container(marker, patrimoine, *, seed):
             ("photos/" + photo_files(source)[0].name,),
         ).fetchall()
         if not sample_ids:
-            raise ValueError("La photographie témoin manque dans le SQL de Montagny.")
+            raise ValueError("La photographie témoin manque dans la base de démonstration.")
     install_photos(source, Path(os.environ["MEDIA_ROOT"]) / "photos", seed=seed)
     print(sample_ids[0][0])
 

@@ -8,7 +8,7 @@ Les commandes d’installation, de diagnostic météo et de capture des formulai
 
 ## Démarrer sur la machine locale
 
-Pour installer Montagny avec son compte public, ses données et ses photos,
+Pour installer la démonstration GEMAPI avec son compte public, ses données et ses photos,
 lancer `bash scripts/install-demo.sh` sous Ubuntu ou WSL2. [Préparation locale et parcours DBA distant](docs/GEMAPI-DEPLOY.md)
 Il configure et vérifie la pile Compose sur la boucle locale.
 
