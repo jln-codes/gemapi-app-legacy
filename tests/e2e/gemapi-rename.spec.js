@@ -4,14 +4,15 @@ const path = require("node:path");
 test("mise à jour sur la même origine avec coffre, photo, intention, préférences et tuile", async ({page}) => {
   const previous = process.env.GEMAPI_TEST_PREVIOUS_FRONTEND;
   test.skip(!previous, "Indiquer le frontend de la version de départ pour la recette inter-version.");
-  const scripts = ["local-projection.js", "field-vault.js", "offline-basemap-store.js"];
+  const scripts = ["local-projection.js", "field-vault.js", "offline-basemap-store.js",
+    "pwa-settings.js", "heritage-selection-sync.js"];
   await page.route("**/recette-renommage", route => route.fulfill({contentType:"text/html",body:"<!doctype html><title>Recette locale</title>"}));
   await page.goto("/recette-renommage");
   for (const script of scripts) await page.addScriptTag({path:path.join(previous,"js",script)});
   const id = "00000000-0000-4000-8000-000000000100";
   const code = await page.evaluate(async id => {
-    localStorage.setItem("digues-app:heritage-selection-sync-enabled","false");
-    localStorage.setItem("digues:pwa-map-settings:v1",JSON.stringify({tracking:{distanceMeters:17}}));
+    HeritageSelectionSync.writePreference(false);
+    PwaMapSettings.saveSettings({tracking:{distanceMeters:17}});
     const code = FieldVault.newCode();
     const vault = await FieldVault.open(code,{format:1,intentions:[]});
     await vault.update(data => data.intentions.push("observation à transmettre"),
@@ -28,7 +29,7 @@ test("mise à jour sur la même origine avec coffre, photo, intention, préfére
     return code;
   },id);
   await page.reload();
-  for (const script of ["storage-names.js", ...scripts, "pwa-settings.js", "heritage-selection-sync.js"])
+  for (const script of ["storage-names.js", ...scripts])
     await page.addScriptTag({url:"/static/js/"+script});
   const result = await page.evaluate(async ({code,id}) => {
     const vault = await FieldVault.open(code);
