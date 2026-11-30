@@ -155,9 +155,17 @@ La future démonstration publique sera modifiable. Conditionner son ouverture à
 
 **Arrêt et décision humaine.** Tout effet sur un environnement permanent, toute publication et la mise en service demandent une autorisation visant cet environnement. Un échec d’intégrité, de confidentialité, de reprise ou de restauration suspend la diffusion. Les données historiques réelles relèvent d’un chantier externe ultérieur à la qualification de la webapp.
 
-### GEMAPI-DEPLOY-01 — Construire et publier les images Docker (chantier futur)
+### GEMAPI-DEPLOY-01 — Automatiser l’installation de la démonstration
 
-Après autorisation, automatiser la construction des images applicatives avec GitHub Actions et leur publication sur GitHub Container Registry (GHCR). Pour chaque version, associer les digests publiés à la révision source afin que les déploiements locaux et distants puissent récupérer exactement les images qualifiées. Les paramètres de connexion PostgreSQL sont fournis au déploiement. DEPLOY-01 reprendra la recette sur une machine PostgreSQL jetable physiquement distante avec les mêmes images que la recette locale, empreintes consignées. Mesurer les délais réels de connexion, d’admission et de détection de coupure.
+L’installateur prépare explicitement la base Montagny sur PostgreSQL/PostGIS indépendant, les permissions SQL, le compte public Consultation, les médias, la configuration Compose et les identifiants PWA. La recette couvre la connexion individuelle TLS/SCRAM depuis Docker, le préremplissage et les lectures protégées, ainsi que la préservation de la base et des médias lors des redémarrages. [Parcours d’installation](GEMAPI-DEPLOY.md)
+
+### GEMAPI-DEPLOY-02 — Préparer PostgreSQL sur le poste local
+
+La préparation autorisée sélectionne le cluster Ubuntu, qualifie le socket Docker ou prépare une instance native TLS dédiée, sauvegarde le HBA et fournit son retour arrière. [Installation locale et parcours DBA](GEMAPI-DEPLOY.md)
+
+### Construction et publication des images Docker (chantier futur)
+
+Après autorisation, automatiser la construction des images applicatives avec GitHub Actions et leur publication sur GitHub Container Registry (GHCR). Pour chaque version, associer les digests publiés à la révision source afin que les déploiements locaux et distants puissent récupérer exactement les images qualifiées. Les paramètres de connexion PostgreSQL sont fournis au déploiement. Reprendre la recette sur une machine PostgreSQL jetable physiquement distante avec les mêmes images que la recette locale, empreintes consignées. Mesurer les délais réels de connexion, d’admission et de détection de coupure.
 
 ## Intégration de l’interface et des projections
 

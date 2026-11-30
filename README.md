@@ -6,6 +6,10 @@ reste fermé jusqu’à la qualification de chaque opération métier.
 
 ## Démarrer sur la machine locale
 
+Pour installer Montagny avec son compte public, ses données et ses photos,
+lancer `bash scripts/install-demo.sh` sous Ubuntu ou WSL2. [Préparation locale et parcours DBA distant](docs/GEMAPI-DEPLOY.md)
+Il configure et vérifie la pile Compose sur la boucle locale.
+
 ```sh
 docker compose up --build
 ```
