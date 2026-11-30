@@ -4,6 +4,8 @@ Socle FastAPI, Leaflet et MapLibre Native pour Carte et Base. Les fonds publics
 restent accessibles. L’accès aux données, aux médias et aux outils protégés
 reste fermé jusqu’à la qualification de chaque opération métier.
 
+Les commandes d’installation, de diagnostic météo et de capture des formulaires sont regroupées dans le [catalogue des scripts](scripts/README.md).
+
 ## Démarrer sur la machine locale
 
 Pour installer Montagny avec son compte public, ses données et ses photos,
