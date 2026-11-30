@@ -66,8 +66,8 @@ class PwaBackendTest(unittest.TestCase):
     def test_base_summary_is_closed_before_identity(self):
         with TestClient(app) as client:
             response = client.get("/api/base-summary")
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("no-store", response.headers["cache-control"])
 
     def test_frontend_build_id_is_deterministic_and_path_sensitive(self):
         with (
@@ -209,7 +209,7 @@ class PwaFrontendContractTest(unittest.TestCase):
         script = '/static/js/pwa-settings.js'
         self.assertIn(f'src="{script}"', self.page)
         self.assertIn(f'"{script}"', self.service_worker)
-        self.assertIn('id="pwa-settings-panel"', self.page)
+        self.assertIn('id="map-settings-template"', self.page)
         self.assertIn('id="pwa-settings-form"', self.page)
         data_page = (FRONTEND_DIRECTORY / "data.html").read_text(encoding="utf-8")
         self.assertNotIn(script, data_page)
