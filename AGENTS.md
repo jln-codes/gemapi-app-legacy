@@ -38,6 +38,7 @@
 
 ## Conception et qualification
 
+- Avant de développer un outil technique, consulter le [catalogue des scripts](scripts/README.md). Réutiliser et adapter les scripts existants en priorité. Conserver les scripts réutilisables dans `scripts/` et actualiser le catalogue à chaque ajout, suppression ou modification significative. Conserver les résultats générés dans `audits/`, hors suivi Git.
 - Réserver `audits/` aux livrables locaux. Y conserver les rapports de chantier, captures, inventaires, diagnostics, journaux et résultats générés. Exclure intégralement ce répertoire du suivi Git et proscrire l’ajout forcé. Avant chaque commit, examiner explicitement le contenu de l’index. Versionner les tests automatisés, les sources, les migrations SQL, la documentation technique pérenne et la feuille de route.
 
 - Suivre l’ordre et les critères du chantier autorisé dans la [feuille de route](docs/GEMAPI-ROADMAP.md). L’[audit de départ](audits/GEMAPI-INIT-00.md) décrit la révision examinée et les composants A à E. Reprendre les mécanismes existants, adapter les dépendances techniques, différer les règles métier en attente de décision.
