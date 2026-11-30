@@ -449,7 +449,7 @@
       return libraryLoads.get(url);
     }
     async function loadLidarLibraries() {
-      await Promise.all([loadLibrary("/static/vendor/proj4/proj4.js"), loadLibrary("/static/vendor/geotiff/geotiff.js")]);
+      if (!window.GeoTIFF) await loadLibrary("/static/vendor/geotiff/geotiff.js");
       return {proj4:window.proj4, geotiff:window.GeoTIFF};
     }
     function startLidar(owner) {
