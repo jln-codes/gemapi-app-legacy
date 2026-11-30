@@ -6,6 +6,8 @@ connexion doit résoudre l'autorisation et la base avant l'appel.
 
 from __future__ import annotations
 
+import os
+
 import json
 import math
 from time import perf_counter_ns
@@ -115,7 +117,7 @@ def _union_buffers(connection, projected, radius_m):
 
 
 def calculate_lidar_masks(connection, *, systeme_ids=(), amenagement_ids=(),
-                          timings_out: dict | None = None, radius_m: float = RADIUS_M) -> dict:
+                          timings_out: dict | None = None, radius_m: float = RADIUS_M, schema=None) -> dict:
     """Calcule les masques SE/AH dans un seul snapshot métier borné.
 
 `connection` est une connexion métier autorisée, inactive et dédiée à l'appel.
@@ -127,13 +129,19 @@ partiel. Les géométries sources ne sont jamais modifiées.
     if type(radius_m) not in (int, float) or not 5 <= radius_m <= 100:
         raise ValueError("Le rayon LiDAR doit être compris entre 5 et 100 mètres.")
     systemes, amenagements = _selection(systeme_ids, amenagement_ids)
-    if connection.info.transaction_status != TransactionStatus.IDLE:
-        raise ValueError("Le calcul requiert une connexion hors transaction.")
+    schema = schema if schema is not None else os.getenv("DATABASE_SCHEMA", "gemapi")
+    idle = connection.info.transaction_status == TransactionStatus.IDLE
     started = perf_counter_ns()
     with connection.transaction():
-        connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        stored_crs = read_business_crs(connection)
-        source = read_lidar_mask_sources(connection, systeme_ids=systemes,
+        if idle:
+            connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        else:
+            isolation, read_only = connection.execute(
+                "SELECT current_setting('transaction_isolation'), current_setting('transaction_read_only')").fetchone()
+            if isolation not in ("repeatable read", "serializable") or read_only != "on":
+                raise ValueError("Un snapshot cohérent en lecture seule est requis.")
+        stored_crs = read_business_crs(connection, schema)
+        source = read_lidar_mask_sources(connection, schema=schema, systeme_ids=systemes,
                                          amenagement_ids=amenagements)
         read_done = perf_counter_ns()
         by_mask = {(kind, identifier): {} for kind, identifiers in

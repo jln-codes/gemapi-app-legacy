@@ -428,6 +428,22 @@
       }
     });
 
+    let relief;
+    function startLidar(owner) {
+      const runtime = {
+        context: {key:owner}, isActive: () => context === owner, can: action => action === "business.read",
+        async fetch(url, options = {}) {
+          if (context !== owner) throw new DOMException("Session terminée", "AbortError");
+          const response = await fetch(url, {...options, cache:"no-store", credentials:"same-origin",
+            headers:{...options.headers,"X-Gemapi-Context":owner,"X-Gemapi-CSRF":"1"}});
+          if (context !== owner || options.signal?.aborted) throw new DOMException("Session terminée", "AbortError");
+          if (response.status === 401) dispatchEvent(new Event("gemapi:access-lost"));
+          return response;
+        },
+      };
+      return LidarMap.create({map, L, proj4:window.proj4, geotiff:window.GeoTIFF, core:LidarPrototypeCore,
+        canvas:LidarCanvas, runtime, storage:null, getPatrimoine: ({signal}) => read("/api/lidar/emprises",signal)});
+    }
     function reset() {
       clearHydro();
       hydroToggle.checked = false;
@@ -436,10 +452,12 @@
       group.hidden = !context;
     }
     addEventListener("gemapi:session", event => {
+      relief?.dispose();
       context = event.detail?.context;
+      relief = context ? startLidar(context) : null;
       reset();
     });
-    addEventListener("gemapi:territoire-service", reset);
+    addEventListener("gemapi:territoire-service", () => { reset(); relief?.invalidatePatrimoine(); });
   }
   window.EnvironmentMap = {attach};
 })();

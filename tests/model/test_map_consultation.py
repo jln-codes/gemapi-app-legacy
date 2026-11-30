@@ -17,6 +17,7 @@ import psycopg
 from psycopg import sql
 from fastapi.testclient import TestClient
 from gemapi_webapp.app import create_app
+from gemapi_webapp.lidar_routes import OPEN_LIDAR
 from gemapi_webapp.environment_routes import OPEN_ENVIRONMENT
 from gemapi_webapp.edit_routes import OPEN_WRITES
 from gemapi_webapp.base_routes import OPEN_BASE
@@ -210,7 +211,7 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
         self.assertFalse(OPEN_HISTORICAL & OPEN_BASE)
         self.assertLessEqual(OPEN_HISTORICAL | OPEN_BASE, PROTECTED_ROUTES.keys())
         with self.login("lecture") as c:
-            for method, template in PROTECTED_ROUTES.keys() - OPEN_HISTORICAL - OPEN_BASE - OPEN_WRITES - OPEN_ENVIRONMENT:
+            for method, template in PROTECTED_ROUTES.keys() - OPEN_HISTORICAL - OPEN_BASE - OPEN_WRITES - OPEN_ENVIRONMENT - OPEN_LIDAR:
                 path = re.sub(r"\{[^}]+\}", str(uuid4()), template)
                 self.assertEqual(c.request(method, path).status_code, 403, (method, path))
             for path in (

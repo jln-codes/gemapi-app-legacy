@@ -23,39 +23,40 @@ _GEOMETRY_TABLES = {
 }
 
 
-def read_lidar_mask_sources(connection, *, systeme_ids: tuple[UUID, ...],
-                            amenagement_ids: tuple[UUID, ...]) -> dict:
-    """Lit les liens et formes canoniques pour LIDAR_MASK_V1, dans le snapshot appelant.
+def lidar_sources(schema):
+    return sql.SQL("""
+        SELECT 'SE' AS kind, d.systeme_endiguement_id AS parent, 'TRONCON' AS resource,
+               t.id, t.type_troncon_id AS subtype, t.valid, t.geometry AS geom
+        FROM {s}.troncons t JOIN {s}.digues d ON d.id=t.digue_id
+        UNION ALL
+        SELECT 'AH', ah_id, 'OUVRAGE', id, NULL, NULL, geom FROM {s}.ah_ouvrage
+        UNION ALL
+        SELECT 'AH', ah_id, 'ZONE_STOCKAGE', id, NULL, NULL, geom FROM {s}.ah_stockage
+    """).format(s=sql.Identifier(schema))
 
-    La relation SE est exclusivement systemes <- digues <- troncons ;
-    la relation AH est la FK directe des Tronçons et des Zones.
-    Aucune association inverse ni extension historique n'est suivie ici.
-    """
-    existing_systemes = {row[0] for row in connection.execute(
-        "SELECT id FROM public.systemes WHERE id=ANY(%s::uuid[])",
-        (list(systeme_ids),)).fetchall()}
-    existing_amenagements = {row[0] for row in connection.execute(
-        "SELECT id FROM public.amenagements_hydrauliques WHERE id=ANY(%s::uuid[])",
-        (list(amenagement_ids),)).fetchall()}
-    rows = connection.execute("""
-        SELECT 'SE', d.systeme_endiguement_id, 'TRONCON', t.id,
-               t.type_physique_id, t.valid, ST_AsEWKB(t.geometry)
-        FROM public.troncons t
-        JOIN public.digues d ON d.id=t.digue_id
-        WHERE d.systeme_endiguement_id=ANY(%s::uuid[])
-        UNION ALL
-        SELECT 'AH', t.amenagement_hydraulique_id, 'TRONCON', t.id,
-               t.type_physique_id, t.valid, ST_AsEWKB(t.geometry)
-        FROM public.troncons t
-        WHERE t.amenagement_hydraulique_id=ANY(%s::uuid[])
-        UNION ALL
-        SELECT 'AH', z.amenagement_hydraulique_id, 'ZONE_STOCKAGE', z.id,
-               NULL::text, z.valid, ST_AsEWKB(z.geometry)
-        FROM public.zones_stockage z
-        WHERE z.amenagement_hydraulique_id=ANY(%s::uuid[])
-        ORDER BY 1,2,3,4
-    """, (list(systeme_ids), list(amenagement_ids), list(amenagement_ids))).fetchall()
-    return {"systemes": existing_systemes, "amenagements": existing_amenagements,
+
+def lidar_extents(db):
+    query = sql.SQL("""
+        SELECT kind AS type, parent AS id, ARRAY[ST_XMin(box), ST_YMin(box), ST_XMax(box), ST_YMax(box)] AS bbox
+        FROM (SELECT kind, parent, ST_Extent(ST_Transform(geom,2154)) AS box
+              FROM ({sources}) AS src WHERE geom IS NOT NULL GROUP BY kind, parent) AS extents
+        ORDER BY kind, parent
+    """).format(sources=lidar_sources(db.schema_name))
+    return db.rows(query)
+
+
+def read_lidar_mask_sources(connection, *, schema, systeme_ids, amenagement_ids):
+    def parents(table, identifiers):
+        statement = sql.SQL("SELECT id FROM {} WHERE id=ANY(%s::uuid[])").format(sql.Identifier(schema, table))
+        return {row[0] for row in connection.execute(statement, (list(identifiers),))}
+
+    rows = connection.execute(sql.SQL("""
+        SELECT kind, parent, resource, id, subtype, valid, ST_AsEWKB(geom)
+        FROM ({sources}) AS src
+        WHERE (kind='SE' AND parent=ANY(%s::uuid[])) OR (kind='AH' AND parent=ANY(%s::uuid[]))
+        ORDER BY kind, parent, resource, id
+    """).format(sources=lidar_sources(schema)), (list(systeme_ids), list(amenagement_ids))).fetchall()
+    return {"systemes": parents("systemes", systeme_ids), "amenagements": parents("ah", amenagement_ids),
             "rows": rows}
 
 

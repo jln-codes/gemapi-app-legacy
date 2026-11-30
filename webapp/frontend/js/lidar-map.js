@@ -10,7 +10,12 @@
   const MAX_BLOCKS = 128, MAX_MEMORY_BYTES = 24 * 1024 * 1024;
   // Bounding boxes only preselect candidates. L2c remains the authority for
   // exact masks, contributors and read permissions; no spatial parent is inferred.
-  function visibleEnsembles({ hierarchy, geometries }, bbox, bufferM = 25) {
+  function visibleEnsembles(source, bbox, bufferM = 25) {
+    if (Array.isArray(source)) {
+      return source.filter(row => row.bbox[0] - bufferM <= bbox[2] && row.bbox[2] + bufferM >= bbox[0] &&
+        row.bbox[1] - bufferM <= bbox[3] && row.bbox[3] + bufferM >= bbox[1]).map(({type, id}) => ({type, id}));
+    }
+    const {hierarchy, geometries} = source;
     if (!Array.isArray(hierarchy?.systemes) || geometries?.version !== 1 ||
         geometries.crs?.srid !== 2154 || !Array.isArray(geometries.troncons) ||
         !Array.isArray(geometries.zones_stockage)) {
@@ -50,7 +55,7 @@
     offline = globalThis.OfflineRuntime, storage = globalThis.OfflineBasemapStore,
     documentObject = document, navigatorObject = navigator, onMetrics = () => {} }) {
     if (!map || !runtime?.context || !runtime.can("business.read") || !L || !proj4 ||
-        !geotiff || !core || !canvas || !storage?.createLidarStore || typeof getPatrimoine !== "function") {
+        !geotiff || !core || !canvas || (storage && !storage.createLidarStore) || typeof getPatrimoine !== "function") {
       throw new Error("Contexte cartographique LiDAR indisponible.");
     }
     const $ = id => documentObject.getElementById(id);
@@ -58,7 +63,7 @@
     const status = $("lidar-status"), rangeOutput = $("lidar-range");
     if (!widget || !toggle || !controls) throw new Error("Légende LiDAR absente.");
     canvas.defineProjection(proj4);
-    const store = storage.createLidarStore({ core });
+    const store = storage?.createLidarStore({ core });
     const contextKey = runtime.context.key;
     let patrimoine = null;
     const state = { enabled: false, selection: [], memory: new Map(), current: new Map(),
@@ -119,7 +124,7 @@
     }
     async function planView(body, token, signal) {
       if (knownOffline()) {
-        const local = await store.findPlan(contextKey, null, body.vue.bbox, body.vue.level);
+        const local = await store?.findPlan(contextKey, null, body.vue.bbox, body.vue.level);
         current(token);
         if (!local) return null;
         state.selection = local.ensembles.map(({ type, id }) => ({ type, id }));
@@ -136,13 +141,13 @@
       core.validatePlan(plan);
       if (plan.policy_version !== body.policy_version || !Number.isSafeInteger(plan.buffer_m) || plan.buffer_m < 5 || plan.buffer_m > 100)
         throw new Error('Révision du plan LiDAR incompatible.');
-      try { await store.putPlan(contextKey, state.selection, body.vue.bbox, plan); }
+      try { await store?.putPlan(contextKey, state.selection, body.vue.bbox, plan); }
       catch (error) { say(`Plan local non conservé : ${error.message}`, true); }
       return plan;
     }
     async function readBlock(block, body, token, signal) {
       let local = null;
-      try { local = await store.getBlock(contextKey, block); }
+      try { local = await store?.getBlock(contextKey, block); }
       catch (error) { say(`Stockage local indisponible : ${error.message}`, true); }
       current(token);
       if (local) {
@@ -153,7 +158,7 @@
           state.metrics.cache.LOCAL++;
           return { status: local.status, decoded };
         } catch (_) {
-          await store.dropBlock(contextKey, block);
+          await store?.dropBlock(contextKey, block);
           if (knownOffline()) return { status: "MISSING" };
         }
       }
@@ -162,7 +167,7 @@
         bloc: { id: block.id, ix: block.ix, iy: block.iy } }, signal);
       current(token);
       if (response.status === 204 && response.headers.get("X-Lidar-Status") === "NO_COVERAGE") {
-        try { await store.putBlock(contextKey, block, null, "NO_COVERAGE"); } catch (_) { /* local best effort */ }
+        try { await store?.putBlock(contextKey, block, null, "NO_COVERAGE"); } catch (_) { /* local best effort */ }
         return { status: "NO_COVERAGE" };
       }
       const dataStatus = response.headers.get("X-Lidar-Status");
@@ -177,7 +182,7 @@
       const decoded = await core.decodeBlock(bytes, block, geotiff);
       state.metrics.decodeMs += performance.now() - start;
       current(token);
-      try { await store.putBlock(contextKey, block, bytes, dataStatus); }
+      try { await store?.putBlock(contextKey, block, bytes, dataStatus); }
       catch (error) { say(`Bloc affiché mais non conservé localement : ${error.message}`, true); }
       const origin = response.headers.get("X-Cache");
       if (Object.hasOwn(state.metrics.cache, origin)) state.metrics.cache[origin]++;
@@ -188,6 +193,7 @@
       if (!state.enabled) return;
       clear();
       state.selection = [];
+      if (knownOffline() && !store) { say("Le relief nécessite une connexion active."); return; }
       const token = state.generation, controller = new AbortController();
       state.controller = controller;
       const started = performance.now();
@@ -287,7 +293,7 @@
         }
         current(token);
         state.metrics.totalMs = performance.now() - started;
-        const completeness = await store.inspectPlan(contextKey, plan)
+        const completeness = !store ? {ready: true} : await store.inspectPlan(contextKey, plan)
           .catch(() => ({ ready: false }));
         const partial = missing || failures || !completeness.ready || plan.partialView;
         say(partial ? `${failures ? "Erreur de chargement ; " : ""}${state.metrics.loaded}/${plan.blocks.length} bloc(s) affiché(s) ; cache local incomplet${
@@ -295,7 +301,7 @@
           noCoverage === plan.blocks.length ? "Absence de couverture IGN dans cette vue." :
             noData === plan.blocks.length || !state.range ? "Blocs reçus, sans altitude utile dans cette vue." :
             anomaly.length ? `Relief affiché ; ${anomaly.length} ensemble(s) en anomalie.` :
-              `${state.metrics.loaded} bloc(s) LiDAR affiché(s) ; disponibles localement.`,
+              `${state.metrics.loaded} bloc(s) LiDAR affiché(s) ; affichage terminé.`,
         Boolean(failures || anomaly.length));
         emit();
       } catch (error) {
@@ -328,14 +334,15 @@
       controls.hidden = false;
       invalidatePatrimoine();
     }
+    const listeners = new AbortController();
     toggle.addEventListener("change", () => {
       if (toggle.checked) activate(); else { controls.hidden = true; deactivate(); }
-    });
+    }, {signal: listeners.signal});
     $("lidar-opacity").addEventListener("input", () => {
       const value = Number($("lidar-opacity").value);
       $("lidar-opacity-label").value = `${value} %`;
       if (state.overlay) state.overlay.canvas.style.opacity = String(value / 100);
-    });
+    }, {signal: listeners.signal});
     map.on("movestart zoomstart", cancel);
     map.on("moveend zoomend resize", schedule);
     const onNetwork = () => { if (state.enabled) invalidatePatrimoine(); };
@@ -344,6 +351,8 @@
     globalThis.addEventListener("offline", onNetwork);
     function dispose() {
       if (state.disposed) return;
+      listeners.abort();
+      toggle.checked = false; controls.hidden = true; widget.hidden = true;
       deactivate(); state.disposed = true;
       map.off("movestart zoomstart", cancel);
       map.off("moveend zoomend resize", schedule);
@@ -351,8 +360,8 @@
       globalThis.removeEventListener("online", onNetwork);
       globalThis.removeEventListener("offline", onNetwork);
     }
-    globalThis.addEventListener("gemapi-dev:context-closed", dispose, { once: true });
-    globalThis.addEventListener("pagehide", dispose, { once: true });
+    globalThis.addEventListener("gemapi-dev:context-closed", dispose, { once: true, signal: listeners.signal });
+    globalThis.addEventListener("pagehide", dispose, { once: true, signal: listeners.signal });
     widget.hidden = false;
     return { state, invalidatePatrimoine, schedule, dispose };
   }

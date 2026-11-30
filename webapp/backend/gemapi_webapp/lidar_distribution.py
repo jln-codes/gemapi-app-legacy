@@ -15,7 +15,6 @@ from fastapi import HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from starlette.concurrency import run_in_threadpool
 
-from .database import open_read_connection
 from .lidar_masks import calculate_lidar_masks, MAX_ENSEMBLES
 from .lidar_masks_http import LidarEnsemble
 
@@ -80,37 +79,37 @@ async def read_lidar_distribution_request(request: Request, model):
         raise HTTPException(422, 'Demande LiDAR invalide.') from None
 
 
-def _authorized_masks(selection, radius_m):
-    with open_read_connection() as connection:
-        result = calculate_lidar_masks(
-            connection, radius_m=radius_m,
-            systeme_ids=[row.id for row in selection.ensembles if row.type == 'SE'],
-            amenagement_ids=[row.id for row in selection.ensembles if row.type == 'AH'],
-        )
-        if any(any(item['code'] == 'ENSEMBLE_INTROUVABLE' for item in mask['diagnostics'])
-               for mask in result['masks']):
-            raise HTTPException(404, 'Ensemble introuvable dans cette base.')
-        ready = [json.dumps(mask['geometry'], separators=(',', ':'))
-                 for mask in result['masks'] if mask['status'] == 'READY']
-        if ready:
-            try:
-                shape, valid, empty, kind = connection.execute('''
-                    WITH parts AS (
-                        SELECT ST_SetSRID(ST_GeomFromGeoJSON(value), 2154) AS geom
-                        FROM unnest(%s::text[]) AS value
-                    ), dissolved AS (
-                        SELECT ST_Multi(ST_UnaryUnion(ST_Collect(geom))) AS geom FROM parts
-                    )
-                    SELECT ST_AsGeoJSON(geom)::jsonb, ST_IsValid(geom), ST_IsEmpty(geom),
-                           GeometryType(geom) FROM dissolved
-                ''', (ready,)).fetchone()
-            except psycopg.Error as exc:
-                raise HTTPException(503, 'Union des masques LiDAR indisponible.') from exc
-            if not valid or empty or kind != 'MULTIPOLYGON' or not isinstance(shape, dict):
-                raise HTTPException(503, 'Union des masques LiDAR indisponible.')
-            coverage = {'status': 'READY', 'geometry': shape}
-        else:
-            coverage = {'status': 'EMPTY', 'geometry': None}
+def authorized_masks(db, selection, radius_m):
+    connection = db.db
+    result = calculate_lidar_masks(
+        connection, schema=db.schema_name, radius_m=radius_m,
+        systeme_ids=[row.id for row in selection.ensembles if row.type == 'SE'],
+        amenagement_ids=[row.id for row in selection.ensembles if row.type == 'AH'],
+    )
+    if any(any(item['code'] == 'ENSEMBLE_INTROUVABLE' for item in mask['diagnostics'])
+           for mask in result['masks']):
+        raise HTTPException(404, 'Ensemble introuvable dans cette base.')
+    ready = [json.dumps(mask['geometry'], separators=(',', ':'))
+             for mask in result['masks'] if mask['status'] == 'READY']
+    if ready:
+        try:
+            shape, valid, empty, kind = connection.execute('''
+                WITH parts AS (
+                    SELECT ST_SetSRID(ST_GeomFromGeoJSON(value), 2154) AS geom
+                    FROM unnest(%s::text[]) AS value
+                ), dissolved AS (
+                    SELECT ST_Multi(ST_UnaryUnion(ST_Collect(geom))) AS geom FROM parts
+                )
+                SELECT ST_AsGeoJSON(geom)::jsonb, ST_IsValid(geom), ST_IsEmpty(geom),
+                       GeometryType(geom) FROM dissolved
+            ''', (ready,)).fetchone()
+        except psycopg.Error as exc:
+            raise HTTPException(503, 'Union des masques LiDAR indisponible.') from exc
+        if not valid or empty or kind != 'MULTIPOLYGON' or not isinstance(shape, dict):
+            raise HTTPException(503, 'Union des masques LiDAR indisponible.')
+        coverage = {'status': 'READY', 'geometry': shape}
+    else:
+        coverage = {'status': 'EMPTY', 'geometry': None}
     return result, {'version': result['version'], 'crs': result['crs'],
                     'masks': [coverage]}
 
@@ -169,7 +168,7 @@ async def _call_while_connected(request, path, body, *, max_bytes):
             await asyncio.gather(task, return_exceptions=True)
 
 
-async def _prepared(request, selection, current_policy):
+async def _prepared(request, selection, current_policy, resolve):
     _internal_settings()  # The product remains disabled before any spatial work.
     try:
         await asyncio.wait_for(_WORK_SLOTS.acquire(), timeout=0.05)
@@ -179,7 +178,7 @@ async def _prepared(request, selection, current_policy):
         policy = await run_in_threadpool(current_policy)
         if selection.policy_version != policy['policy_version']:
             raise HTTPException(409, 'Buffer LiDAR modifié ; recalculer le plan.')
-        masks, coverage = await run_in_threadpool(_authorized_masks, selection, policy['buffer_m'])
+        masks, coverage = await run_in_threadpool(resolve, selection, policy['buffer_m'])
         if await request.is_disconnected():
             raise HTTPException(408, 'Demande LiDAR annulée.')
         return masks, coverage, policy
@@ -188,8 +187,8 @@ async def _prepared(request, selection, current_policy):
         raise
 
 
-async def lidar_plan_response(request, selection, *, current_policy, revalidate_access):
-    masks, coverage, policy = await _prepared(request, selection, current_policy)
+async def lidar_plan_response(request, selection, *, current_policy, resolve):
+    masks, coverage, policy = await _prepared(request, selection, current_policy, resolve)
     try:
         code, _headers, payload = await _call_while_connected(request, '/internal/lidar/v1/plan',
             {'masks': coverage, 'view': selection.vue.model_dump()},
@@ -197,7 +196,9 @@ async def lidar_plan_response(request, selection, *, current_policy, revalidate_
         if code != 200:
             raise HTTPException(413 if code == 413 else 503, 'Planification LiDAR indisponible.')
         plan = json.loads(payload)
-        await run_in_threadpool(revalidate_access)
+        fresh_masks, fresh_coverage = await run_in_threadpool(resolve, selection, policy['buffer_m'])
+        if fresh_masks != masks or fresh_coverage != coverage:
+            raise HTTPException(409, 'Le patrimoine a changé pendant la demande LiDAR.')
         await run_in_threadpool(_check_policy, current_policy, policy['policy_version'])
         plan['buffer_m'] = policy['buffer_m']
         plan['policy_version'] = policy['policy_version']
@@ -213,13 +214,15 @@ async def lidar_plan_response(request, selection, *, current_policy, revalidate_
         _WORK_SLOTS.release()
 
 
-async def lidar_block_response(request, selection, *, current_policy, revalidate_access):
-    masks, coverage, policy = await _prepared(request, selection, current_policy)
+async def lidar_block_response(request, selection, *, current_policy, resolve):
+    masks, coverage, policy = await _prepared(request, selection, current_policy, resolve)
     try:
         code, headers, payload = await _call_while_connected(request, '/internal/lidar/v1/block',
             {'masks': coverage, 'view': selection.vue.model_dump(),
              'block': selection.bloc.model_dump()}, max_bytes=MAX_TIFF_BYTES)
-        await run_in_threadpool(revalidate_access)
+        fresh_masks, fresh_coverage = await run_in_threadpool(resolve, selection, policy['buffer_m'])
+        if fresh_masks != masks or fresh_coverage != coverage:
+            raise HTTPException(409, 'Le patrimoine a changé pendant la demande LiDAR.')
         await run_in_threadpool(_check_policy, current_policy, policy['policy_version'])
         if code == 404:
             raise HTTPException(404, 'Bloc absent du plan courant.')

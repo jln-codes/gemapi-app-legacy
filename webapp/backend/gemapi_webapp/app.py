@@ -1,6 +1,8 @@
 """Entrée FastAPI du socle gemapi.dev."""
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+import httpx
 import hashlib
 import os
 from pathlib import Path
@@ -9,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from .lidar_routes import OPEN_LIDAR, register_lidar_routes
 from .environment_routes import OPEN_ENVIRONMENT, register_environment_routes
 from .edit_routes import OPEN_WRITES, register_edit_routes
 from .base_routes import OPEN_BASE, register_base_routes
@@ -47,7 +50,13 @@ BUILD_ID = calculate_frontend_build_id(FRONTEND_DIRECTORY)
 
 def create_app() -> FastAPI:
     auth = Authentication()
-    application = FastAPI(title="gemapi.dev", version=APP_VERSION, lifespan=auth.lifespan)
+    @asynccontextmanager
+    async def lifespan(app):
+        async with auth.lifespan(app), httpx.AsyncClient(timeout=45, trust_env=False, follow_redirects=False) as client:
+            app.state.lidar_http_client = client
+            yield
+
+    application = FastAPI(title="gemapi.dev", version=APP_VERSION, lifespan=lifespan)
     auth.register(application)
 
     @application.get("/", include_in_schema=False)
@@ -104,7 +113,8 @@ def create_app() -> FastAPI:
     def health():
         return {"status": "ok"}
 
-    register_closed_routes(application, OPEN_HISTORICAL | OPEN_BASE | OPEN_WRITES | OPEN_ENVIRONMENT)
+    register_closed_routes(application, OPEN_HISTORICAL | OPEN_BASE | OPEN_WRITES | OPEN_ENVIRONMENT | OPEN_LIDAR)
+    register_lidar_routes(application, auth)
     register_environment_routes(application, auth)
     read = register_map_routes(application, auth)
     register_base_routes(application, read, auth.same_origin)

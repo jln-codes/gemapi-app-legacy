@@ -54,12 +54,12 @@ async def read_lidar_mask_request(request: Request) -> LidarMaskRequest:
         raise HTTPException(422, "Sélection de masques invalide.") from None
 
 
-def lidar_mask_response(connection, selection: LidarMaskRequest, radius_m=25) -> Response:
+def lidar_mask_response(connection, selection: LidarMaskRequest, radius_m=25, *, schema=None) -> Response:
     """Une seule invocation L1a et donc un seul snapshot pour toute la sélection."""
     systeme_ids = [item.id for item in selection.ensembles if item.type == "SE"]
     amenagement_ids = [item.id for item in selection.ensembles if item.type == "AH"]
     result = calculate_lidar_masks(connection, systeme_ids=systeme_ids,
-                                   amenagement_ids=amenagement_ids, radius_m=radius_m)
+                                   amenagement_ids=amenagement_ids, radius_m=radius_m, schema=schema)
     if any(any(diagnostic["code"] == "ENSEMBLE_INTROUVABLE"
                for diagnostic in mask["diagnostics"]) for mask in result["masks"]):
         raise HTTPException(404, "Ensemble introuvable dans cette base.")
