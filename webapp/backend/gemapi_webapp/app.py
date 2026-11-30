@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from .environment_routes import OPEN_ENVIRONMENT, register_environment_routes
 from .edit_routes import OPEN_WRITES, register_edit_routes
 from .base_routes import OPEN_BASE, register_base_routes
 from .map_routes import OPEN_HISTORICAL, register_map_routes
@@ -103,7 +104,8 @@ def create_app() -> FastAPI:
     def health():
         return {"status": "ok"}
 
-    register_closed_routes(application, OPEN_HISTORICAL | OPEN_BASE | OPEN_WRITES)
+    register_closed_routes(application, OPEN_HISTORICAL | OPEN_BASE | OPEN_WRITES | OPEN_ENVIRONMENT)
+    register_environment_routes(application, auth)
     read = register_map_routes(application, auth)
     register_base_routes(application, read, auth.same_origin)
     register_edit_routes(application, auth)

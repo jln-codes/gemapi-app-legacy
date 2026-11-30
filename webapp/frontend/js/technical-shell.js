@@ -135,5 +135,6 @@
     if (event.key === PwaMapSettings.STORAGE_KEY) applyPositionSettings();
   });
   applyPositionSettings();
+  window.EnvironmentMap.attach(map);
   window.MapConsultation?.attach(map, incomingPosition);
 })();

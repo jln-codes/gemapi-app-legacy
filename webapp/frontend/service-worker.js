@@ -27,6 +27,7 @@ const SHELL_URLS = [
   "/static/js/business-context.js",
   "/static/js/ai-panel.js",
   "/static/js/app-header.js",
+  "/static/js/environment-map.js",
   "/static/js/technical-shell.js",
   "/static/js/map-consultation.js",
   "/static/js/field-vault.js",

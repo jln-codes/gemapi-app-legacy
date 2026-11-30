@@ -446,6 +446,7 @@ class MeteoFranceWcsClient:
                     f"{self._endpoint}/{operation}",
                     params=params,
                     headers=self._headers,
+                    allow_redirects=False,
                     timeout=HTTP_TIMEOUT,
                     stream=stream,
                 )
@@ -474,7 +475,7 @@ class MeteoFranceWcsClient:
                     model=self.model,
                 ) from exc
             status = response.status_code
-            if status < 400:
+            if 200 <= status < 300:
                 return response
             if status in HTTP_NO_RETRY_STATUSES:
                 reason = HTTP_REFUSAL_REASONS[status]
@@ -1101,15 +1102,17 @@ def _forecast_step_payload(
 
 
 def fetch_precipitation_forecast_steps(
-    connection: Any,
+    connection: Any = None,
     *,
+    bbox: TerritoryBbox | None = None,
     client: MeteoFranceWcsClient | None = None,
     arome_client: MeteoFranceWcsClient | None = None,
     day_provider: Any = None,
 ) -> dict[str, Any]:
     """Retourne la session du jour et lance son préchargement séquentiel."""
 
-    bbox = fetch_territory_bbox(connection)
+    if bbox is None:
+        bbox = fetch_territory_bbox(connection)
     clients = _make_clients(client, arome_client)
     session = _ensure_daily_session(clients, _cache_date(day_provider))
     _ensure_preload_started(clients, session, bbox)
@@ -1151,14 +1154,16 @@ def _requested_step(
 
 
 def fetch_precipitations(
-    connection: Any,
+    connection: Any = None,
     *,
+    bbox: TerritoryBbox | None = None,
     valid_time: str | datetime | None = None,
     client: MeteoFranceWcsClient | None = None,
     arome_client: MeteoFranceWcsClient | None = None,
     day_provider: Any = None,
 ) -> dict[str, Any]:
-    bbox = fetch_territory_bbox(connection)
+    if bbox is None:
+        bbox = fetch_territory_bbox(connection)
     clients = _make_clients(client, arome_client)
     session = _ensure_daily_session(clients, _cache_date(day_provider))
     step = _requested_step(session, valid_time)

@@ -457,6 +457,7 @@
       } finally { if (generation === territoryGeneration) updateImportControls(); }
     };
     function territoryChanged(key) {
+      dispatchEvent(new Event("gemapi:territoire-service"));
       if (key === "communes") {
         hideOverlay(key);
         return;
