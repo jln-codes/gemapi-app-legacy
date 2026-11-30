@@ -4,6 +4,9 @@ Le jeu utilise le modèle GEMAPI v0.7.0, son complément territorial et le Lambe
 
 ## Reconstruction sur base neuve
 
+Pour configurer aussi Docker, le compte public et le volume des photos, suivre
+[l’installation automatisée de Montagny](../docs/GEMAPI-DEPLOY.md).
+
 Depuis la racine du clone, indiquer avec `PGHOST` le répertoire d’un socket Unix local et avec `PGPORT` et `PGUSER` l’instance et son compte d’installation. Exemple pour une base **dédiée et vide** appelée `demo_montagny`.
 
 ```sh

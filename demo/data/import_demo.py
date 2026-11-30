@@ -15,21 +15,30 @@ FILES = ("03_communes.sql", "06_contour_administratif.sql", "07_bassin_hydrograp
          "11_cours_eau.sql", "14_patrimoine.sql", "15_prestations.sql", "16_suivi.sql")
 
 
-def demo(database, schema):
+def demo(database, schema, *, installation_marker=None):
     if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", database) or database in {"postgres", "template0", "template1"}:
-        raise ValueError("Nom explicite d’une base locale dédiée requis")
-    guard = """
+        raise ValueError("Nom explicite d’une base dédiée requis")
+    if installation_marker is None:
+        destination = "inet_server_addr() IS NOT NULL"
+        failure = "Base locale vide requise"
+    else:
+        destination = (
+            "(SELECT shobj_description(oid, 'pg_database') FROM pg_database "
+            "WHERE datname=current_database()) IS DISTINCT FROM " + literal(installation_marker)
+        )
+        failure = "Base réservée à cette installation et vide requise"
+    guard = f"""
 SET LOCAL search_path = pg_catalog, pg_temp;
 SELECT pg_advisory_xact_lock(hashtextextended('gemapi.demo.reconstruction', 0));
 DO $guard$
 BEGIN
-    IF inet_server_addr() IS NOT NULL OR EXISTS (
+    IF {destination} OR EXISTS (
         SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
           AND c.relkind IN ('r','p','v','m','S','f')
           AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid='pg_class'::regclass
                           AND d.objid=c.oid AND d.deptype='e')
-    ) THEN RAISE EXCEPTION 'Base locale vide requise'; END IF;
+    ) THEN RAISE EXCEPTION '{failure}'; END IF;
 END $guard$;
 """
     # Défense côté serveur également si le SQL est exécuté par un banc de test.
