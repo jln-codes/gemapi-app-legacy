@@ -38,6 +38,37 @@
     }
   }
 
+  // Le canal vit avec la session SQL. Une navigation dans le même onglet retrouve
+  // uniquement les identités de son périmètre, vérifiées contre le contexte courant.
+  const scopeKey = "gemapi:patrimoine:perimetre";
+  function clearScope() {
+    try { globalThis.sessionStorage.removeItem(scopeKey); } catch { /* Stockage facultatif. */ }
+  }
+  function bindScope(bus, context, heritage) {
+    const enabled = () => readPreference();
+    function remember(selection) {
+      try { globalThis.sessionStorage.setItem(scopeKey, JSON.stringify({context, selection})); }
+      catch { /* La synchronisation entre onglets reste disponible. */ }
+    }
+    try {
+      const saved = JSON.parse(globalThis.sessionStorage.getItem(scopeKey));
+      if (enabled() && saved?.context === context) heritage.applySelection(saved.selection);
+      else clearScope();
+    } catch { clearScope(); }
+    bus?.subscribe(EVENT_TYPE, selection => {
+      if (enabled() && heritage.applySelection(selection)) remember(heritage.getSelection());
+    });
+    bus?.subscribe("request-heritage-scope", () => {
+      if (enabled()) bus.publish(EVENT_TYPE, heritage.getSelection());
+    });
+    if (enabled()) bus?.publish("request-heritage-scope", null);
+    return selection => {
+      if (!enabled()) { clearScope(); return; }
+      remember(selection);
+      bus?.publish(EVENT_TYPE, selection);
+    };
+  }
+
   function createController({
     bus,
     checkbox,
@@ -97,5 +128,5 @@
     };
   }
 
-  return { EVENT_TYPE, PREFERENCE_KEY, createController, readPreference, writePreference };
+  return { EVENT_TYPE, PREFERENCE_KEY, bindScope, clearScope, createController, readPreference, writePreference };
 });

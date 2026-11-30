@@ -15,6 +15,7 @@
   const options = {credentials: "same-origin", cache: "no-store"};
 
   function showAccountAction(state) {
+    if (state === "anonymous") window.HeritageSelectionSync?.clearScope();
     button.dataset.state = state;
     const pending = state === "checking";
     const label = pending ? "Vérification de la session" : state === "authenticated" ? "Déconnexion" : "Connexion";

@@ -9,7 +9,7 @@
   const status = $("#status"), selectionSync = $("#sync-heritage-selection");
   const privateControls = [$("#show-statistics"),$("#toggle-views"),$("#toggle-tools-menu"),$("#toggle-heritage"),$("#toggle-help"),$("#url-content-mode")];
   const definitions = Object.create(null);
-  let account, preferenceKey, central = "statistics", scope, selected, remoteSelection, focusedRow;
+  let publishScope, account, preferenceKey, central = "statistics", scope, selected, remoteSelection, focusedRow;
   const {request,json} = BaseAccess;
   const followup = BaseFollowup.create({request,json});
   const prefs = {
@@ -138,9 +138,10 @@
       if (!selected) scope = s;
       return true;
     },
-    onVisibilityChange:(ids,s,{origin}) => {
-      builder.setHiddenTronconIds(ids);
-      if (origin === "user" && selectionSync.checked) window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE,s);
+    onScopeChange:(selection,{origin}) => {
+      builder.setHeritageExclusions(selection.excluded);
+      void refreshStatistics();
+      if (origin !== "remote") publishScope?.(selection);
     },
   });
   const navigation = TopNavigation.createController({entries:{
@@ -156,9 +157,9 @@
   $('[data-tool-action=offline-consultation]').hidden = true;
   const preferences = AppHeader.bindPreferences({getAccount:() => account, onUrlChange:syncUrl,
     onSelectionChange(enabled) {
+      publishScope?.(heritage.getSelection());
       if (!enabled) $("#map-selection-return")?.remove();
       else if (account) {
-        window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE,heritage.getSelection());
         if (selected) window.InterPageBus?.publish("base-selection",{famille:selected.key,id:selected.id});
       }
     },
@@ -191,7 +192,10 @@
     const identity=account, generation=++statsGeneration;
     if (!identity || !statsCatalog) return;
     try {
-      const data=await json("/api/base-summary");
+      const excluded = heritage.getSelection().excluded;
+      const options = Object.keys(excluded).length ? {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({heritage_exclusions:excluded})} : undefined;
+      const data=await json("/api/base-summary",options);
       if (identity===account && generation===statsGeneration) renderStatistics(statsCatalog,data);
     } catch(e) {
       if (identity===account && generation===statsGeneration) status.textContent=e.message;
@@ -216,7 +220,8 @@
     help.close();
   }
   async function start(identity) {
-    reset(); if (!identity) return;
+    reset(); publishScope = null;
+    if (!identity) return;
     account=identity; BaseAccess.reset(identity);
     if (history.state?.baseReturn && history.state.baseReturn.context !== identity.context)
       history.replaceState({...history.state,baseReturn:null},"");
@@ -234,7 +239,7 @@
     }
     privateControls.forEach(c=>c.disabled=false); workspace.hidden=false;
     const bus=window.InterPageBus;
-    bus?.subscribe(HeritageSelectionSync.EVENT_TYPE,s=>{ if (selectionSync.checked) void heritage.applySelection(s); });
+    publishScope = HeritageSelectionSync.bindScope(bus, identity.context, heritage);
     bus?.subscribe("edition-validee",item=>{
       const related = ["observations","photos"].includes(item?.famille) &&
         (definitions[selected?.key]?.observationParent || selected?.key === "observations");

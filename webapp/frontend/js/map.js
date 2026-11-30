@@ -4614,7 +4614,6 @@ function addCreatedTronconToMap(feature) {
 heritagePanelController = HeritagePanel.createController({
   fetchJson,
   getShowUuid: () => showUuid,
-  hiddenTronconIds,
   canZoom(tronconIds) {
     return tronconIds.some((id) => tronconBounds(tronconLayersById.get(id))?.isValid?.());
   },
@@ -4637,7 +4636,9 @@ heritagePanelController = HeritagePanel.createController({
     if (resource === "troncons") highlightTroncon(selection.item.id);
     return true;
   },
-  onVisibilityChange(_hiddenTronconIds, selection, context) {
+  onScopeChange(selection, context) {
+    hiddenTronconIds.clear();
+    for (const id of selection.excluded.troncons || []) hiddenTronconIds.add(id);
     applyIndividualTronconVisibility();
     applyIndividualDesordreVisibility();
     heritageSelectionSyncController?.selectionChanged(selection, context);

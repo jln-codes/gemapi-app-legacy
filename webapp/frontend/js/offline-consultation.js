@@ -755,7 +755,7 @@
   document.querySelector("#prepare-offline")?.addEventListener("click", async event => {
     event.currentTarget.disabled = true;
     status("Préparation du périmètre en cours…");
-    try { await prepare(heritage?.getSelection().tronconIds); }
+    try { await prepare(heritage?.getSelectedTronconIds()); }
     catch (error) { status(error.message); }
     finally { document.querySelector("#prepare-offline").disabled = false; }
   });

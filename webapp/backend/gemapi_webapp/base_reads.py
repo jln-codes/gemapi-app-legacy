@@ -6,12 +6,12 @@ from uuid import UUID
 
 from pydantic import Field
 
-from .map_reads import DETAIL_FIELDS, FAMILIES, LINKS, PARENTS, REFERENCE_FIELDS, fail, geometry_origin
+from .map_reads import DETAIL_FIELDS, FAMILIES, LINKS, PARENTS, REFERENCE_FIELDS, fail, geometry_origin, HeritageScope
 from .models import DataViewQueryRequest
 
 GROUPS = {
     "Hydrographie": ("cours_eau",),
-    "Systèmes d’endiguement": ("systemes", "digues", "troncons"),
+    "Systèmes d’endiguement": ("systemes", "digues", "digues_reperes", "troncons"),
     "Aménagements hydrauliques": ("ah", "ah_ouvrage", "ah_stockage", "ah_sections"),
     "Sites terrestres": ("sites_terrestres",),
     "Éléments patrimoniaux": ("vegetation", "mobilier", "cheminements"),
@@ -49,7 +49,7 @@ FIELDS = {key: list(dict.fromkeys([*INITIAL_COLUMNS.get(key, []), *FAMILIES[key]
 EXPORT_LIMIT = 10000
 
 
-class ViewRequest(DataViewQueryRequest):
+class ViewRequest(DataViewQueryRequest, HeritageScope):
     root: str = Field(max_length=40)
     search: str = Field("", max_length=128)
     commune: str = Field("", max_length=5, pattern=r"^(?:[0-9A-Za-z]{5})?$")
@@ -84,12 +84,16 @@ def catalogue():
     }
 
 
-def summary(db):
-    parts = [f"SELECT '{key}' AS famille, count(*) AS effectif FROM {db.schema}.{key}" for key in ROOTS]
-    parts += [f"SELECT 'desordres_actifs', count(*) FROM {db.schema}.desordres WHERE date_fin IS NULL",
-              f"SELECT 'desordres_archives', count(*) FROM {db.schema}.desordres WHERE date_fin IS NOT NULL"]
+def summary(db, scope):
+    args = {}
+    parts = [f"SELECT '{key}' AS famille, count(*) AS effectif FROM {db.schema}.{key} t "
+             f"WHERE {scope.predicate(db, key, args)}" for key in ROOTS]
+    disorders = scope.predicate(db, "desordres", args)
+    for category, condition in (("actifs", "IS NULL"), ("archives", "IS NOT NULL")):
+        parts.append(f"SELECT 'desordres_{category}', count(*) FROM {db.schema}.desordres t "
+                     f"WHERE t.date_fin {condition} AND {disorders}")
     return {"crs": {"srid": db.crs.srid, "label": f"{db.crs.name} ({db.crs.code})"},
-            "effectifs": {r["famille"]: r["effectif"] for r in db.rows(" UNION ALL ".join(parts))}}
+            "effectifs": {r["famille"]: r["effectif"] for r in db.rows(" UNION ALL ".join(parts), args)}}
 
 
 def relation_condition(db, root, related, base="t", other="r"):
@@ -133,6 +137,7 @@ def view(db, req, *, export=False, spatial=False):
         columns.append({"key": f"{key}.{name}", "label": f"{FAMILIES[key].title} · {label(name)}",
                         "source_class": key, "source_field": name, "navigable": name == FAMILIES[key].label})
 
+    args = {"offset": 0 if export else req.offset, "limit": EXPORT_LIMIT + 1 if export else req.page_size}
     joins, projections, where = [], [], []
     linked_labels = {}
     for key, selections in groups.items():
@@ -147,9 +152,8 @@ def view(db, req, *, export=False, spatial=False):
                 aggregate += f", jsonb_agg(jsonb_build_array(r.id,r.{designation}) ORDER BY r.id) AS targets"
                 projections.append(f"rel_{key}.targets AS targets_{key}")
             joins.append(f"LEFT JOIN LATERAL (SELECT {aggregate} FROM {table(db,key)} r WHERE "
-                         f"{relation_condition(db, root, key)}) rel_{key} ON true")
+                         f"{relation_condition(db, root, key)} AND {req.predicate(db, key, args, 'r')}) rel_{key} ON true")
             projections.extend(f"rel_{key}.c{i}" for i, _ in selections)
-    args = {"offset": 0 if export else req.offset, "limit": EXPORT_LIMIT + 1 if export else req.page_size}
     if req.selected_ids:
         where.append("t.id=ANY(%(selected)s)")
         args["selected"] = req.selected_ids
@@ -160,6 +164,7 @@ def view(db, req, *, export=False, spatial=False):
         if root != "desordres":
             fail(422, "Le filtre d’archivage concerne les désordres.")
         where.append("t.date_fin IS " + ("NULL" if req.archive == "actifs" else "NOT NULL"))
+    where.append(req.predicate(db, root, args))
     if req.hidden_troncon_ids:
         args["hidden"] = req.hidden_troncon_ids
         paths = trunk_paths(db, root, "t.id")
@@ -177,7 +182,8 @@ def view(db, req, *, export=False, spatial=False):
             where.append(f"t.{col.field}::text=%(filter)s")
         else:
             where.append(f"EXISTS (SELECT FROM {table(db, col.table)} r WHERE "
-                         f"{relation_condition(db, root, col.table)} AND r.{col.field}::text=%(filter)s)")
+                         f"{relation_condition(db, root, col.table)} AND {req.predicate(db, col.table, args, 'r')} "
+                         f"AND r.{col.field}::text=%(filter)s)")
     geometry = "NULL"
     if spatial:
         column = FAMILIES[root].geom

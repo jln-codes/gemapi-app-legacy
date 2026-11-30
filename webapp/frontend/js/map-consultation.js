@@ -89,7 +89,8 @@
     const results = $("#map-results"), editor = $("#editor-panel");
     const host = $("#business-editor-content"), status = $("#status");
     const layers = new Map(), catalogue = new Map(), requests = new Map();
-    const hiddenTroncons = new Set(), highlight = L.layerGroup().addTo(map);
+    let publishScope, scopeBody;
+    const highlight = L.layerGroup().addTo(map);
     let identity, preferenceKey, active, photoUrl, gallery = [], photoIndex, timer, ready = false;
     let selectionGeometry, selectedObject, descendants = [];
     const cancelled = () => new DOMException("Lecture annulée", "AbortError");
@@ -105,23 +106,24 @@
     let queue = Promise.resolve();
     // Une session possède une seule connexion SQL. Annuler avant d'entrer dans la file
     // évite de saturer le verrou en envoyant simultanément toutes les couches visibles.
-    function read(url, signal, binary = false) {
+    function read(url, signal, {binary = false, body} = {}) {
       const run = queue.then(async () => {
         for (const delay of [0,250,700]) {
           if (signal?.aborted) throw cancelled();
           if (delay) await new Promise(done => setTimeout(done,delay));
-          try { return await fetchPrivate(url,signal,binary); }
+          try { return await fetchPrivate(url,signal,binary,body); }
           catch (err) { if (!err.capacity || delay === 700) throw err; }
         }
       });
       queue = run.catch(() => {});
       return run;
     }
-    async function fetchPrivate(url, signal, binary) {
+    async function fetchPrivate(url, signal, binary, body) {
       const context = identity?.context;
       if (!context || signal?.aborted) throw cancelled();
       const res = await fetch(url, {signal, cache:"no-store", credentials:"same-origin",
-        headers:{"X-Gemapi-Context":context}});
+        method:body ? "POST" : "GET", body,
+        headers:{"X-Gemapi-Context":context, ...(body && {"Content-Type":"application/json", "X-Gemapi-CSRF":"1"})}});
       if (context !== identity?.context || signal?.aborted) throw cancelled();
       if (res.status === 401 || res.status === 409) {
         dispatchEvent(new Event("gemapi:access-lost"));
@@ -189,16 +191,17 @@
     map.createPane("gemapi-selection").style.cssText = "z-index:610;pointer-events:none";
     function paintSelection() {
       highlight.clearLayers();
-      if (selectionGeometry) draw(active.famille,selectionGeometry,true).addTo(highlight);
+      const inScope = (family, id) => !scopeBody || layers.get(family)?.features.some(f => f.id === id)
+        && layers.get(family).toggle.checked;
+      if (selectionGeometry && inScope(active.famille, active.id)) draw(active.famille,selectionGeometry,true).addTo(highlight);
       for (const child of descendants)
-        if (!hiddenTroncons.has(child.id)) draw(child.properties.famille,child,true).addTo(highlight);
+        if (inScope(child.properties.famille, child.id)) draw(child.properties.famille,child,true).addTo(highlight);
     }
     function paint(key) {
       const item = layers.get(key);
       if (!item) return;
       item.group.clearLayers();
       for (const f of item.features) {
-        if (key === "troncons" && hiddenTroncons.has(f.id)) continue;
         const shape = f.geometry.type.replace("Multi","");
         if (item.formes && !item.formes.get(shape)?.checked) continue;
         draw(key,f).addTo(item.group);
@@ -558,7 +561,8 @@
           let cursor;
           do {
             if (cursor) params.set("curseur",cursor);
-            const page = await read(item.spec.couche+"?"+params,signal);
+            const url = scopeBody ? "/api/consultation/couches/"+key : item.spec.couche;
+            const page = await read(url+"?"+params,signal,{body:scopeBody});
             data.push(...page.features); cursor = page.suite;
             if (cursor && data.length >= 2000) throw new Error(item.spec.titre+" · Rapprochez la carte pour afficher cette couche.");
           } while (cursor);
@@ -596,8 +600,8 @@
     }
     const preferences = AppHeader.bindPreferences({getAccount:() => identity, onUrlChange:syncUrl,
       onSelectionChange(enabled) {
+        publishScope?.(heritage.getSelection());
         if (!enabled || !identity) return;
-        window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE,heritage.getSelection());
         if (selectedObject) window.InterPageBus?.publish("map-selection",{famille:selectedObject.resource,
           id:selectedObject.item.id,libelle:selectedObject.item.libelle});
       },
@@ -629,13 +633,15 @@
       return false;
     }
     const heritage = HeritagePanel.createController({
-      fetchJson:url => read(url,begin("arbre")), hiddenTronconIds:hiddenTroncons,
+      fetchJson:url => read(url,begin("arbre")),
       canZoom:() => Boolean(identity),
       onZoom:(kind,item,ids,resource) => perform(zoom(canonical(resource),item.id)),
-      onVisibilityChange:(_ids, selection, {origin}) => {
-        paint("troncons");
-        if (origin === "user" && HeritageSelectionSync.readPreference())
-          window.InterPageBus?.publish(HeritageSelectionSync.EVENT_TYPE, selection);
+      onScopeChange:(selection, {origin}) => {
+        scopeBody = Object.keys(selection.excluded).length ? JSON.stringify({heritage_exclusions:selection.excluded}) : undefined;
+        for (const item of layers.values()) { item.features = []; item.group.clearLayers(); }
+        paintSelection();
+        refresh();
+        if (origin !== "remote") publishScope?.(selection);
       },
       onSelection:({item,resource}) => inspect(canonical(resource),item.id),
       onDataChange:() => { if (selectedObject) heritage.focusResource(selectedObject.resource,selectedObject.item.id); },
@@ -743,7 +749,7 @@
       $("#previous-photo").hidden = index === 0; $("#next-photo").hidden = index+1 >= gallery.length;
       const signal = begin("photo");
       try {
-        const blob = await read(item.media || "/api/photos/"+item.id+"/content",signal,true);
+        const blob = await read(item.media || "/api/photos/"+item.id+"/content",signal,{binary:true});
         photoUrl = URL.createObjectURL(blob); const image = $("#lightbox-image");
         image.src = photoUrl; image.alt = item.libelle; image.hidden = false;
       } catch (err) { if (!signal.aborted) { $("#lightbox-unavailable").hidden = false; report(err); } }
@@ -891,7 +897,8 @@
       if (status) status.textContent = "";
     }
     async function start(account) {
-      reset(); if (!account) return;
+      scopeBody = undefined; reset(); publishScope = null;
+      if (!account) return;
       identity = account; preferences.refresh(); BaseAccess.reset(account); map.getContainer().setAttribute("aria-busy","true");
       const signal = begin("démarrage");
       if (crypto.subtle) {
@@ -946,9 +953,7 @@
             && (active?.id !== item.id || active.famille !== item.famille) && !host.querySelector("#terrain-edition"))
           perform(inspect(item.famille,item.id,{announce:false}));
       });
-      window.InterPageBus?.subscribe(HeritageSelectionSync.EVENT_TYPE, selection => {
-        if (HeritageSelectionSync.readPreference()) perform(heritage.applySelection(selection));
-      });
+      publishScope = HeritageSelectionSync.bindScope(window.InterPageBus, account.context, heritage);
       window.InterPageBus?.subscribe("locate-selection", item => {
         if (catalogue.has(item?.famille)) perform(zoom(item.famille,item.id));
       });

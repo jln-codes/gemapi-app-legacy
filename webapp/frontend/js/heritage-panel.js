@@ -31,37 +31,25 @@
     return normalized;
   }
 
+  const aliases = {amenagements_hydrauliques: "ah", zones_stockage: "ah_stockage"};
+  const equipment = [
+    ["ouvrages_hydrauliques", "Ouvrage hydraulique"], ["ouvrages_particuliers", "Ouvrage particulier"],
+    ["equipements_mesure", "Équipement de mesure"],
+  ];
+  const families = new Set(["systemes", "digues", "troncons", "digues_reperes", "ah", "ah_stockage",
+    "ah_ouvrage", "ah_sections", "cours_eau", "sites_terrestres", "vegetation", "mobilier", "cheminements",
+    ...equipment.map(([key]) => key)]);
   function normalizeSelection(selection) {
-    if (selection === null || typeof selection !== "object" || Array.isArray(selection)) {
-      return null;
+    const groups = selection?.excluded;
+    if (!groups || typeof groups !== "object" || Array.isArray(groups)) return null;
+    const excluded = {};
+    for (const [family, values] of Object.entries(groups)) {
+      if (!families.has(family)) return null;
+      const ids = normalizeIdArray(values);
+      if (!ids || ids.length > 5000) return null;
+      if (ids.length) excluded[family] = ids;
     }
-    const systemeIds = normalizeIdArray(selection.systemeIds);
-    const digueIds = normalizeIdArray(selection.digueIds);
-    const tronconIds = normalizeIdArray(selection.tronconIds);
-    if (!systemeIds || !digueIds || !tronconIds) return null;
-    return { systemeIds, digueIds, tronconIds };
-  }
-
-  function selectionFromVisibility(data, hiddenTronconIds) {
-    const systemeIds = [];
-    const digueIds = [];
-    const tronconIds = [];
-    const isFullyVisible = (ids) => (
-      ids.length > 0 && ids.every((id) => !hiddenTronconIds.has(id))
-    );
-    for (const systeme of data?.systemes || []) {
-      const systemeTronconIds = [];
-      for (const digue of systeme.digues || []) {
-        const ids = descendantTronconIds("Digue", digue);
-        systemeTronconIds.push(...ids);
-        if (isFullyVisible(ids)) digueIds.push(String(digue.id));
-        tronconIds.push(...ids.filter((id) => !hiddenTronconIds.has(id)));
-      }
-      if (isFullyVisible(systemeTronconIds)) systemeIds.push(String(systeme.id));
-    }
-    for(const row of [...(data?.amenagements_hydrauliques||[]).flatMap(a=>a.troncons||[]),...(data?.troncons_sans_parent||[]),...(data?.troncons_hors_se||[])])
-      if(!hiddenTronconIds.has(String(row.id)))tronconIds.push(String(row.id));
-    return { systemeIds, digueIds, tronconIds:[...new Set(tronconIds)] };
+    return {excluded};
   }
 
   async function defaultFetchJson(url, options = {}) {
@@ -80,11 +68,10 @@
     rootElement = document,
     fetchJson = defaultFetchJson,
     getShowUuid = () => false,
-    hiddenTronconIds = new Set(),
     canZoom = () => false,
     onZoom = () => {},
     onSelection = () => {},
-    onVisibilityChange = () => {},
+    onScopeChange = () => {},
     onDataChange = () => {},
   } = {}) {
     const byId = (id) => rootElement.querySelector(`#${id}`);
@@ -102,7 +89,9 @@
     let selected = null;
     let selectedButton = null;
     let selectSequence = 0;
-    let nodeSequence = 0;
+    let excluded = new Set();
+    const branchKeys = new WeakMap();
+    let objectKeys = new Set();
     const selectionHandlers = new WeakMap();
     const selectionViews = new WeakMap();
     let pendingSelection = null;
@@ -127,32 +116,19 @@
     );
     function updateSelectionSummary() {
       if (!selectionSummary) return;
-      const troncons=allTroncons();
-      const visible = troncons.filter((troncon) => !hiddenTronconIds.has(String(troncon.id)));
       const scope = selected ? `${selected.kind} consulté : ${label(selected.item)}. ` : "";
-      const visibleLabels = visible.slice(0, 2).map((troncon) => label(troncon)).join(", ");
-      const remainder = visible.length > 2 ? ` et ${visible.length - 2} autre(s)` : "";
-      selectionSummary.textContent = `${scope}${visible.length} tronçon(s) visible(s) sur ${troncons.length}`
-        + (visibleLabels ? ` : ${visibleLabels}${remainder}.` : ".");
+      const count = [...objectKeys].filter(key => !excluded.has(key)).length;
+      selectionSummary.textContent = `${scope}${count} objet(s) dans le périmètre sur ${objectKeys.size}.`;
     }
     function updateControls() {
-      controls.forEach(({ input, zoomButton, tronconIds, item }) => {
-        const active = tronconIds.filter((id) => !hiddenTronconIds.has(id)).length;
-        input.disabled = tronconIds.length === 0;
-        input.checked = tronconIds.length > 0 && active === tronconIds.length;
-        input.indeterminate = active > 0 && active < tronconIds.length;
+      for (const {input, zoomButton, tronconIds, item, keys} of controls) {
+        const active = keys.reduce((n, key) => n + Number(!excluded.has(key)), 0);
+        input.checked = active === keys.length;
+        input.indeterminate = active > 0 && active < keys.length;
         input.setAttribute("aria-checked", input.indeterminate ? "mixed" : String(input.checked));
         zoomButton.disabled = item.localisable === false || !canZoom(tronconIds, zoomButton.dataset.resource, zoomButton.dataset.id);
-      });
+      }
       updateSelectionSummary();
-    }
-    function toggleVisibility(tronconIds) {
-      if (!tronconIds.length) return;
-      const allActive = tronconIds.every((id) => !hiddenTronconIds.has(id));
-      tronconIds.forEach((id) => hiddenTronconIds[allActive ? "add" : "delete"](id));
-      selectionGeneration += 1;
-      updateControls();
-      onVisibilityChange(hiddenTronconIds, getSelection(), { origin: "user" });
     }
     function zoomIcon() {
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -203,7 +179,7 @@
       updateSelectionSummary();
       return true;
     }
-    function createNode(kind, item, parent, children, level, { navigationOnly = false, resource = null, typeLabel = null } = {}) {
+    function createNode(kind, item, parent, children, level, { showKindIcon = false, resource = null, typeLabel = null } = {}) {
       resource ||= { "Système d'endiguement": "systemes", Digue: "digues", "Tronçon": "troncons" }[kind];
       const node = document.createElement("div");
       node.className = "tree-node";
@@ -224,36 +200,45 @@
       name.dataset.objectId = String(item.id);
       name.dataset.objectResource = resource;
       name.textContent = label(item);
-      name.title = "Sélectionner " + name.textContent;
+      name.title = "Consulter " + name.textContent;
       let consultation = null;
-      if (navigationOnly) {
+      if (showKindIcon) {
         const icon = document.createElement("span");
         icon.className = "tree-kind-icon";
         icon.setAttribute("aria-hidden", "true");
         icon.textContent = kind === "Aménagement hydraulique" ? "◈" : kind === "Zone de stockage" ? "▱" : "〰";
         name.prepend(icon);
         name.setAttribute("aria-label", `${kind} : ${label(item)}`);
-        if (typeLabel) {
-          const subtype = document.createElement("small");
-          subtype.className = "tree-kind-label"; subtype.textContent = typeLabel;
-          name.append(subtype);
-        }
       }
-      if(typeLabel && !navigationOnly) {const subtype=document.createElement("small");subtype.className="tree-kind-label";subtype.textContent=typeLabel;name.append(subtype);}
+      if (typeLabel) {
+        const subtype = document.createElement("small");
+        subtype.className = "tree-kind-label";
+        subtype.textContent = typeLabel;
+        name.append(subtype);
+      }
       selectionViews.set(name, { kind, item, parent, resource });
       selectionHandlers.set(name, notify => select(kind, item, parent, name, resource, consultation, notify));
       name.addEventListener("click", () => void selectionHandlers.get(name)(true));
       const tronconIds = descendantTronconIds(kind, item);
       const actions = document.createElement("div");
       actions.className = "tree-row-actions";
+      const key = (aliases[resource] || resource) + ":" + item.id;
+      objectKeys.add(key);
+      const keys = [...new Set([key, ...children.flatMap(child => branchKeys.get(child))])];
+      branchKeys.set(node, keys);
       const visibility = document.createElement("input");
       visibility.type = "checkbox";
       visibility.className = "tree-visibility";
-      visibility.title = `Afficher ou masquer ${label(item)}`;
+      visibility.title = `Inclure dans le périmètre · ${label(item)}`;
       visibility.setAttribute("aria-label", visibility.title);
       visibility.addEventListener("click", (event) => {
         event.stopPropagation();
-        toggleVisibility(tronconIds);
+        for (const key of keys) {
+          if (visibility.checked) excluded.delete(key);
+          else excluded.add(key);
+        }
+        updateControls();
+        onScopeChange(getSelection(), {origin:"user"});
       });
       const zoom = document.createElement("button");
       zoom.type = "button";
@@ -267,8 +252,7 @@
         onZoom(kind, item, tronconIds, resource);
       });
       actions.append(visibility, zoom);
-      visibility.hidden = navigationOnly;
-      controls.push({ input: visibility, zoomButton: zoom, tronconIds, item });
+      controls.push({ input: visibility, zoomButton: zoom, tronconIds, item, keys });
       row.append(toggle, name);
       row.append(actions);
       node.append(row);
@@ -300,7 +284,8 @@
       data = nextData;
       loaded = true;
       renderedRevision = lookupRevision;
-      controls = []; nodeSequence = 0;
+      const previousKeys = objectKeys;
+      controls = []; objectKeys = new Set();
       tree.replaceChildren();
       const branch = (title) => {
         const section = document.createElement("section");
@@ -310,15 +295,15 @@
         section.append(heading); tree.append(section); return section;
       };
       const elementNodes = (parent, level) => [
-        ["vegetation", "Végétation"], ["mobilier", "Mobilier"], ["cheminements", "Cheminement"],
+        ["vegetation", "Végétation"], ["mobilier", "Mobilier"], ["cheminements", "Cheminement"], ...equipment,
       ].flatMap(([resource, label]) => (parent[resource] || []).map(item =>
-        createNode(label, item, parent, [], level, {navigationOnly: true, resource})));
+        createNode(label, item, parent, [], level, {showKindIcon: true, resource})));
       const systemsBranch = branch("Systèmes d'endiguement");
       data.systemes.forEach((systeme) => {
         const digues = systeme.digues.map((digue) => {
           const troncons = digue.troncons.map((troncon) => createNode("Tronçon", troncon, digue, elementNodes(troncon, 4), 3,
             { typeLabel: troncon.type_physique_libelle || troncon.type_physique_id }));
-          for (const row of digue.reperes || []) troncons.push(createNode("Repère", row, digue, [], 3, {navigationOnly:true,resource:"digues_reperes"}));
+          for (const row of digue.reperes || []) troncons.push(createNode("Repère", row, digue, [], 3, {showKindIcon:true,resource:"digues_reperes"}));
           return createNode("Digue", digue, systeme, troncons, 2);
         });
         systemsBranch.append(createNode("Système d'endiguement", systeme, null, digues, 1));
@@ -327,14 +312,14 @@
       for (const ah of data.amenagements_hydrauliques || []) {
         const children = [
           ...(ah.zones_stockage || []).map(zone => createNode("Zone de stockage", zone, ah, elementNodes(zone, 3), 2,
-            { navigationOnly: true, resource: "zones_stockage", typeLabel: "Zone" })),
-          ...(ah.ouvrages || []).map(o => createNode("Ouvrage d’aménagement",o,ah,elementNodes(o, 3),2,{navigationOnly:true,resource:"ah_ouvrage"})),
-          ...(ah.sections || []).map(o => createNode("Section",o,ah,elementNodes(o, 3),2,{navigationOnly:true,resource:"ah_sections"})),
+            { showKindIcon: true, resource: "zones_stockage", typeLabel: "Zone" })),
+          ...(ah.ouvrages || []).map(o => createNode("Ouvrage d’aménagement",o,ah,elementNodes(o, 3),2,{showKindIcon:true,resource:"ah_ouvrage"})),
+          ...(ah.sections || []).map(o => createNode("Section",o,ah,elementNodes(o, 3),2,{showKindIcon:true,resource:"ah_sections"})),
           ...(ah.troncons || []).map(troncon => createNode("Tronçon", troncon, ah, elementNodes(troncon, 3), 2,
             { resource: "troncons", typeLabel: troncon.type_physique_libelle || troncon.type_physique_id })),
         ];
         ahBranch.append(createNode("Aménagement hydraulique", ah, null, children, 1,
-          { navigationOnly: true, resource: "amenagements_hydrauliques" }));
+          { showKindIcon: true, resource: "amenagements_hydrauliques" }));
       }
       for (const [key,title,kind,children] of [
         ["cours_eau","Hydrographie","Cours d’eau",[["sections","Section","ah_sections"],["reperes","Repère","digues_reperes"]]],
@@ -344,9 +329,18 @@
         const group=branch(title);
         for (const row of data[key]) {
           const nodes=children.flatMap(([slot,label,resource]) => (row[slot] || []).map(child =>
-            createNode(label,child,row,elementNodes(child, 3),2,{navigationOnly:true,resource})));
+            createNode(label,child,row,elementNodes(child, 3),2,{showKindIcon:true,resource})));
           nodes.push(...elementNodes(row, 2));
-          group.append(createNode(kind,row,null,nodes,1,{navigationOnly:true,resource:key}));
+          group.append(createNode(kind,row,null,nodes,1,{showKindIcon:true,resource:key}));
+        }
+      }
+      const unattached = data.equipements_sans_parent;
+      if (unattached && equipment.some(([key]) => unattached[key]?.length)) {
+        const section = branch("Ouvrages et équipements sans rattachement");
+        for (const [resource, kind] of equipment) {
+          for (const item of unattached[resource] || []) {
+            section.append(createNode(kind, item, null, [], 1, {showKindIcon:true, resource}));
+          }
         }
       }
       const unbound=data.troncons_sans_parent?.length && branch("Tronçons sans parent");
@@ -370,18 +364,23 @@
       loading.textContent = data.systemes.length
         ? `${data.systemes.length} système(s) chargé(s).`
         : "Aucun système d’endiguement disponible.";
+      // Un nouvel enfant hérite du retrait de sa branche lors d'une actualisation.
+      let scopeChanged = false;
+      for (const {keys} of controls) {
+        if (!previousKeys.has(keys[0]) || !excluded.has(keys[0])) continue;
+        for (const key of keys) {
+          if (!previousKeys.has(key) && !excluded.has(key)) {
+            excluded.add(key); scopeChanged = true;
+          }
+        }
+      }
+      const removed = [...excluded].filter(key => !objectKeys.has(key));
+      for (const key of removed) excluded.delete(key);
       updateControls();
+      if (scopeChanged || removed.length) onScopeChange(getSelection(), {origin:"refresh"});
       onDataChange(data);
     }
-    function allTroncons() {
-      const rows=[...(data.systemes||[]).flatMap(s=>(s.digues||[]).flatMap(d=>d.troncons||[])),
-        ...(data.amenagements_hydrauliques||[]).flatMap(a=>a.troncons||[]),...(data.troncons_sans_parent||[]),...(data.troncons_hors_se||[])];
-      return [...new Map(rows.map(row=>[String(row.id),row])).values()];
-    }
-    function availableTronconIds() {return allTroncons().map(row=>String(row.id));}
     function requestHierarchy({ preserveSelection = false, propagateError = false } = {}) {
-      const selectedTronconIds = preserveSelection
-        ? new Set(getSelection().tronconIds) : null;
       const selectedIdentity = preserveSelection && selected
         ? { kind: selected.kind, id: String(selected.item.id), parentId: selected.parent?.id } : null;
       const selectionGenerationStart = selectionGeneration;
@@ -395,19 +394,10 @@
           if (generation !== loadSequence) return false;
           const selectionChangedDuringReload = preserveSelection
             && selectionGeneration !== selectionGenerationStart;
-          const selectionToRestore = selectionChangedDuringReload
-            ? new Set(getSelection().tronconIds) : selectedTronconIds;
           const identityToRestore = selectionChangedDuringReload && selected
             ? { kind: selected.kind, id: String(selected.item.id), parentId: selected.parent?.id }
             : selectedIdentity;
           render(payload, lookupRevision);
-          if (selectionToRestore) {
-            hiddenTronconIds.clear();
-            availableTronconIds().forEach((id) => {
-              if (!selectionToRestore.has(id)) hiddenTronconIds.add(id);
-            });
-            updateControls();
-          }
           if (pendingSelection === null) {
             selected = null; selectedButton = null;
             if (identityToRestore) selectById(identityToRestore.kind, identityToRestore.id, identityToRestore.parentId, { notify: false });
@@ -444,23 +434,22 @@
       return requestHierarchy({ preserveSelection: loaded, propagateError });
     }
     function getSelection() {
-      return selectionFromVisibility(data, hiddenTronconIds);
+      const groups = {};
+      for (const key of excluded) {
+        const [family, id] = key.split(":");
+        (groups[family] ||= []).push(id);
+      }
+      return {excluded: groups};
     }
-    async function applySelection(selection, { origin = "remote" } = {}) {
+    function applySelection(selection, { origin = "remote" } = {}) {
       const normalized = normalizeSelection(selection);
       if (!normalized) return false;
-      await load();
-      if (!loaded) return false;
-
-      const selectedTronconIds = new Set(normalized.tronconIds);
-      const currentTronconIds = availableTronconIds();
-      hiddenTronconIds.clear();
-      currentTronconIds.forEach((id) => {
-        if (!selectedTronconIds.has(id)) hiddenTronconIds.add(id);
-      });
-      selectionGeneration += 1;
+      const next = new Set(Object.entries(normalized.excluded).flatMap(([family, ids]) =>
+        ids.map(id => family + ":" + id)));
+      if (next.size === excluded.size && [...next].every(key => excluded.has(key))) return true;
+      excluded = next;
       updateControls();
-      onVisibilityChange(hiddenTronconIds, getSelection(), { origin });
+      onScopeChange(normalized, {origin});
       return true;
     }
     function setOpen(open, {loadTree = true} = {}) {
@@ -510,11 +499,10 @@
     return {
       reset() {
         ++loadSequence; ++selectSequence; loadingPromise=null; loaded=false; selected=null;
-        selectedButton=null; controls=[]; data={systemes:[]}; hiddenTronconIds.clear();
+        selectedButton=null; controls=[]; data={systemes:[]}; excluded.clear(); objectKeys.clear();
         tree.replaceChildren(); selectionSummary?.replaceChildren(); loading.textContent="";
       },
       focusResource(resource, id) {
-        const aliases = {amenagements_hydrauliques:"ah", zones_stockage:"ah_stockage"};
         const match = button => (aliases[button.dataset.objectResource] || button.dataset.objectResource) === resource
           && button.dataset.objectId === String(id);
         if (selectedButton?.isConnected && match(selectedButton)) return;
@@ -544,6 +532,10 @@
       get data() { return data; },
       get selected() { return selected; },
       getSelection,
+      getSelectedTronconIds() {
+        return [...objectKeys].filter(key => key.startsWith("troncons:") && !excluded.has(key))
+          .map(key => key.slice("troncons:".length));
+      },
       invalidate,
       load,
       reload,
@@ -560,6 +552,5 @@
     createController,
     descendantTronconIds,
     normalizeSelection,
-    selectionFromVisibility,
   };
 });

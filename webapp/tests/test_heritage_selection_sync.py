@@ -41,7 +41,7 @@ function busPair() {
   }));
 }
 function selection(id) {
-  return { systemeIds: [`s-${id}`], digueIds: [`d-${id}`], tronconIds: [`t-${id}`] };
+  return { excluded:{systemes: [`s-${id}`], cours_eau: [`r-${id}`], troncons: [`t-${id}`]} };
 }
 function heritage(initial, onRemote = () => {}) {
   let current = initial;
@@ -136,21 +136,11 @@ assert.equal(memoryOnlyBus.publications.length, 0);
         program = r'''
 const assert = require("node:assert/strict");
 const HeritagePanel = require("./webapp/frontend/js/heritage-panel.js");
-const data = { systemes: [
-  { id: "s1", digues: [{ id: "d1", troncons: [{ id: "t1" }, { id: "t2" }] }] },
-  { id: "s2", digues: [{ id: "d2", troncons: [{ id: "t3" }] }] },
-] };
-const hidden = new Set(["t2"]);
-assert.deepEqual(HeritagePanel.selectionFromVisibility(data, hidden), {
-  systemeIds: ["s2"], digueIds: ["d2"], tronconIds: ["t1", "t3"],
-});
-assert.deepEqual(HeritagePanel.normalizeSelection({
-  systemeIds: ["s1", "s1"], digueIds: [], tronconIds: ["t1"],
-}), { systemeIds: ["s1"], digueIds: [], tronconIds: ["t1"] });
-assert.equal(HeritagePanel.normalizeSelection({ tronconIds: ["t1"] }), null);
-assert.equal(HeritagePanel.normalizeSelection({
-  systemeIds: [], digueIds: [], tronconIds: [null],
-}), null);
+assert.deepEqual(HeritagePanel.normalizeSelection({excluded:{systemes:["s1","s1"], ah:[], cours_eau:["r1"]}}),
+  {excluded:{systemes:["s1"], cours_eau:["r1"]}});
+assert.equal(HeritagePanel.normalizeSelection({tronconIds:["t1"]}), null);
+assert.equal(HeritagePanel.normalizeSelection({excluded:{cours_eau:[null]}}), null);
+assert.equal(HeritagePanel.normalizeSelection({excluded:{inconnu:["x"]}}), null);
 '''
         subprocess.run([node, "-e", program], cwd=PROJECT_DIRECTORY, check=True)
 

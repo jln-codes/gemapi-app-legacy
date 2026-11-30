@@ -57,7 +57,7 @@ function environment(preference, fetchOverride=null) {{
     .forEach((id)=>{{elements[id]=new Element();}});
   const rootElement={{querySelector:(selector)=>elements[selector.slice(1)]}};
   const responses=[hierarchy(["t1","t2"]),hierarchy(["t2","t3"]),hierarchy(["t2","t3"])];
-  let fetchCount=0; const hidden=new Set(); const published=[]; const listeners=new Map();
+  let fetchCount=0; const published=[]; const listeners=new Map();
   const bus={{
     publish:(type,payload)=>published.push([type,payload]),
     subscribe:(type,callback)=>{{listeners.set(type,callback);return()=>listeners.delete(type);}},
@@ -65,31 +65,31 @@ function environment(preference, fetchOverride=null) {{
   const checkbox=new Element();
   const storage={{getItem:()=>preference,setItem(){{}}}};
   const heritage=HeritagePanel.createController({{
-    rootElement,hiddenTronconIds:hidden,
+    rootElement,
     fetchJson:fetchOverride||(async()=>responses[Math.min(fetchCount++,responses.length-1)]),
-    onVisibilityChange:(_hidden,selection,context)=>sync.selectionChanged(selection,context),
+    onScopeChange:(selection,context)=>sync.selectionChanged(selection,context),
   }});
   const sync=HeritageSync.createController({{bus,checkbox,heritageController:heritage,storage,windowTarget:null}});
   const snapshots=[];
-  const view={{invalidate:async(mutation)=>{{snapshots.push(["view",mutation.resource,[...hidden],heritage.getSelection().tronconIds]);}}}};
+  const view={{invalidate:async(mutation)=>{{snapshots.push(["view",mutation.resource,heritage.getSelection(),heritage.getSelectedTronconIds()]);}}}};
   const detail={{invalidate:async()=>{{snapshots.push(["detail"]);}}}};
   const mutation=ResourceMutation.createController({{bus,localInstanceId:`local-${{preference}}`}});
   DataInvalidators.register({{mutationController:mutation,heritageController:heritage,
     viewController:view,detailController:detail}});
-  return {{heritage,hidden,published,snapshots,mutation,getFetchCount:()=>fetchCount}};
+  return {{heritage,published,snapshots,mutation,getFetchCount:()=>fetchCount}};
 }}
 const tick=()=>new Promise((resolve)=>setTimeout(resolve,0));
 (async()=>{{
   const outcomes=[];
   for(const preference of ["false","true"]) {{
     const env=environment(preference); await env.heritage.load();
-    await env.heritage.applySelection({{systemeIds:[],digueIds:[],tronconIds:["t2"]}},{{origin:"remote"}});
+    await env.heritage.applySelection({{excluded:{{troncons:["t1"]}}}},{{origin:"remote"}});
     env.published.length=0;
     env.mutation.handleRemoteMutation({{schemaVersion:1,eventId:"reload-event",originClientId:"remote-client",resource:"systemes",action:"update",
       ids:["s1"],originInstanceId:"remote",occurredAt:10}});
     await tick(); await tick();
     await env.heritage.reload();
-    outcomes.push({{preference,selection:env.heritage.getSelection(),hidden:[...env.hidden].sort(),
+    outcomes.push({{preference,selection:env.heritage.getSelection(),
       published:env.published,snapshots:env.snapshots,fetchCount:env.getFetchCount()}});
   }}
   let finishReload;let requestCount=0;
@@ -102,13 +102,13 @@ const tick=()=>new Promise((resolve)=>setTimeout(resolve,0));
   const pendingReload=interactive.heritage.reload();
   await Promise.resolve();
   await interactive.heritage.applySelection(
-    {{systemeIds:[],digueIds:[],tronconIds:["t1"]}},{{origin:"user"}},
+    {{excluded:{{troncons:["t2"]}}}},{{origin:"user"}},
   );
   const publicationsBeforeResponse=interactive.published.length;
   finishReload(hierarchy(["t1","t2","t3"]));
   await pendingReload;
   outcomes.push({{interactive:true,selection:interactive.heritage.getSelection(),
-    hidden:[...interactive.hidden].sort(),published:interactive.published,
+    published:interactive.published,
     publicationsBeforeResponse}});
   process.stdout.write(JSON.stringify(outcomes));
 }})();
@@ -116,8 +116,7 @@ const tick=()=>new Promise((resolve)=>setTimeout(resolve,0));
         outcomes = run_node(program)
         for outcome in outcomes[:2]:
             with self.subTest(preference=outcome["preference"]):
-                self.assertEqual(outcome["selection"]["tronconIds"], ["t2"])
-                self.assertEqual(outcome["hidden"], ["t3"])
+                self.assertEqual(outcome["selection"], {"excluded": {}})
                 self.assertEqual(outcome["published"], [])
                 self.assertEqual(outcome["fetchCount"], 3)
                 query_snapshots = [
@@ -127,12 +126,11 @@ const tick=()=>new Promise((resolve)=>setTimeout(resolve,0));
                 self.assertEqual(
                     query_snapshots,
                     [
-                        ["view", "systemes", ["t3"], ["t2"]],
+                        ["view", "systemes", {"excluded": {}}, ["t2", "t3"]],
                     ],
                 )
         interactive = outcomes[2]
-        self.assertEqual(interactive["selection"]["tronconIds"], ["t1"])
-        self.assertEqual(interactive["hidden"], ["t2", "t3"])
+        self.assertEqual(interactive["selection"]["excluded"]["troncons"], ["t2"])
         self.assertEqual(
             len(interactive["published"]), interactive["publicationsBeforeResponse"]
         )

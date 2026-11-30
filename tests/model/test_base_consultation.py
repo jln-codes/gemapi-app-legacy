@@ -27,7 +27,7 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
             with self.login(user) as c:
                 cat = c.get("/api/data/view-catalog").json()
                 stats = c.get("/api/base-summary").json()["effectifs"]
-                self.assertEqual((len(cat["roots"]), cat["default_root"]), (19, "desordres"))
+                self.assertEqual((len(cat["roots"]), cat["default_root"]), (20, "desordres"))
                 self.assertEqual((stats["desordres_actifs"], stats["desordres_archives"]), (25, 75))
                 for t in cat["tables"]:
                     root = t["id"]
@@ -47,6 +47,69 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
                 self.assertFalse({r["id"] for r in first["rows"]} & {r["id"] for r in other["rows"]})
                 self.assertEqual(first["total"],100)
                 self.assertEqual(c.post("/api/data/view-query",json={**req,"offset":200}).json()["total"],100)
+
+    def test_heritage_scope_for_each_family_and_associated_activities(self):
+        from gemapi_webapp.map_reads import FAMILIES, TREE_FAMILIES
+
+        with self.login("lecture") as client:
+            initial = client.get("/api/base-summary").json()["effectifs"]
+            for family in sorted(TREE_FAMILIES):
+                with self.subTest(family=family):
+                    definition = payload(family, (family, "id"))
+                    rows = client.post("/api/data/view-query", json=definition).json()["rows"]
+                    identifier = rows[0]["id"]
+                    if FAMILIES[family].geom:
+                        original = client.post("/api/consultation/couches/" + family, json={})
+                        self.assertEqual(original.status_code, 200, original.text[:300])
+                        identifier = original.json()["features"][0]["id"]
+                    scope = {"heritage_exclusions": {family: [identifier]}}
+                    filtered = client.post("/api/data/view-query", json={**definition, **scope})
+                    self.assertEqual(filtered.status_code, 200, filtered.text[:300])
+                    self.assertNotIn(identifier, [row["id"] for row in filtered.json()["rows"]])
+                    stats = client.post("/api/base-summary", json=scope)
+                    self.assertEqual(stats.status_code, 200, stats.text[:300])
+                    self.assertEqual(stats.json()["effectifs"][family], filtered.json()["total"])
+                    self.assertLess(filtered.json()["total"], initial[family])
+                    csv_data = client.post("/api/data/export-csv", json={**definition, **scope})
+                    exported = list(csv.reader(io.StringIO(csv_data.content.decode("utf-8-sig")), delimiter=";"))
+                    self.assertEqual(len(exported) - 1, filtered.json()["total"])
+                    self.assertNotIn(identifier, [row[0] for row in exported[1:]])
+                    if FAMILIES[family].geom:
+                        layer = client.post("/api/consultation/couches/" + family, json=scope)
+                        self.assertEqual(layer.status_code, 200, layer.text[:300])
+                        self.assertNotIn(identifier, [feature["id"] for feature in layer.json()["features"]])
+
+            digue, trunk = self.admin.execute("SELECT digue_id,id FROM troncons LIMIT 1").fetchone()
+            joined = payload("digues", ("digues", "id"), ("troncons", "id"), selected_ids=[str(digue)])
+            before = client.post("/api/data/view-query", json=joined).json()["rows"][0]
+            self.assertIn(str(trunk), before["values"][1])
+            joined["heritage_exclusions"] = {"troncons": [str(trunk)]}
+            after = client.post("/api/data/view-query", json=joined).json()["rows"][0]
+            self.assertEqual(after["id"], str(digue))
+            self.assertNotIn(str(trunk), after["values"][1] or "")
+            # Une association N:N réelle atteint le désordre, puis son observation et sa photo.
+            source, disorder, observation, photo = self.admin.execute("""
+                SELECT l.equipement_mesure_id, d.id, o.id, p.id FROM equipements_mesure__desordres l
+                JOIN desordres d ON d.id=l.desordre_id JOIN observations o ON o.desordre_id=d.id
+                JOIN photos p ON p.observation_id=o.id LIMIT 1""").fetchone()
+            scope = {"heritage_exclusions": {"equipements_mesure": [str(source)]}}
+            for key, identifier in (("desordres", disorder), ("observations", observation), ("photos", photo)):
+                definition = payload(key, (key, "id"), selected_ids=[str(identifier)])
+                self.assertEqual(client.post("/api/data/view-query", json=definition).json()["total"], 1)
+                self.assertEqual(client.post("/api/data/view-query", json=definition | scope).json()["total"], 0)
+            layer = client.post("/api/consultation/couches/desordres?archives=true", json=scope)
+            self.assertNotIn(str(disorder), [f["id"] for f in layer.json()["features"]])
+            stats = client.post("/api/base-summary", json=scope).json()["effectifs"]
+            self.assertEqual(stats["desordres_actifs"] + stats["desordres_archives"], stats["desordres"])
+            self.assertLess(stats["photos"], initial["photos"])
+            definition = payload("photos", ("photos", "id"))
+            gpkg = client.post("/api/data/export-gpkg", json=definition | scope)
+            self.assertEqual(gpkg.status_code, 200)
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "selection.gpkg"
+                path.write_bytes(gpkg.content)
+                with sqlite3.connect(path) as db:
+                    self.assertEqual(db.execute("SELECT count(*) FROM vue_resultats").fetchone()[0], stats["photos"])
 
     def test_exports_selection_geometry_and_media(self):
         with self.login("lecture") as c:
