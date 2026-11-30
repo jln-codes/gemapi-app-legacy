@@ -235,8 +235,9 @@ ASSISTANT_TOOLS = [
     HYDROMETRIC_DATA_TOOL,
 ]
 
-MEMORY_SUMMARY_SYSTEM_PROMPT = """Tu condenses une mémoire conversationnelle de gemapi-dev.
+MEMORY_SUMMARY_SYSTEM_PROMPT = """Tu condenses une mémoire conversationnelle de GEMAPI.
 Réponds uniquement avec un résumé factuel compact en français, sans appeler d'outil.
+Écarte les données personnelles, y compris les noms de techniciens et les identités des utilisateurs.
 Préserve en priorité : décisions, objets métier et identifiants, hypothèses retenues,
 contraintes, demandes encore ouvertes, corrections de l'utilisateur et résultats
 métier nécessaires à la suite. Écarte les formulations verbatim, politesses et longs

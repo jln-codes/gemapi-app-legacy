@@ -442,18 +442,15 @@ class AiProviderTest(unittest.TestCase):
             "sur des lignes distinctes",
             response_style,
         )
-        self.assertIn(
-            "Cette application est un prototype expérimental inspiré de SIRS Digues",
-            system_content,
-        )
-        self.assertIn("Elle n’est pas SIRS Digues", system_content)
+        self.assertIn("assistant de consultation de GEMAPI", system_content)
+        self.assertIn("schéma GEMAPI configuré", system_content)
         self.assertIn(
             "données réellement obtenues depuis PostgreSQL/PostGIS",
             system_content,
         )
         self.assertIn("contexte de schéma fourni", system_content)
-        self.assertNotIn("assistant IA de SIRS, une application", system_content)
-        self.assertNotIn("utilisateurs de SIRS", system_content)
+        for obsolete in ("SIRS", "CouchDB", "migration"):
+            self.assertNotIn(obsolete, SYSTEM_PROMPT)
 
         self.assertEqual(
             payload["messages"][1:],
@@ -1433,8 +1430,8 @@ process.stdout.write(JSON.stringify({
         ).read_text(encoding="utf-8")
         css = (FRONTEND_DIRECTORY / "css" / "app.css").read_text(encoding="utf-8")
 
-        for expected in ('id="toggle-queries"', 'aria-controls="queries-view"'):
-            self.assertIn(expected, header)
+        for obsolete in ('id="toggle-queries"', 'aria-controls="queries-view"'):
+            self.assertNotIn(obsolete, header)
         for expected in (
             'id="queries-view"', 'id="close-queries"', 'id="sql-query-form"',
             'id="sql-query-editor"', 'id="sql-query-submit"',

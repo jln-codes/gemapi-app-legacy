@@ -260,7 +260,6 @@ async function navigationOrder(page) {
       if (element.matches(".create-menu")) return "create";
       if (element.matches(".tools-menu")) return "tools";
       if (element.id === "toggle-views") return "views";
-      if (element.id === "toggle-queries") return "queries";
       if (element.matches(".settings-menu")) return "settings";
       if (element.id === "toggle-pwa-settings") return "pwa-settings";
       if (element.id === "toggle-ai") return "ai";
@@ -500,7 +499,7 @@ test("headers Web desktop : ordre fonctionnel commun et variantes Carte/Base", a
 
   await page.goto("/base");
   expect(await navigationOrder(page)).toEqual([
-    "statistics", "views", "queries", "tools", "settings", "ai", "toggle-help",
+    "statistics", "views", "tools", "settings", "ai", "toggle-help",
   ]);
   await expect(page.locator('.view-toggle [aria-current="page"]')).toHaveAttribute("aria-label", "Base");
   await expect(page.locator(".view-switcher")).toHaveAttribute("aria-label", "Carte");

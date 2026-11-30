@@ -25,7 +25,7 @@ test("statistiques, racines, filtres, sélection, exports, fiche et retour à la
   const errors=[]; page.on("pageerror",e=>errors.push(e.message));
   await openBase(page,"lecteur");
   await expect(page.locator("#family-statistics")).toContainText("Désordres archivés");
-  await expect(page.locator("#toggle-queries")).toBeDisabled();
+  await expect(page.locator("#toggle-queries")).toHaveCount(0);
   await capture(page,"statistiques");
   await page.locator("#toggle-help").click();
   await page.getByRole("button",{name:"Consulter le patrimoine dans Base"}).click();

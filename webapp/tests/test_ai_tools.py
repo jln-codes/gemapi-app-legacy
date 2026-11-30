@@ -66,6 +66,8 @@ class MistralSqlToolTest(unittest.TestCase):
         self.assertEqual(request["tool_choice"], "auto")
         self.assertTrue(request["parallel_tool_calls"])
         system_prompt = request["messages"][0]["content"]
+        self.assertIn("assistant de consultation de GEMAPI", system_prompt)
+        self.assertNotRegex(system_prompt, r"(?i)SIRS|CouchDB|migration")
         self.assertIn("query_business_database", system_prompt)
         database_prompt = system_prompt.split("## Schéma PostgreSQL", 1)[1].split(
             "## Localisation des objets métier", 1

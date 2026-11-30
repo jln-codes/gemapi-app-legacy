@@ -84,7 +84,8 @@ class DataViewTest(unittest.TestCase):
     def test_data_page_contains_real_shared_modules_and_sql(self):
         self.assertNotIn("leaflet", self.data_page.casefold())
         self.assertNotIn("map.js", self.data_page)
-        for label in ("Vues", "Requêtes SQL", "Assistant IA"):
+        self.assertNotIn('id="toggle-queries"', self.header_script)
+        for label in ("Vues", "Assistant IA"):
             self.assertIn(label, self.header_script)
         self.assertIn('id="toggle-heritage"', self.header_script)
         for identity in (

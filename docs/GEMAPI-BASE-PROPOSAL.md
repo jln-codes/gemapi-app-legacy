@@ -22,7 +22,7 @@ Les photographies se chargent au dépliage de leur observation. Les miniatures v
 
 ## Proposition historique INIT-07A
 
-**Proposition pour validation.** L’entrée Base garde Statistiques, Vues, Requêtes SQL, Outils et l’onglet Patrimoine. Le constructeur de Vues offre déjà choix de racine, colonnes, filtres et export. La fiche garde son contrôleur et ses sections. Le premier raccordement proposé consiste à remplacer leurs descripteurs Digues et les sources SQL de leurs lignes.
+**Proposition pour validation.** L’entrée Base garde Statistiques, Vues, Outils et l’onglet Patrimoine. Les Vues constituent l’interface privilégiée d’exploitation des données. Le constructeur de Vues offre déjà choix de racine, colonnes, filtres et export. La fiche garde son contrôleur et ses sections. Le premier raccordement proposé consiste à remplacer leurs descripteurs Digues et les sources SQL de leurs lignes.
 
 **Systèmes d’endiguement (MODEL-07).** Reprendre la racine Systèmes, son tableau, sa fiche, ses sélecteurs et ses formulaires. Les Vues filtrent les descendants par `digues.systeme_endiguement_id`. Les statistiques et rapports comptent les identités distinctes après parcours des relations, y compris lorsqu’un désordre concerne plusieurs descendants. Conserver le lien de retour à la fiche système depuis chaque digue.
 
@@ -34,7 +34,8 @@ Les photographies se chargent au dépliage de leur observation. Les miniatures v
 | Statistiques, vue initiale des désordres via système/digue/tronçon | ADAPTER | Préserver les filtres et la navigation par système. Effectifs par famille et actifs/archivés pour les désordres. Garder une vue initiale Désordres, affichant désignation, catégorie, date et cible éventuelle. Choix de la première vue à valider. |
 | Vues, ajout/retrait de colonnes et branches de descendants | ADAPTER | Une ligne par objet racine. Présenter les relations multiples par listes dans la fiche ou filtres d’existence. Choix des colonnes secondaires et tri dans le constructeur existant. |
 | Outils, catalogue des désordres, exports CSV/GPKG | ADAPTER | Conserver le parcours par patrimoine, la sélection et la vue filtrée. Définir les chemins directs/indirects des rapports et requalifier le droit d’export avant activation. |
-| Requêtes SQL, assistant IA, synchronisation locale | ARBITRER | Leur interface existe. Leur contrat de sécurité ou de synchronisation relève de chantiers autonomes. |
+| Éditeur de requêtes SQL | RETIRER | Entrée supprimée. Le retrait des composants propres à l’éditeur est prévu dans la feuille de route. |
+| Assistant IA, synchronisation locale | LOTS DISTINCTS | IA-01 définit la consultation métier en lecture seule et le contexte de sélection. La synchronisation relève du dossier terrain. |
 | Aide, choix de l’onglet, lien profond, retour Carte et sélection croisée | CONSERVER / ADAPTER | Conserver les préférences et gestes. Réviser aide et identités de navigation. Conserver l’ID racine quand on revient d’un enfant. |
 | Consultation des observations et photos depuis le désordre | COMPLÉTER | Conserver le parcours. Autoriser aussi leur sélection comme racines dans Vues et depuis le parent effectif de l’observation. |
 | Filtres sur territoire importé | ADAPTER | Choix d’une commune et intersection documentée dans la proposition Carte. Les communes installées servent au contexte et à la recherche INSEE. |

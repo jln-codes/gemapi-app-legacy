@@ -126,8 +126,6 @@ ${technical ? "" : `
         aria-controls="data-statistics-view" aria-expanded="true">Statistiques</button>
       <button id="toggle-views" ${technical ? "disabled" : ""} class="menu-button" type="button"
         aria-controls="data-view-builder-workspace" aria-expanded="false">Vues</button>
-      <button id="toggle-queries" ${technical ? "disabled" : ""} class="menu-button" type="button"
-        aria-controls="queries-view" aria-expanded="false">Requêtes SQL</button>
       <div class="tools-menu">
         <button id="toggle-tools-menu" ${technical ? "disabled" : ""} type="button" class="menu-button"
           aria-controls="tools-menu-list" aria-expanded="false">Outils</button>

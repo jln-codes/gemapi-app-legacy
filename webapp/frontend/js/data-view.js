@@ -151,7 +151,6 @@
   function openMode(mode) { if (central === "detail" && !detail.close()) return; setMode(mode); }
   statsButton.onclick = () => openMode("statistics");
   viewsButton.onclick = () => openMode(central === "views" ? "statistics" : "views");
-  $("#toggle-queries").disabled = true; $("#toggle-queries").title = "Qualification SQL à venir";
   $('[data-tool-action=offline-consultation]').hidden = true;
   const preferences = AppHeader.bindPreferences({getAccount:() => account, onUrlChange:syncUrl,
     onSelectionChange(enabled) {

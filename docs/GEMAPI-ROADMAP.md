@@ -183,6 +183,37 @@ DEMO-02 livre sur `development` la candidate de Montagny en Lambert-93. Les troi
 
 Le clone contient les GeoPackages, leurs exports SQL et les médias. Les reconstructions indépendantes, le projet QGIS, les essais web et la procédure de bascule sont décrits dans le [bilan local DEMO-02](../audits/GEMAPI-DEMO-02.md). Les services environnementaux, les réponses perdues après commit, la recette physique PWA et GPS, QGIS-02 à QGIS-04, INIT-10 et DEPLOY-01 gardent leurs propres critères de qualification.
 
+## Suites de GEMAPI-SERVICES-01
+
+L’audit de reprise a identifié les composants disponibles dans GEMAPI et les évolutions du donneur. Les lots de restauration retenus sont **METEO-01, HYDRO-01, LIDAR-01 et IA-01**. [Inventaire et preuves de qualification (rapport local)](../audits/GEMAPI-SERVICES-01.md)
+
+### GEMAPI-SQL-01 — Annulé
+
+Les **Vues de Base** constituent l’interface privilégiée pour choisir des colonnes, filtrer, explorer les relations et exporter les résultats. L’entrée « Requêtes SQL » est retirée du menu. L’éditeur interactif ne sera pas restauré.
+
+Prévoir un nettoyage ciblé du panneau dormant de Base, de `sql-tool.js`, des styles propres à l’éditeur, des deux routes historiques `/api/sql/query` et `/api/sql/presets`, des exemples de `sql_presets.py`, de l’exécuteur `interactive_sql.py` et de leurs contrats et tests exclusifs. Avant chaque retrait, vérifier les appelants, y compris ceux des Vues et de leurs exports. Conserver `readonly_sql.py`, les contrôles de lecture et de privilèges, les bornes de durée et de résultat, ainsi que les tests correspondants et la restitution des requêtes réellement utilisées par l’assistant.
+
+### GEMAPI-IA-01 — Assistant de consultation métier
+
+**Statut.** Lot planifié. Les instructions de dialogue et de résumé sont actualisées. La route de chat reste fermée en attendant la qualification des garanties ci-dessous.
+
+**Périmètre.** Couvrir toutes les familles du schéma GEMAPI configuré, leurs référentiels et leurs relations, dans la limite des lectures effectives du login PostgreSQL individuel. Cela inclut les aménagements hydrauliques et leurs composants, les sites terrestres, les prestations et leurs dix cibles, les observations et leurs douze cibles, ainsi que les associations multiples des désordres. Appliquer les exclusions à la donnée concernée en gardant accessibles les autres attributs et relations. Le schéma installé et ses droits font autorité.
+
+**Exécution.** Pour chaque consultation, y compris la résolution de la sélection et l’introspection utile, utiliser la connexion individuelle de la session GEMAPI dans une transaction PostgreSQL `READ ONLY`, quel que soit le profil. Interdire les mutations, le DDL et l’accès aux autres schémas métier, même si le login possède des droits plus étendus dans QGIS. Imposer côté serveur les relations, colonnes, fonctions de lecture et opérations autorisées, y compris dans les jointures, prédicats et agrégats. Qualifier les fonctions PostGIS utilisées indépendamment du schéma d’installation de l’extension. Résoudre les références contre le catalogue autorisé avant exécution, y compris celles des vues et des expressions calculées. Une expression dont les sources ou les effets ne peuvent pas être établis est refusée. Le `search_path` et le prompt seuls ne garantissent pas cette isolation. Revalider les droits et la session avant chaque lecture et restitution. Tout DDL ou changement de privilèges communs nécessite une validation préalable.
+
+**Données personnelles.** Construire la projection consultable à partir du [DDL métier](../model/schema_v0.7.0.sql) et des droits effectifs. Examiner aussi les vues et expressions dérivées. Lorsqu’un champ peut contenir des informations personnelles, exposer uniquement une représentation dont l’innocuité est établie ou omettre ce champ. Appliquer ce contrôle avant qu’un outil, Mistral ou la mémoire de conversation puisse recevoir la valeur. Une colonne nouvelle reste à qualifier.
+
+| Champs à traiter dans le modèle actuel | Règle à qualifier |
+|---|---|
+| `techniciens.nom`, `prenom`, `login`, identifiant du technicien et FK `prestations.technicien_id` | Exclure noms, logins et identifiants permettant de retrouver une personne, y compris la colonne calculée `prestations_fiches.technicien`. La prestation reste consultable par sa cible, son statut et ses mesures. |
+| `modifie_par`, `ah_sections.valide_par`, `observations.observateur` et leurs reprises dans les vues | Exclure les identités d’auteur, de validateur et d’observateur. Réserver l’identité SQL au contrôle interne de la session. |
+| `prestataires.nom`, noms, désignations ou identifiants externes saisis librement, `prestations.intitule`, `description`, commentaires, `observations.evolution` et `suite` | Examiner les noms de personnes physiques, mentions nominatives et coordonnées de contact dans les contenus libres. Distinguer les libellés métier de référentiel validés des textes saisis. |
+| `photos.storage_key`, images, légendes, commentaires, `prestations.photo_1`, `photo_2` et commentaires associés | Écarter les chemins, métadonnées et contenus pouvant identifier des personnes. Préserver les informations non personnelles utiles, par exemple l’effectif de photos d’une observation autorisée. |
+
+**Contexte et outils.** Carte et Base fournissent la famille et l’identifiant de l’objet sélectionné. Le serveur résout cet objet dans la session courante, avec la même projection que pour une lecture IA. Une sélection absente, modifiée, périmée ou devenue inaccessible donne lieu à une clarification ou à un état explicite. Isoler historique, résumé et caches entre utilisateurs et générations. Le prompt de dialogue et celui de résumé se réfèrent au modèle GEMAPI actuel. La qualification de **GEMAPI-METEO-01** conditionne l’activation de l’outil de prévisions. Celle de **GEMAPI-HYDRO-01** conditionne l’activation des outils de sites et de mesures. Appliquer le périmètre bassin puis administratif défini dans TERRITOIRE-01. L’assistant métier peut être qualifié indépendamment de ces flux.
+
+**Recette avant ouverture.** Sur une base jetable avec schéma applicatif personnalisé et schéma métier voisin, exercer Consultation, Prestations et Patrimoine, un retrait de privilège et deux sessions successives. Vérifier la lecture des attributs non personnels dans chaque famille, les jointures entre objets et les sélections Carte/Base. Vérifier le refus des mutations, du DDL, des accès au schéma voisin et des accès directs ou indirects aux champs personnels. Placer des valeurs personnelles synthétiques reconnaissables dans les colonnes, vues et textes à risque. Avec un fournisseur simulé, contrôler leur absence des appels sortants, résultats, historiques, résumés, caches et journaux, y compris après révocation. Tester les outils environnementaux absents puis disponibles après leur qualification. Conditionner l’ouverture de la route IA à la réussite de ces contrôles techniques.
+
 ### GEMAPI-RENAME-01 — Nomenclature technique
 
 La distribution générale est `gemapi-dev` et le backend est distribué sous le nom `gemapi-webapp`. Les imports utilisent `gemapi_dev` et `gemapi_webapp`. Les clés de connexion, le modèle, le nom du projet Compose de chaque installation et l’identité des dossiers terrain sont indépendants de ces noms. La mise à jour d’une installation conserve son origine web, ses volumes, ses médias et sa configuration privée. [Procédure de mise à jour](GEMAPI-NOMENCLATURE.md)
