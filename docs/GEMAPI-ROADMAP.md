@@ -157,7 +157,7 @@ La future démonstration publique sera modifiable. Conditionner son ouverture à
 
 ### GEMAPI-DEPLOY-01 — Automatiser l’installation de la démonstration
 
-L’installateur prépare explicitement la base Montagny sur PostgreSQL/PostGIS indépendant, les permissions SQL, le compte public de démonstration, les médias, la configuration Compose et les identifiants PWA. La recette couvre la connexion individuelle TLS/SCRAM depuis Docker, le préremplissage et les lectures protégées, ainsi que la préservation de la base et des médias lors des redémarrages. [Parcours d’installation](GEMAPI-DEPLOY.md)
+L’installateur prépare explicitement la base de démonstration sur PostgreSQL/PostGIS indépendant, les permissions SQL, le compte public de démonstration, les médias, la configuration Compose et les identifiants PWA. La recette couvre la connexion individuelle TLS/SCRAM depuis Docker, le préremplissage et les lectures protégées, ainsi que la préservation de la base et des médias lors des redémarrages. [Parcours d’installation](GEMAPI-DEPLOY.md)
 
 ### GEMAPI-DEPLOY-02 — Préparer PostgreSQL sur le poste local
 
@@ -183,9 +183,9 @@ Le lot de Montagny (64 communes et deux contours distincts) a été qualifié su
 
 Lors du raccordement des services environnementaux, employer par défaut le bassin hydrographique, puis le territoire administratif à défaut. Qualifier ce choix séparément pour les pluviomètres, les polygones de Thiessen, les prévisions météo et les stations hydrométriques. La caméra ne détermine aucune emprise fournisseur. Reprendre le moteur de stations optimisé de Digues App à partir de `ebd35689`, qui consulte Hub’Eau sans passer par le graphe TOPAGE pour le catalogue cartographique. Étudier séparément les usages exigeant une sélection amont/aval et la politique de cache. L’ouverture des services relève de leur qualification dédiée.
 
-## Démonstration de Montagny et validation locale
+## Démonstration GEMAPI et validation locale
 
-DEMO-02 livre sur `development` la candidate de Montagny en Lambert-93. Les trois GeoPackages validés fournissent les 64 communes, le contour administratif et le bassin hydrographique. Les six cours d’eau du scénario reprennent des formes et des noms de l’ancien réseau fictif. La fourniture et la qualification du réseau réel relèvent du responsable.
+DEMO-02 livre sur `development` le jeu de données de démonstration situé autour de Montagny en Lambert-93. Les trois GeoPackages validés fournissent les 64 communes, le contour administratif et le bassin hydrographique. Les six cours d’eau du scénario reprennent des formes et des noms de l’ancien réseau fictif. La fourniture et la qualification du réseau réel relèvent du responsable.
 
 | Chantier | Résultat attendu | Qualification attendue |
 |---|---|---|

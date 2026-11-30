@@ -3,7 +3,7 @@ const {test, expect} = require("@playwright/test");
 const {closeTestSession} = require("./fixtures/close-test-session");
 const {servePublicBasemaps} = require("./fixtures/public-basemaps");
 
-test.skip(!process.env.GEMAPI_TEST_PASSWORD, "Cluster de Montagny jetable requis.");
+test.skip(!process.env.GEMAPI_TEST_PASSWORD, "Une base de démonstration jetable est requise.");
 test.use({trace:"off"});
 test.afterEach(closeTestSession);
 
@@ -78,7 +78,7 @@ for (const width of [1280, 390]) test.describe(width + " px", () => {
     await page.getByLabel("Mot de passe").fill(process.env.GEMAPI_TEST_PASSWORD);
     await page.getByRole("button",{name:"Se connecter"}).click();
     await expect(page.locator("#toggle-map-search")).toBeEnabled({timeout:30000});
-    // Témoin navigateur sans emprise ni parent. La base de Montagny reste intacte.
+    // Témoin navigateur sans emprise ni parent. La base de démonstration reste intacte.
     const sample = "00000000-0000-4000-8000-000000000099";
     await page.route("**/api/systemes-endiguement", async route => {
       const response = await route.fetch();

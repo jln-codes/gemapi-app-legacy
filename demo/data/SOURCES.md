@@ -1,4 +1,4 @@
-# Sources de la démonstration de Montagny
+# Sources du jeu de données de démonstration
 
 Les digues, aménagements, sites, interventions et inspections appartiennent à un scénario fictif. Les sept exports de `demo/sql/` alimentent la reconstruction en Lambert-93.
 

@@ -1,4 +1,4 @@
-"""Contrats des services avancés sur une reconstruction privée de Montagny."""
+"""Contrats des services avancés sur une reconstruction privée du jeu de données de démonstration."""
 import unittest
 from unittest.mock import patch
 from psycopg import sql

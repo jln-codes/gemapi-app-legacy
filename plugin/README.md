@@ -48,7 +48,7 @@ Pour générer le projet d’un schéma installé, fournir le service libpq de c
 /usr/bin/python3 plugin/tools/projet_qgis.py --generer --service sig_local territoire.qgz
 ```
 
-Sans `--service`, la commande reproduit hors ligne le projet de Montagny en Lambert-93. La génération utilise le modèle QGZ versionné et le mécanisme XML/ZIP du donneur. Les styles embarqués, les widgets et les relations sont conservés. Une destination de génération doit être neuve. Sur deux copies de travail fictives compatibles, la commande suivante compare les réglages. Ajouter `--appliquer` pour synchroniser avec sauvegarde préalable dans le répertoire fourni.
+Sans `--service`, la commande reproduit hors ligne le projet QGIS de démonstration en Lambert-93. La génération utilise le modèle QGZ versionné et le mécanisme XML/ZIP du donneur. Les styles embarqués, les widgets et les relations sont conservés. Une destination de génération doit être neuve. Sur deux copies de travail fictives compatibles, la commande suivante compare les réglages. Ajouter `--appliquer` pour synchroniser avec sauvegarde préalable dans le répertoire fourni.
 
 ```sh
 /usr/bin/python3 plugin/tools/projet_qgis.py --simuler --source demo/prestations_demo.qgz demo/mon_projet.qgz
