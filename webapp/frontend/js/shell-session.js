@@ -30,7 +30,6 @@
     clearTimeout(retry);
     window.InterPageBus?.close();
     window.InterPageBus = null;
-    document.querySelector("#map-selection-return")?.remove();
     identity = null;
     lastActivity = 0;
     showAccountAction(state);
@@ -57,20 +56,6 @@
         const bus = window.InterPageBusFactory?.createBus(source, {BroadcastChannelClass: BroadcastChannel,
           channelName: "gemapi:carte-base:" + next.context});
         window.InterPageBus = bus;
-        if (source === "data" && bus) {
-          bus.subscribe("map-selection", item => {
-            if (!window.HeritageSelectionSync?.readPreference() || typeof item?.libelle !== "string") return;
-            let control = document.querySelector("#map-selection-return");
-            if (!control) {
-              control = document.createElement("button");
-              control.id = "map-selection-return";
-              document.querySelector("#app-workspace").before(control);
-            }
-            control.textContent = "Localiser sur Carte · " + item.libelle;
-            control.onclick = () => bus.publish("locate-selection", {famille:item.famille, id:item.id});
-          });
-          bus.publish("request-selection", null);
-        }
         window.dispatchEvent(new CustomEvent("gemapi:session", {detail:next}));
       }
       activityInterval = Number(res.headers.get("X-Gemapi-Activity-Interval")) || 30000;

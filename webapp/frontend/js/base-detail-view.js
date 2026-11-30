@@ -166,7 +166,7 @@
       createObservation.hidden = !canCreate;
       scroll.hidden = editing && !inlineEditing; primary.hidden = editing && inlineEditing; editorHost.hidden = !editing;
     }
-    return { node, button, panel, header, actions, title, subtitle, status, error, back, close, map, edit, scroll, grid, extensions, children: context, followup,
+    return { node, button, panel, header, actions, title, subtitle, status, error, back, close, map, edit, scroll, grid, primary, extensions, children: context, followup,
       followupActions, observationList, observationsToggle, editorHost, slots, slot, render, updateProperties, sync };
   }
   return { create, format, fieldSize, fieldLabel };

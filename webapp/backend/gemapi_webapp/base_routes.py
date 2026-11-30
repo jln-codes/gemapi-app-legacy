@@ -57,18 +57,21 @@ def register_base_routes(app, read, verify_origin):
                       photographies: bool = False):
         with read(request) as db:
             if photographies:
-                parent = OBSERVATION_PARENTS.get(famille)
+                parent = "id" if famille == "observations" else OBSERVATION_PARENTS.get(famille)
                 if not parent:
                     fail(404, "Cette famille ne porte pas d’observations directes.")
+                order = ("date_photo DESC NULLS LAST, id DESC" if famille == "observations"
+                         else "coalesce(date_photo,date_observation) DESC, id")
+                notes = "p.photographe, p.commentaire," if famille == "observations" else ""
                 rows = db.rows(f"""WITH photos AS (
-                    SELECT p.id, p.designation, p.date_photo, o.id AS observation_id,
+                    SELECT p.id, p.designation, p.date_photo, {notes} o.id AS observation_id,
                         o.date_observation, o.designation AS observation, p.storage_key IS NOT NULL AS media
                     FROM {db.schema}.observations o JOIN {db.schema}.photos p ON p.observation_id=o.id
                     WHERE o.{parent}=%s)
                     SELECT total, page.* FROM (SELECT count(*) AS total FROM photos) n
-                    LEFT JOIN (SELECT * FROM photos ORDER BY coalesce(date_photo,date_observation) DESC, id
+                    LEFT JOIN (SELECT * FROM photos ORDER BY {order}
                                LIMIT 20 OFFSET %s) page ON true
-                    ORDER BY coalesce(page.date_photo,page.date_observation) DESC, page.id""", (id, offset))
+                    ORDER BY {order}""", (id, offset))
                 total = rows[0]["total"]
                 return {"items": [{k: v for k, v in row.items() if k != "total"} for row in rows if row["id"]],
                         "total": total}
