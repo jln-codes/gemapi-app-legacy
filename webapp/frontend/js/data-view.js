@@ -45,6 +45,9 @@
     const legacy = BaseDetailRegistry.definitions[key]?.fields || [];
     for (const [name,value] of Object.entries(values)) {
       if (value == null || value === "" || /^photo_[12]_presente$/.test(name) || ["id_cible", "famille_cible"].includes(name) ||
+          (value === data.libelle && ["designation","intitule","nom","libelle","digue_nom","etat_reference"].includes(name)) ||
+          (name === "dernier_niveau_urgence_id" && values.urgence_recente) ||
+          (name === "derniere_observation_id" && def.observationParent) ||
           (name.endsWith("_id") && links.items.some(link => link.id === value)) ||
           (name.endsWith("_id") && values[name.slice(0,-3)] != null)) continue;
       const known = legacy.find(f => f.key === name);
@@ -68,11 +71,17 @@
       for (const row of page.items) {
         if ((item.definition.observationParent && row.famille === "observations" && row.liens.includes("Enfant direct")) ||
             (key === "observations" && row.famille === "photos")) continue;
-        const block = view.slot(row.liens.join("-"),row.liens.join(" · "));
+        const child = row.liens.includes("Enfant direct");
+        const block = view.slot(row.liens.join("-"),row.liens.join(" · "),{parent:child ? view.children : view.extensions});
         const entry = view.node("div","base-relation");
         entry.append(view.button(definitions[row.famille].label+" · "+row.libelle,() => navigate(row.famille,row.id)));
-        if (!item.map && (row.liens.includes("Parent direct") || row.liens.includes("Association explicite")))
-          entry.append(view.button("Localiser le rattachement",() => locate(row.famille,row.id)));
+        if (!item.map && (row.liens.includes("Parent direct") || row.liens.includes("Association explicite"))) {
+          const focus = view.button("Localiser le rattachement",() => {
+            if (!detail.getState().editing) locate(row.famille,row.id);
+          });
+          focus.classList.add("base-relation__locate");
+          entry.append(focus);
+        }
         block.append(entry);
       }
       if (page.suite != null) {
@@ -83,8 +92,10 @@
             if (isCurrent()) { button.remove(); append(next); }
           } catch (e) { if (isCurrent()) { view.error.textContent=e.message; button.disabled=false; } }
         });
-        view.extensions.append(button);
+        (item.definition.hasChildren ? view.children : view.extensions).append(button);
       }
+      if (item.definition.hasChildren && !view.children.childElementCount)
+        view.children.append(view.node("p","base-followup__status","Aucun objet enfant rattaché."));
     }
     append(item.links);
     if (key === "desordres") {
@@ -235,6 +246,7 @@
       const table=catalog.tables.find(t=>t.id===item.famille);
       definitions[item.famille]={label:item.titre,fiche:item.fiche,sections:BaseDetailRegistry.SECTIONS,
         observationParent:catalog.observation_parents?.[item.famille],
+        hasChildren:catalog.parents_with_children?.includes(item.famille),
         group:catalog.roots.find(r=>r.id===item.famille)?.group,labels:Object.fromEntries((table?.fields || []).map(f=>[f.id,f.label]))};
     }
     privateControls.forEach(c=>c.disabled=false); workspace.hidden=false;

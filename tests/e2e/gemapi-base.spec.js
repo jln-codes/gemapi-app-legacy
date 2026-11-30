@@ -200,6 +200,92 @@ test("Fiches de Base, suivi chronologique, médias différés et trois profils",
   await expect(page.getByRole("button",{name:"Ajouter une observation"})).toHaveCount(0);
 });
 
+test("Fiches de Base, colonnes et carrousel chronologique à trois largeurs",async({page})=>{
+  test.skip(!process.env.GEMAPI_TEST_BASE_FICHES,"Jeu de qualification des fiches requis.");
+  test.setTimeout(240000);
+  await page.goto("/?retour=base");
+  await page.getByLabel("Identifiant PostgreSQL").fill("gestion");
+  await page.getByLabel("Mot de passe").fill(password);
+  await page.getByRole("button",{name:"Se connecter"}).click();
+  await page.waitForURL("**/base");
+  await expect(page.locator("#family-statistics section")).toHaveCount(8,{timeout:30000});
+  const media=[];
+  page.on("request", r=>{const url=new URL(r.url()); if (/\/photos\/[^/]+\/content$/.test(url.pathname)) media.push(url.search);});
+  await directFiche(page,"desordres",ficheId(810));
+  const pane=page.locator("#data-entity-detail"), left=pane.locator(".base-detail__object"),
+    right=pane.locator(".base-detail__children"), mode=right.getByRole("button",{name:"Photographies",exact:true}),
+    observations=right.getByRole("button",{name:"Observations",exact:true}), cards=right.locator("[data-observation-id]"),
+    slide=right.locator(".base-followup__slide"), counter=right.locator(".base-followup__navigation [aria-live]"),
+    next=right.getByRole("button",{name:"Photo suivante"}), previous=right.getByRole("button",{name:"Photo précédente"});
+  await expect(left.locator("[data-section=technical]")).toHaveCount(1);
+  await expect(left.locator("[data-section=reports]")).toHaveCount(1);
+  await expect(left.locator("[data-field=designation]")).toHaveCount(0);
+  for (const card of [cards.nth(0),cards.nth(1)]) {
+    await card.locator("summary").click();
+    await expect(card.locator("figure")).toHaveCount(2);
+  }
+  for (const width of [1280,960,720]) {
+    await page.setViewportSize({width,height:900});
+    await pane.locator(".base-detail__scroll").evaluate(e=>e.scrollTop=0);
+    const l=await left.boundingBox(), r=await right.boundingBox();
+    expect(r.x).toBeGreaterThan(l.x+l.width-1);
+    expect(Math.abs(l.y-r.y)).toBeLessThan(2);
+    expect(l.width/(l.width+r.width)).toBeCloseTo(.45,1);
+    const thumbs=cards.first().locator("figure");
+    expect(Math.abs((await thumbs.nth(0).boundingBox()).y-(await thumbs.nth(1).boundingBox()).y)).toBeLessThan(2);
+    expect(await pane.locator(".base-detail__scroll").evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(cards.first().locator("figure img").first()).toBeVisible();
+    await capture(page,"observations-"+width);
+    await mode.click();
+    await expect(slide.locator("img")).toBeVisible();
+    await expect(slide).toContainText("Date de la photographie · 23/12/2024");
+    await expect(counter).toHaveText("1 / 22");
+    await capture(page,"carrousel-"+width);
+    await observations.click();
+    await pane.locator("#data-entity-detail-edit").click();
+    await expect(left.locator("form")).toBeVisible();
+    await expect(right.locator("details[open]")).toHaveCount(2);
+    expect((await right.boundingBox()).x).toBeCloseTo(r.x,0);
+    await capture(page,"edition-objet-"+width);
+    await left.getByRole("button",{name:"Annuler"}).click();
+  }
+  await mode.click();
+  await expect(previous).toBeDisabled();
+  expect(media).not.toContain("");
+  await slide.getByRole("button",{name:"Ouvrir en grand · Vue précédente A"}).click();
+  const dialog=page.getByRole("dialog",{name:"Vue précédente A"});
+  await expect(dialog.locator("img")).toBeVisible();
+  await dialog.getByRole("button",{name:"Fermer"}).click();
+  const captions=[];
+  for (let position=2; position<=22; position++) {
+    await next.click(); await expect(counter).toHaveText(position+" / 22");
+    if (position <= 3) captions.push(await slide.locator("figcaption").innerText());
+  }
+  expect(captions.some(t=>t.includes("Vue récente B") && t.includes("Date de l’observation · 21/12/2024"))).toBe(true);
+  await expect(next).toBeDisabled();
+  await previous.click(); await expect(counter).toHaveText("21 / 22");
+  await previous.click(); await expect(counter).toHaveText("20 / 22");
+  expect(media.filter(s=>s==="")).toHaveLength(1);
+  await directFiche(page,"sites_terrestres",ficheId(815));
+  await mode.click(); await expect(counter).toHaveText("1 / 1");
+  await expect(slide).toContainText("Date de l’observation · 15/11/2024");
+  await expect(slide).toContainText("Vue du site");
+  await expect(slide.locator("img")).toBeVisible();
+  await capture(page,"carrousel-date-observation-720");
+  await expect(previous).toBeDisabled(); await expect(next).toBeDisabled();
+  await directFiche(page,"sites_terrestres",ficheId(814));
+  await mode.click(); await expect(counter).toHaveText("Aucune photographie.");
+  const photo=await page.evaluate(async()=> (await BaseAccess.json("/api/consultation/recherche?famille=photos&q=Vue%20du%20site")).items[0].id);
+  await directFiche(page,"photos",photo);
+  await expect(left).toContainText("Parent direct");
+  await expect(right).toBeHidden();
+  for (const width of [1280,720]) {
+    await page.setViewportSize({width,height:900});
+    expect((await left.boundingBox()).width).toBeGreaterThan(width*.87);
+    await capture(page,"photo-sans-enfant-"+width);
+  }
+});
+
 test("Fiches de Base, création, édition, annulation et largeur disponible",async({page})=>{
   test.skip(!process.env.GEMAPI_TEST_BASE_FICHES,"Jeu de qualification des fiches requis.");
   test.setTimeout(240000);

@@ -12,7 +12,8 @@
   const labels = {urgence_id:"Urgence", suite_apporter_id:"Suite à apporter", type_id:"Type", cote_id:"Côté",
     position_id:"Position", source_id:"Source", prestataire_id:"Prestataire", technicien_id:"Technicien",
     systeme_endiguement_id:"Système d’endiguement", date_observation:"Date d’observation", date_photo:"Date de prise de vue",
-    evolution:"Évolution", nombre_desordres:"Nombre de désordres"};
+    evolution:"Évolution", nombre_desordres:"Nombre de désordres", suite_apporter:"Suite à apporter",
+    type_rive:"Type de rive", cote:"Côté", materiau:"Matériau", materiau_haut:"Matériau haut", materiau_bas:"Matériau bas"};
   function fieldLabel(name, fallback) {
     return labels[name] || (fallback?.match(/(?:\bid\b|^Identifiant du |^Identifiant de )/i) ? undefined : fallback)
       || name.replace(/_id$/, "").replaceAll("_", " ").replace(/^./, char => char.toLocaleUpperCase("fr"));
@@ -79,7 +80,15 @@
     followupActions.append(observationsToggle, createObservation); followup.append(followupTitle, followupActions, observationList);
     scroll.append(grid, extensions, followup);
     const editorHost = node("div", "base-detail__editor-host"); editorHost.hidden = true;
-    panel.replaceChildren(header, status, error, scroll, editorHost);
+    if (inlineEditing) {
+      const object = node("div", "base-detail__object");
+      object.append(primary, editorHost, extensions);
+      context.classList.add("base-detail__children");
+      grid.classList.add("base-detail__object-layout");
+      grid.replaceChildren(object, context);
+      scroll.replaceChildren(grid);
+      panel.replaceChildren(header, status, error, scroll);
+    } else panel.replaceChildren(header, status, error, scroll, editorHost);
     const slots = new Map(), properties = new Map();
     let contextualSubtitle = "Consultation";
     function section(key, titleText, parent = extensions, collapsed = false) {
@@ -113,12 +122,16 @@
     }
     function render(detail) {
       primary.replaceChildren(); context.replaceChildren(); extensions.replaceChildren();
+      if (inlineEditing) context.hidden = !(detail.definition.hasChildren ?? (detail.definition.observationParent ||
+        detail.resource === "observations" || detail.links?.items.some(row => row.liens.includes("Enfant direct"))));
       slots.clear(); properties.clear();
       const fields = detail.fields || Registry.fields(detail.resource, detail.values);
       for (const group of detail.definition.sections) {
         const entries = fields.filter(spec => spec.section === group.key);
         if (!entries.length) continue;
-        const block = section(group.key, group.title, group.column === "primary" ? primary : context, group.collapsed);
+        const column = inlineEditing && group.key === "technical" ? extensions
+          : inlineEditing || group.column === "primary" ? primary : context;
+        const block = section(group.key, group.title, column, group.collapsed);
         if (group.key === "historical") block.append(node("p", "base-detail__help", "Valeurs renseignées conservées, complémentaires au profil habituel de ce type."));
         const list = node("dl", "base-detail__properties");
         for (const spec of entries) {
@@ -151,9 +164,9 @@
       back.disabled = close.disabled = pending; map.disabled = pending || loading || editing;
       map.hidden = !canMap; edit.hidden = !canEdit || editing && !inlineEditing; edit.disabled = loading || pending || editing;
       createObservation.hidden = !canCreate;
-      scroll.hidden = editing; editorHost.hidden = !editing;
+      scroll.hidden = editing && !inlineEditing; primary.hidden = editing && inlineEditing; editorHost.hidden = !editing;
     }
-    return { node, button, panel, header, actions, title, subtitle, status, error, back, close, map, edit, scroll, grid, extensions, followup,
+    return { node, button, panel, header, actions, title, subtitle, status, error, back, close, map, edit, scroll, grid, extensions, children: context, followup,
       followupActions, observationList, observationsToggle, editorHost, slots, slot, render, updateProperties, sync };
   }
   return { create, format, fieldSize, fieldLabel };

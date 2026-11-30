@@ -17,7 +17,7 @@
     const document = panel.ownerDocument;
     let current = null, target = null, source = "statistics", generation = 0, capturedRuntime;
     let loading = false, editing = false, stale = false, originFocus = null, readScroll = 0;
-    let currentRead = null;
+    let currentRead = null, openingEditor = false;
     const stack = [];
     let reperageSummary = null, characteristics = null, inverse = null;
     const can = permission => readOnly ? permission === "business.read" : !root.BusinessRuntime || root.BusinessRuntime.can(permission);
@@ -36,7 +36,7 @@
     function getState() {
       const editState = editing ? editor.getState() : {};
       return { open: !panel.hidden && Boolean(target), resource: target?.resource || null, id: target?.id || null,
-        editing, loading, pending: Boolean(editState.pending || extensionPending()), forbidden: Boolean(editState.forbidden),
+        editing, loading, pending: Boolean(openingEditor || editState.pending || extensionPending()), forbidden: Boolean(editState.forbidden),
         conflict: Boolean(editState.conflict), stale: stale || Boolean(editState.stale), baseVersion: editState.baseVersion ?? current?.values.version ?? null };
     }
     function sync() {
@@ -53,7 +53,7 @@
     }
     function allowLeave() {
       if(current?.resource==='troncons'&&root.TronconReperage?.isOpenFor(current.id)&&!root.TronconReperage.close())return false;
-      if (!active() || extensionPending() || editing && editor.isBlocked()) return false;
+      if (!active() || openingEditor || extensionPending() || editing && editor.isBlocked()) return false;
       if (characteristics?.hasDraft() && !root.confirm("Abandonner les modifications de cette fiche ?")) return false;
       if (editor && !editor.close()) return false;
       editing = false; return true;
@@ -63,8 +63,10 @@
       reperageSummary = characteristics = inverse = null;
     }
     function followupState() {
-      const rows = Array.from(view.extensions?.querySelectorAll?.("[data-observation-id]") || []);
-      return { observations: rows.filter(row => row.open).map(row => row.dataset.observationId), observationCount: rows.length };
+      const rows = Array.from(view.children?.querySelectorAll?.("[data-observation-id]") || []);
+      const carousel = view.children?.querySelector?.(".base-followup__carousel");
+      return { observations: rows.filter(row => row.open).map(row => row.dataset.observationId), observationCount: rows.length,
+        photosMode: Boolean(carousel && !carousel.hidden), photoIndex: Number(carousel?.dataset.photoIndex || 0) };
     }
     function snapshot() { return target && { ...target, scroll: view.scroll.hidden ? readScroll : view.scroll.scrollTop,
       followupOpen: !view.observationList.hidden, ...followupState() }; }
@@ -75,12 +77,11 @@
       finally { if (currentRead === operation) currentRead = null; }
     }
     async function performLoad({ scroll = 0, focus = true, propagateError = false, followupOpen = false,
-      observations = [], observationCount = 0 } = {}) {
+      observations = [], observationCount = 0, photosMode = false, photoIndex = 0 } = {}) {
       const token = ++generation, selected = { ...target };
       const previous = current?.id === selected.id && current.resource === selected.resource ? current : null;
       loading = true; stale = false;
       disposeExtensions(); current = null;
-      view.scroll.replaceChildren(view.grid, view.extensions, view.followup);
       view.grid.hidden = true; view.extensions.replaceChildren(); view.followup.hidden = true;
       view.title.textContent = definitions[selected.resource].label;
       view.status.textContent = `Chargement de la fiche ${definitions[selected.resource].label.toLocaleLowerCase("fr")}…`;
@@ -89,7 +90,7 @@
         const detail = await repository.read(selected.resource, selected.id);
         if (!live(token)) return false;
         current = detail;
-        if (readOnly) detail.followupState = { observations, observationCount, scroll };
+        if (readOnly) detail.followupState = { observations, observationCount, scroll, photosMode, photoIndex };
         view.grid.hidden = false;
         view.render(detail); mountExtensions(detail, token); view.scroll.scrollTop = scroll;
         if (followupOpen && detail.definition.observations) {
@@ -122,8 +123,7 @@
       capturedRuntime = root.BusinessRuntime;
       target = { resource, id: identifier }; panel.hidden = false;
       onShow({ source, entityClass: resource, entityId: identifier });
-      return load({ scroll: restore?.scroll || 0, followupOpen: restore?.followupOpen || false,
-        observations: restore?.observations, observationCount: restore?.observationCount });
+      return load(restore || {});
     }
     function navigate(resource, id) { return open(resource, id, source, [], { internal: true }); }
     function back() {
@@ -135,7 +135,7 @@
       if (!force && !allowLeave()) return false;
       if (force && canEditResource) editor?.close(true);
       generation++; disposeExtensions(); stack.length = 0;
-      current = target = null; loading = editing = stale = false; panel.hidden = true;
+      current = target = null; openingEditor = loading = editing = stale = false; panel.hidden = true;
       onClose({ source });
       const previousFocus = originFocus; originFocus = null;
       queueMicrotask(() => { if (previousFocus?.isConnected && !previousFocus.closest?.("[hidden]")) previousFocus.focus({ preventScroll: true }); });
@@ -151,12 +151,12 @@
     }
     async function openEditor(resource, id, options) {
       const detail = current, token = generation;
-      readScroll = view.scroll.scrollTop; editing = true;
-      // Editors must not run alongside mutable children in the read view.
+      readScroll = view.scroll.scrollTop; editing = openingEditor = true;
+      // Suspendre les extensions éditables historiques. Le suivi de Base reste consultable.
       disposeExtensions(); sync();
       try {
         const opened = await editor.open(resource, id, options);
-        if (!live(token)) { editor.close(); return false; }
+        if (!live(token)) return false;
         if (!opened) {
           view.error.textContent = "La modification n’a pas pu être ouverte.";
           // Keep a failed editor visible if it owns an active draft/uncertain result.
@@ -169,7 +169,7 @@
           if (!editor.hasDraft() && !editor.isBlocked() && editor.close()) { editing = false; if (!readOnly) mountExtensions(detail, token); }
         }
         return false;
-      } finally { if (live(token)) sync(); }
+      } finally { if (live(token)) { openingEditor = false; sync(); } }
     }
     async function returnFromEditor(result) {
       if (!target || !active()) return false;

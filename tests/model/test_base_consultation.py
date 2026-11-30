@@ -22,6 +22,58 @@ def payload(root, *columns, **options):
 
 
 class BaseConsultationTest(DisposableDemo, unittest.TestCase):
+    def test_photo_carousel_uses_each_direct_observation_parent(self):
+        # Déduire les parents du DDL installé, indépendamment du registre HTTP.
+        parents = self.admin.execute("""SELECT parent.relname, col.attname
+            FROM pg_constraint c JOIN pg_class parent ON parent.oid=c.confrelid
+            JOIN pg_attribute col ON col.attrelid=c.conrelid AND col.attnum=c.conkey[1]
+            WHERE c.conrelid='observations'::regclass AND c.contype='f' AND col.atttypid='uuid'::regtype
+            ORDER BY parent.relname""").fetchall()
+        self.assertEqual(len(parents), 12)
+        with self.login("lecture") as c:
+            self.assertEqual(c.get("/api/data/view-catalog").json()["observation_parents"], dict(parents))
+            for family, fk in parents:
+                with self.subTest(family=family):
+                    obj = self.admin.execute(sql.SQL("SELECT id FROM {} ORDER BY id LIMIT 1").format(
+                        sql.Identifier(family))).fetchone()[0]
+                    obs, photo = uuid4(), uuid4()
+                    self.admin.execute(sql.SQL("INSERT INTO observations(id,{},date_observation) VALUES (%s,%s,'2099-01-01')")
+                                       .format(sql.Identifier(fk)), (obs, obj))
+                    try:
+                        self.admin.execute("INSERT INTO photos(id,observation_id) VALUES (%s,%s)", (photo, obs))
+                        path = f"/api/base/suivi/{family}/{obj}?photographies=true"
+                        response = c.get(path)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertEqual(response.headers["cache-control"], "private, no-store")
+                        result = response.json()
+                        row = result["items"][0]
+                        self.assertEqual((row["id"],row["observation_id"],row["date_photo"],row["date_observation"]),
+                                         (str(photo),str(obs),None,"2099-01-01"))
+                        self.assertNotIn("storage_key", row)
+                        self.assertEqual(c.get(path+"&offset=100000").json(), {"items":[], "total":result["total"]})
+                    finally:
+                        self.admin.execute("DELETE FROM photos WHERE id=%s", (photo,))
+                        self.admin.execute("DELETE FROM observations WHERE id=%s", (obs,))
+            self.assertEqual(c.get(f"/api/base/suivi/prestations/{uuid4()}?photographies=true").status_code,404)
+
+    def test_photo_variants_keep_the_original_and_bound_the_preview(self):
+        from PIL import Image
+        with self.login("lecture") as client:
+            photo = self.admin.execute("SELECT id FROM photos WHERE storage_key IS NOT NULL ORDER BY id LIMIT 1").fetchone()[0]
+            path = f"/api/photos/{photo}/content"
+            def dimensions(query):
+                response = client.get(path + query)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers["cache-control"], "private, no-store")
+                with Image.open(io.BytesIO(response.content)) as image:
+                    return image.size
+            original = dimensions("")
+            for query, limit in (("?miniature=true", 256), ("?variant=preview", 960)):
+                width, height = dimensions(query)
+                self.assertEqual(max(width, height), min(limit, max(original)))
+                self.assertAlmostEqual(width / height, original[0] / original[1], places=2)
+            self.assertEqual(client.get(path + "?variant=inconnue").status_code, 422)
+
     def test_roots_profiles_aggregation_and_pages(self):
         for user in ("lecture", "prestation", "patrimoine"):
             with self.login(user) as c:

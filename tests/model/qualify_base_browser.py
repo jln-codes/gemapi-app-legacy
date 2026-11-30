@@ -51,15 +51,24 @@ def prepare_base_fiches_fixture():
         FROM generate_series(1,22) n;
         INSERT INTO photos(observation_id,designation,storage_key,date_photo) VALUES
          ('00000000-0000-4000-8000-000000000811','Vue récente A','photos/recette-recent-a.jpg',DATE '2024-12-21'),
-         ('00000000-0000-4000-8000-000000000811','Vue récente B','photos/recette-recent-b.jpg',DATE '2024-12-21'),
-         ('00000000-0000-4000-8000-000000000812','Vue précédente A','photos/recette-precedent-a.jpg',DATE '2024-12-20'),
+         ('00000000-0000-4000-8000-000000000811','Vue récente B','photos/recette-recent-b.jpg',NULL),
+         ('00000000-0000-4000-8000-000000000812','Vue précédente A','photos/recette-precedent-a.jpg',DATE '2024-12-23'),
          ('00000000-0000-4000-8000-000000000812','Vue précédente indisponible','photos/recette-absente.jpg',DATE '2024-12-20');
+        INSERT INTO photos(observation_id,designation,date_photo)
+        SELECT o.id,'Archive '||n,DATE '2024-10-01'-n FROM observations o CROSS JOIN generate_series(1,18) n
+        WHERE o.desordre_id='00000000-0000-4000-8000-000000000810' AND o.designation='Historique 22';
         INSERT INTO sites_terrestres(id,nom,geom)
         SELECT '00000000-0000-4000-8000-000000000813','Site de qualification',geom FROM sites_terrestres ORDER BY id LIMIT 1;
         INSERT INTO sites_terrestres(id,nom,geom)
         SELECT '00000000-0000-4000-8000-000000000814','Site sans observation',geom FROM sites_terrestres ORDER BY id LIMIT 1;
         INSERT INTO observations(site_terrestre_id,date_observation,designation)
-        VALUES ('00000000-0000-4000-8000-000000000813',DATE '2024-12-15','Observation directe du site');"""
+        VALUES ('00000000-0000-4000-8000-000000000813',DATE '2024-12-15','Observation directe du site');
+        INSERT INTO sites_terrestres(id,nom,geom)
+        SELECT '00000000-0000-4000-8000-000000000815','Site photographié',geom FROM sites_terrestres ORDER BY id LIMIT 1;
+        INSERT INTO observations(id,site_terrestre_id,date_observation,designation)
+        VALUES ('00000000-0000-4000-8000-000000000816','00000000-0000-4000-8000-000000000815',DATE '2024-11-15','Visite du site');
+        INSERT INTO photos(observation_id,designation,storage_key)
+        VALUES ('00000000-0000-4000-8000-000000000816','Vue du site','photos/recette-site.jpg');"""
     )
 
 
@@ -90,7 +99,7 @@ def main():
             shutil.copytree(ROOT / "demo" / "photos", media / "photos")
             if os.getenv("GEMAPI_TEST_BASE_FICHES"):
                 source = next((ROOT / "demo" / "photos").glob("*.jpg"))
-                for suffix in ("recent-a", "recent-b", "precedent-a"):
+                for suffix in ("recent-a", "recent-b", "precedent-a", "site"):
                     shutil.copyfile(source, media / "photos" / f"recette-{suffix}.jpg")
             env=dict(os.environ,MEDIA_ROOT=str(media),AUTH_ORIGIN=origin,AUTH_ATTEMPTS_PER_MINUTE="100",GEMAPI_E2E_URL=origin,
                      GEMAPI_TEST_PASSWORD=Fixture.password)
