@@ -28,11 +28,11 @@ def provider_territory(db):
     raise HTTPException(422, "Aucun bassin versant ni contour administratif configuré.", headers=PRIVATE)
 
 
-def session_read(auth, request, operation):
+def session_read(auth, request, operation, *, reader=MapReader):
     try:
         with auth.sessions.transaction(auth.token(request), expected=request.headers.get("X-Gemapi-Context", ""),
                                        readonly=True) as session:
-            return operation(MapReader(session))
+            return operation(reader(session))
     except psycopg.errors.InsufficientPrivilege:
         raise HTTPException(403, "Lecture non autorisée.", headers=PRIVATE) from None
 

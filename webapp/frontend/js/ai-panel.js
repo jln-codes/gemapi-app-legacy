@@ -650,18 +650,17 @@
 });
 
 if (typeof document !== "undefined" && document.querySelector("[data-technical-shell] #ai-panel")) {
-  let context, selection, topics = [], pending;
+  let context, selection, pending;
   const panel = AiPanel.createController({storage:null, async fetchJson(url, options) {
     pending?.abort();
     const owner = context, target = selection, signal = (pending = new AbortController()).signal;
     const response = await fetch(url, {method:"POST",signal,credentials:"same-origin",cache:"no-store",
       headers:{"Content-Type":"application/json","X-Gemapi-Context":owner,"X-Gemapi-CSRF":"1"},
-      body:JSON.stringify({message:JSON.parse(options.body).message,selection,previous_topics:topics})});
+      body:JSON.stringify({message:JSON.parse(options.body).message,selection})});
     const data = await response.json();
     if (!owner || context !== owner || target !== selection || signal.aborted) throw new DOMException("Session terminée", "AbortError");
     if (response.status === 401) dispatchEvent(new Event("gemapi:access-lost"));
     if (!response.ok) throw new Error(data.detail || "Assistant indisponible.");
-    topics = data.topics || [];
     return data;
   }});
   panel.toggleButton.addEventListener("click", () => { if (context) panel.setOpen(panel.panel.hidden); });
@@ -670,7 +669,6 @@ if (typeof document !== "undefined" && document.querySelector("[data-technical-s
   addEventListener("gemapi:session", event => {
     pending?.abort();
     selection = null;
-    topics = [];
     context = event.detail?.context;
     panel.reset();
     panel.toggleButton.disabled = !context;

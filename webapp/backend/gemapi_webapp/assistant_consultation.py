@@ -47,6 +47,11 @@ def topics(message):
             families.append(family)
     if "photo" in requested and "photos" not in families:
         families.append("photos")
+    aliases = {"zec":"ah_stockage","amenagement":"ah","troncon":"troncons","repere":"digues_reperes",
+               "section":"ah_sections","site":"sites_terrestres","bassin":"bassin_hydrographique"}
+    for word, family in aliases.items():
+        if word in requested and family not in families:
+            families.append(family)
     return families
 
 
@@ -60,7 +65,7 @@ def safe_scalar(value):
     raise HTTPException(409, "Projection métier incompatible avec le modèle installé.")
 
 
-def consultation(db, families, selection=None):
+def consultation(db, families, selection=None, *, examples=False):
     queries, result = [], {}
     def read(query, args=()):
         rows = db.rows(query, args)
@@ -101,6 +106,19 @@ def consultation(db, families, selection=None):
             cols += [f"{op}(t.{column}) AS {op}_{column}" for op in ("min","max")]
         row = read(f"SELECT {', '.join(cols)} FROM {db.schema}.{key} t{predicate}", args)[0]
         result[key] = {name:safe_scalar(value) for name,value in row.items()}
+        if examples and key in FAMILIES:
+            scalar_columns = MEASURES.get(key, "").split()
+            projections = [f"t.{column}" for column in scalar_columns]
+            targets = PARENTS.get(key, {})
+            # Seule la nature de chaque lien sort de l'instance. Aucun identifiant de personne
+            # ou d'objet, libellé libre ni attribut provenant du navigateur.
+            projections.extend(f"(t.{fk} IS NOT NULL) AS lien_{fk}" for fk in targets)
+            if projections:
+                sample = read(f"SELECT {', '.join(projections)} FROM {db.schema}.{key} t{predicate} ORDER BY t.id LIMIT 20",args)
+                result[key]["exemples"] = [
+                    {**{name:safe_scalar(r[name]) for name in scalar_columns},
+                     "rattachements":[target for fk,target in targets.items() if r["lien_"+fk]]} for r in sample]
+                result[key]["exemples_tronques"] = row["effectif"] > len(sample)
         if key == "prestations":
             units = ("m", "m²", "m2", "m³", "m3", "ha", "km", "h", "unité", "u", "forfait")
             quantities = read(f"SELECT array_position(%s::text[],t.unite) AS unite, "

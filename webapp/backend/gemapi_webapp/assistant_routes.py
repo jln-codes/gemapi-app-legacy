@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from . import ai, weather, hydrometric_stations as hydro
-from .assistant_consultation import FAMILIES, TABLES, consultation, safe_scalar, topics, words
+from .assistant_consultation import FAMILIES, consultation, safe_scalar, topics, words
 from .environment_routes import PRIVATE, provider_territory, session_read
 from .prompts import SYSTEM_PROMPT
 from .vigicrues import VigicruesError, territory_bbox
@@ -29,7 +29,6 @@ class Question(BaseModel):
     model_config = ConfigDict(extra="forbid")
     message: str = Field(min_length=1, max_length=1800)
     selection: Selection | None = None
-    previous_topics: list[str] = Field(default_factory=list, max_length=6)
 
 
 def environmental_summary(kind, territory):
@@ -58,8 +57,6 @@ def answer(auth, request, question):
     selected = question.selection
     if selected and selected.family not in FAMILIES:
         raise HTTPException(422, "Famille de sélection inconnue.")
-    if any(key not in TABLES for key in question.previous_topics):
-        raise HTTPException(422, "Contexte de conversation invalide.")
     environment = []
     if tokens & {"meteo","pluie","precipitation"}:
         environment.append("meteo")
@@ -67,12 +64,14 @@ def answer(auth, request, question):
         environment.append("hydro")
     if not names and selected:
         names = [selected.family]
-    if not names and not environment:
-        names = question.previous_topics
+    history = session_read(auth, request, lambda turns: turns, reader=lambda session: session.assistant_history)
+    if not names and not environment and history:
+        names = list(history[-1][0])
     if not names and tokens & {"inventaire","patrimoine","famille"}:
         names = sorted(FAMILIES)
+    examples = bool(selected or tokens & {"détail","detail","exemple","liste","lister","rattachement","relation"})
     def snapshot(db):
-        facts, queries = consultation(db, names, selected)
+        facts, queries = consultation(db, names, selected, examples=examples)
         territory = None
         if environment:
             try:
@@ -102,7 +101,8 @@ def answer(auth, request, question):
         # Le message libre, les UUID, les chaînes de la base, le SQL et l'historique
         # du navigateur ne franchissent pas cette frontière.
         message = {"operation":"présenter les effectifs, les bornes et les relations disponibles",
-                   "selection":selected.family if selected else None,"resultats":facts,"environnement":summaries}
+                   "selection":selected.family if selected else None,"resultats":facts,"environnement":summaries,
+                   "themes_precedents":[{"familles":turn[0],"services":turn[1]} for turn in history]}
         messages = [{"role":"system","content":SYSTEM_PROMPT +
                      "\nPrésente uniquement les résultats fournis. Distingue les bornes des totaux. "
                      "Le statut des données environnementales s’apprécie séparément."},
@@ -110,7 +110,12 @@ def answer(auth, request, question):
         response = ai._completion(messages, api_key=ai._api_key(), tools=None, tool_choice=None)
         result = ai._answer_from_message(response)
         verify()
-        return {"answer":result,"topics":names[:6],"executed_queries":queries,
+        def remember(session):
+            if session.assistant_history != history:
+                raise HTTPException(409, "La conversation a changé dans une autre fenêtre.")
+            session.assistant_history = (*history, (tuple(names), tuple(environment)))[-4:]
+        session_read(auth, request, remember, reader=lambda session: session)
+        return {"answer":result,"executed_queries":queries,
                 "consulted_sources":[{"title":"PostgreSQL métier","path":key} for key in names] +
                                      [{"title":"Météo-France" if k=="meteo" else "Hub’Eau","path":k} for k in environment]}
     except ai.AiServiceError as err:

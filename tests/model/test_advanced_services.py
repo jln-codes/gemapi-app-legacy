@@ -89,19 +89,21 @@ class ServicesTest(DisposableDemo, unittest.TestCase):
         import json
         import os
         from types import SimpleNamespace
-        from gemapi_webapp import ai
+        from gemapi_webapp import ai, assistant_routes
         from gemapi_webapp.assistant_consultation import TABLES, consultation
         from gemapi_webapp.map_reads import MapReader
         from test_map_consultation import SCHEMA
         self.admin.execute("CREATE SCHEMA voisin; CREATE TABLE voisin.prive(nom text)")
         self.admin.execute("UPDATE observations SET observateur='TemoinPriveAlpha', designation='TemoinPriveBeta'")
         one = str(self.admin.execute("SELECT id FROM observations LIMIT 1").fetchone()[0])
+        self.admin.execute("UPDATE techniciens SET prenom='TemoinPriveTechnicien'")
+        person_id = str(self.admin.execute("SELECT id FROM techniciens ORDER BY id LIMIT 1").fetchone()[0])
         schema_tables = {r[0] for r in self.admin.execute(
             "SELECT tablename FROM pg_tables WHERE schemaname=%s", (SCHEMA,))}
         self.assertTrue(schema_tables - {"techniciens"} <= TABLES)
         def capture(messages, **options):
             outbound = json.dumps(messages,ensure_ascii=False)
-            for marker in ("TemoinPrive",one,SCHEMA,"voisin.prive"):
+            for marker in ("TemoinPrive",one,person_id,SCHEMA,"voisin.prive"):
                 self.assertNotIn(marker,outbound)
             self.assertIsNone(options["tools"])
             return {"role":"assistant","content":"Réponse synthétique"}
@@ -109,11 +111,28 @@ class ServicesTest(DisposableDemo, unittest.TestCase):
             for user in ("lecture","prestation","patrimoine"):
                 with self.login(user) as client:
                     path = "/api/ai/chat"
-                    good = client.post(path,json={"message":"Observations TemoinPriveDuNavigateur",
-                                                  "selection":{"family":"observations","id":one}})
+                    def checked(db, *args, **kwargs):
+                        identity = db.rows("SELECT session_user AS login,current_setting('transaction_read_only') AS ro")[0]
+                        self.assertEqual(identity,{"login":user,"ro":"on"})
+                        return consultation(db,*args,**kwargs)
+                    with patch.object(assistant_routes,"consultation",side_effect=checked):
+                        good = client.post(path,json={"message":"Observations TemoinPriveDuNavigateur",
+                                                     "selection":{"family":"observations","id":one}})
+
                     self.assertEqual(good.status_code,200,good.text)
                     self.assertIn("no-store",good.headers["cache-control"])
                     self.assertTrue(good.json()["executed_queries"])
+                    sent = json.loads(provider.call_args.args[0][-1]["content"])
+                    self.assertEqual(sent["themes_precedents"], [])
+                    observation = sent["resultats"]["observations"]
+                    self.assertEqual(observation["effectif"], 1)
+                    self.assertEqual(len(observation["exemples"]), 1)
+                    self.assertEqual(len(observation["exemples"][0]["rattachements"]), 1)
+                    followup = client.post(path, json={"message":"Et maintenant ?"})
+                    self.assertEqual(followup.status_code, 200, followup.text)
+                    sent = json.loads(provider.call_args.args[0][-1]["content"])
+                    self.assertEqual(sent["themes_precedents"], [{"familles":["observations"],"services":[]}])
+                    self.assertIn("observations", sent["resultats"])
                     before = provider.call_count
                     for invalid in ({"message":"nom du technicien"}, {"message":"SQL du schéma voisin"},
                                     {"message":"observations","selection":{"family":"voisin.prive","id":one}},
@@ -122,6 +141,15 @@ class ServicesTest(DisposableDemo, unittest.TestCase):
                     self.assertEqual(provider.call_count,before)
                     client.headers["X-Gemapi-Context"]="autre"
                     self.assertEqual(client.post(path,json={"message":"prestations"}).status_code,409)
+            with self.login("lecture") as client:
+                self.admin.execute(sql.SQL("REVOKE SELECT ON photos FROM {}").format(sql.Identifier(GROUPS[0])))
+                try:
+                    before = provider.call_count
+                    denied = client.post("/api/ai/chat",json={"message":"Photographies"})
+                    self.assertEqual(denied.status_code,403,denied.text)
+                    self.assertEqual(provider.call_count,before)
+                finally:
+                    self.admin.execute(sql.SQL("GRANT SELECT ON photos TO {}").format(sql.Identifier(GROUPS[0])))
             self.admin.execute(sql.SQL("CREATE ROLE ia_test LOGIN PASSWORD {} IN ROLE {}").format(
                                sql.Literal(self.password),sql.Identifier(GROUPS[0])))
             def revoke(*args, **kwargs):
@@ -129,12 +157,14 @@ class ServicesTest(DisposableDemo, unittest.TestCase):
                 return {"content":"reponse-tardive"}
             provider.side_effect = revoke
             with self.login("ia_test") as client:
-                denied = client.post("/api/ai/chat",json={"message":"photos", "previous_topics":["photos"]})
+                denied = client.post("/api/ai/chat",json={"message":"photos"})
                 self.assertIn(denied.status_code,(401,403))
                 self.assertNotIn("reponse-tardive",denied.text)
         with self.admin.transaction():
             self.admin.execute("SET TRANSACTION READ ONLY")
             db = MapReader(SimpleNamespace(connection=self.admin,schema=SCHEMA))
-            facts,_ = consultation(db, sorted(TABLES))
+            facts,_ = consultation(db, sorted(TABLES), examples=True)
             self.assertEqual(set(facts), TABLES)
+            self.assertEqual(len(facts["prestations"]["exemples"]), 20)
+            self.assertTrue(facts["prestations"]["exemples_tronques"])
             self.assertTrue(all(isinstance(value["effectif"],int) for value in facts.values()))

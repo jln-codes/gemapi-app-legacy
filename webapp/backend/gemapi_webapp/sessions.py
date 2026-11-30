@@ -48,6 +48,7 @@ class Session:
     context: str = field(default_factory=lambda: str(uuid4()))
     lock: object = field(default_factory=threading.Lock)
     revoked: bool = False
+    assistant_history: tuple = field(default=(), repr=False)
 
     def public(self):
         return {"login": self.login, "context": self.context}
