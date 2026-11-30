@@ -115,21 +115,21 @@
         if (source) { URL.revokeObjectURL(source); current.urls.delete(source); }
         thumb.remove();
       }
-      function previewButton(photo, label, large = false) {
+      function previewButton(photo, label) {
         const visible = () => active() && thumb.isConnected;
         const url = photoPath(photo.id);
         const thumb = view.node("button", "base-followup__thumbnail");
         thumb.type = "button";
         thumb.setAttribute("aria-label", `Ouvrir en grand · ${label}`);
         thumb.onclick = () => show(url, label, active);
-        const placeholder = view.node("span", null, photo.media ? "Photographie" : "Photographie indisponible");
+        const placeholder = view.node("span", null, photo.media ? "Chargement de la photographie…" : "Photographie indisponible");
         thumb.append(placeholder);
         thumb.disabled = !photo.media;
         if (photo.media) {
           pending.set(thumb, async () => {
             if (!visible()) return;
             try {
-              const res = await request(url + (large ? "?variant=preview" : "?miniature=true"));
+              const res = await request(url + "?variant=preview");
               if (!res.ok) throw new Error("Photographie indisponible.");
               const blob = await res.blob();
               if (!visible()) return;
@@ -164,29 +164,17 @@
         if (canCreate("photos")) controls.append(command("Ajouter une photographie", "+ Photo", () =>
           createRelated("photos", {observation_id: observationId})));
         if (!actions && controls.childElementCount) albumView.append(controls);
-        const figures = view.node("div", "base-followup__photos");
-        albumView.append(figures);
-        void page(figures, path, photo => {
-          const label = photo.designation || "Photographie";
-          const figure = view.node("figure"), caption = view.node("figcaption");
-          const legend = view.button(label, () => navigate("photos", photo.id));
-          legend.classList.add("base-followup__photo-link");
-          caption.append(legend);
-          const details = [date(photo.date_photo), photo.photographe, photo.commentaire].filter(Boolean);
-          if (details.length) caption.append(view.node("small", null, details.join(" · ")));
-          const thumb = previewButton(photo, label);
-          if (canEdit("photos")) caption.append(command("Modifier la photographie", "Modifier", () => editRelated("photos", photo.id)));
-          figure.append(thumb, caption);
-          figures.append(figure);
-        }, "Aucune photographie.");
+        albumView.dataset.galleryFor = observationId;
+        carousel(albumView, path, item.followupState?.localIndices?.[observationId] || 0, true);
       }
-      function carousel(container, path, initialIndex) {
+      function carousel(container, path, initialIndex, local = false) {
         const navigation = view.node("div", "base-followup__navigation");
         const counter = view.node("span");
         counter.setAttribute("aria-live", "polite");
         const previous = command("Photo précédente", "‹", () => select(index - 1));
         const next = command("Photo suivante", "›", () => select(index + 1));
         const figure = view.node("figure", "base-followup__slide");
+        previous.hidden = next.hidden = local;
         navigation.append(previous, counter, next);
         container.append(navigation, figure);
         let index = initialIndex, first = -1, items = [], total = 0, generation = 0, thumb;
@@ -204,7 +192,13 @@
               first = offset; items = result.items; total = result.total;
               if (total && position >= total) return select(total - 1);
             }
-            if (!total) { counter.textContent = "Aucune photographie."; return; }
+            if (!total) {
+              previous.hidden = next.hidden = true;
+              counter.textContent = "Aucune photographie.";
+              return;
+            }
+            navigation.hidden = local && total === 1;
+            previous.hidden = next.hidden = false;
             index = position;
             container.dataset.photoIndex = String(index);
             const photo = items[index - first], label = photo.designation || "Photographie";
@@ -212,9 +206,18 @@
             const taken = view.node("time", null, (photo.date_photo ? "Date de la photographie · " : "Date de l’observation · ")
               + date(photo.date_photo || photo.date_observation));
             taken.dateTime = photo.date_photo || photo.date_observation;
-            caption.append(view.node("strong", null, label), taken,
-              view.node("span", null, photo.observation || "Observation du " + date(photo.date_observation)));
-            thumb = previewButton(photo,label,true);
+            caption.append(view.node("strong", null, label), taken);
+            if (local) {
+              const notes = [photo.photographe, photo.commentaire].filter(Boolean).join(" · ");
+              if (notes) caption.append(view.node("span", null, notes));
+              const actions = view.node("div", "base-followup__actions");
+              actions.append(command("Ouvrir la fiche photographique", "Fiche ↗", () => navigate("photos", photo.id)));
+              if (canEdit("photos")) actions.append(command("Modifier la photographie", "Modifier", () => editRelated("photos", photo.id)));
+              caption.append(actions);
+            } else {
+              caption.append(view.node("span", null, photo.observation || "Observation du " + date(photo.date_observation)));
+            }
+            thumb = previewButton(photo, label);
             thumb.title = "Agrandir la photographie";
             figure.append(thumb,caption);
             counter.textContent = (index + 1) + " / " + total;
@@ -293,7 +296,10 @@
         const block = view.slot("photos", "Photographies de l’observation", {parent:view.children});
         gallery(block, id);
       } else if (resource === "photos") {
-        view.slot("photo", "Photographie").append(media(photoPath(id), "Afficher la photographie"));
+        const section = view.slot("photo", "Photographie", {parent: view.primary});
+        view.primary.prepend(section);
+        section.classList.add("base-photo-sheet");
+        section.append(previewButton({id, media: true}, item.title || "Photographie"));
       } else if (resource === "prestations") {
         for (const n of [1,2]) if (payload.champs[`photo_${n}_presente`]) {
           const url = `/api/consultation/prestations/${encodeURIComponent(id)}/photos/${n}`;

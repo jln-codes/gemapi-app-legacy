@@ -68,8 +68,9 @@ test("visibilités, légende, arbre patrimonial et sélection des descendants",a
   await capture(page,"patrimoine-systeme");
   const base = await page.context().newPage();
   await base.goto("/base");
-  await expect(base.locator("#map-selection-return")).toContainText(await system.textContent());
-  await base.locator("#map-selection-return").click();
+  await expect(base.locator("#data-entity-detail h1")).toContainText((await system.textContent()).trim());
+  await expect(base.locator("#map-selection-return")).toHaveCount(0);
+  await expect(base.locator("#data-entity-detail-map")).toBeEnabled();
   await page.reload();
   await page.locator("#toggle-map-legend").click();
   await expect(page.locator('[data-map-layer="prestations"]')).toBeChecked();

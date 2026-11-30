@@ -11,6 +11,7 @@ import time
 import unittest
 from urllib.request import urlopen
 
+from PIL import Image, ImageOps
 from psycopg import sql
 from test_map_consultation import DisposableDemo, GROUPS, ROOT
 
@@ -98,9 +99,11 @@ def main():
             media = Path(folder) / "medias"
             shutil.copytree(ROOT / "demo" / "photos", media / "photos")
             if os.getenv("GEMAPI_TEST_BASE_FICHES"):
-                source = next((ROOT / "demo" / "photos").glob("*.jpg"))
-                for suffix in ("recent-a", "recent-b", "precedent-a", "site"):
-                    shutil.copyfile(source, media / "photos" / f"recette-{suffix}.jpg")
+                source = sorted((ROOT / "demo" / "photos").glob("*.jpg"))[0]
+                with Image.open(source) as picture:
+                    for suffix, size in (("recent-a", (1600, 900)), ("recent-b", (900, 1600)),
+                                         ("precedent-a", (1200, 1200)), ("site", (900, 1600))):
+                        ImageOps.fit(picture, size).save(media / "photos" / f"recette-{suffix}.jpg")
             env=dict(os.environ,MEDIA_ROOT=str(media),AUTH_ORIGIN=origin,AUTH_ATTEMPTS_PER_MINUTE="100",GEMAPI_E2E_URL=origin,
                      GEMAPI_TEST_PASSWORD=Fixture.password)
             if os.getenv("GEMAPI_TEST_ABSOLUTE_SECONDS"):

@@ -50,6 +50,12 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
                         self.assertEqual((row["id"],row["observation_id"],row["date_photo"],row["date_observation"]),
                                          (str(photo),str(obs),None,"2099-01-01"))
                         self.assertNotIn("storage_key", row)
+                        local = c.get(f"/api/base/suivi/observations/{obs}?photographies=true")
+                        self.assertEqual(local.status_code, 200)
+                        self.assertEqual(local.headers["cache-control"], "private, no-store")
+                        self.assertEqual(local.json()["total"], 1)
+                        self.assertEqual([(r["id"], r["observation_id"]) for r in local.json()["items"]],
+                                         [(str(photo), str(obs))])
                         self.assertEqual(c.get(path+"&offset=100000").json(), {"items":[], "total":result["total"]})
                     finally:
                         self.admin.execute("DELETE FROM photos WHERE id=%s", (photo,))

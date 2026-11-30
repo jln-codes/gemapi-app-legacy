@@ -65,7 +65,9 @@
     function followupState() {
       const rows = Array.from(view.children?.querySelectorAll?.("[data-observation-id]") || []);
       const carousel = view.children?.querySelector?.(".base-followup__carousel");
-      return { observations: rows.filter(row => row.open).map(row => row.dataset.observationId), observationCount: rows.length,
+      const albums = Array.from(view.children?.querySelectorAll?.("[data-gallery-for]") || []);
+      const localIndices = Object.fromEntries(albums.map(album => [album.dataset.galleryFor, Number(album.dataset.photoIndex || 0)]));
+      return { localIndices, observations: rows.filter(row => row.open).map(row => row.dataset.observationId), observationCount: rows.length,
         photosMode: Boolean(carousel && !carousel.hidden), photoIndex: Number(carousel?.dataset.photoIndex || 0) };
     }
     function snapshot() { return target && { ...target, scroll: view.scroll.hidden ? readScroll : view.scroll.scrollTop,
@@ -77,7 +79,7 @@
       finally { if (currentRead === operation) currentRead = null; }
     }
     async function performLoad({ scroll = 0, focus = true, propagateError = false, followupOpen = false,
-      observations = [], observationCount = 0, photosMode = false, photoIndex = 0 } = {}) {
+      observations = [], observationCount = 0, localIndices = {}, photosMode = false, photoIndex = 0 } = {}) {
       const token = ++generation, selected = { ...target };
       const previous = current?.id === selected.id && current.resource === selected.resource ? current : null;
       loading = true; stale = false;
@@ -90,7 +92,7 @@
         const detail = await repository.read(selected.resource, selected.id);
         if (!live(token)) return false;
         current = detail;
-        if (readOnly) detail.followupState = { observations, observationCount, scroll, photosMode, photoIndex };
+        if (readOnly) detail.followupState = { observations, observationCount, localIndices, scroll, photosMode, photoIndex };
         view.grid.hidden = false;
         view.render(detail); mountExtensions(detail, token); view.scroll.scrollTop = scroll;
         if (followupOpen && detail.definition.observations) {

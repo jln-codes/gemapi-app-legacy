@@ -169,10 +169,7 @@
   const preferences = AppHeader.bindPreferences({getAccount:() => account, onUrlChange:syncUrl,
     onSelectionChange(enabled) {
       publishScope?.(heritage.getSelection());
-      if (!enabled) $("#map-selection-return")?.remove();
-      else if (account) {
-        if (selected) window.InterPageBus?.publish("base-selection",{famille:selected.key,id:selected.id});
-      }
+      if (enabled && account && selected) window.InterPageBus?.publish("base-selection",{famille:selected.key,id:selected.id});
     },
   });
   const {newTab} = preferences;

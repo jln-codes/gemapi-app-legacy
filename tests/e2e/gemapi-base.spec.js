@@ -116,7 +116,9 @@ test("arbre, catalogue, accès autonome au suivi et changement de compte",async(
   await page.getByRole("button",{name:"Filtrer",exact:true}).click();
   const photo=page.locator("#data-view-result-body tr").filter({hasText:"Illustration"}).first();
   await photo.getByRole("button",{name:"Fiche",exact:true}).click();
-  await page.getByRole("button",{name:"Afficher la photographie"}).click();
+  const image = page.locator(".base-photo-sheet img");
+  await expect(image).toBeVisible();
+  await image.click();
   await expect(page.locator(".base-photo-preview")).toBeVisible();
   const other=await context.newPage(); await openBase(other,"prestataire");
   await expect(page.locator(".base-photo-preview")).toHaveCount(0);
@@ -126,6 +128,19 @@ test("arbre, catalogue, accès autonome au suivi et changement de compte",async(
 });
 
 const ficheId = suffix => `00000000-0000-4000-8000-000000000${suffix}`;
+async function checkPhoto(container, aspect) {
+  const img = container.locator("img");
+  await expect(img).toBeVisible();
+  const metrics = await img.evaluate(el => {
+    const rect = el.getBoundingClientRect(), parent = el.parentElement.getBoundingClientRect();
+    return {ratio:rect.width / rect.height, natural:el.naturalWidth / el.naturalHeight,
+      fits:rect.left >= parent.left - 1 && rect.right <= parent.right + 1 &&
+        rect.top >= parent.top - 1 && rect.bottom <= parent.bottom + 1};
+  });
+  expect(metrics.natural).toBeCloseTo(aspect,2);
+  expect(metrics.ratio).toBeCloseTo(aspect,2);
+  expect(metrics.fits).toBe(true);
+}
 async function directFiche(page,key,id) {
   await page.goto(`/base?entity=${key}&id=${id}`,{waitUntil:"domcontentloaded"});
   await expect(page.locator("#data-entity-detail[aria-busy='false']")).toBeVisible({timeout:45000});
@@ -150,15 +165,15 @@ test("Fiches de Base, suivi chronologique, médias différés et trois profils",
   const recent = cards.nth(0), previous = cards.nth(1);
   await recent.locator("summary").click();
   await previous.locator("summary").click();
-  await expect(recent.locator("figure")).toHaveCount(2);
-  await expect(previous.locator("figure")).toHaveCount(2);
+  await expect(recent.locator("figure")).toHaveCount(1);
+  await expect(previous.locator("figure")).toHaveCount(1);
   await expect(recent.locator("figcaption").filter({hasText:"précédente"})).toHaveCount(0);
   const original = recent.getByRole("button",{name:"Ouvrir en grand · Vue récente A"});
   await original.scrollIntoViewIfNeeded();
   await expect(original.locator("img")).toBeVisible({timeout:30000});
-  expect(media.every(url=>url.searchParams.has("miniature"))).toBe(true);
+  expect(media.every(url=>url.searchParams.get("variant") === "preview")).toBe(true);
   const dimensions = await original.locator("img").evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight));
-  expect(dimensions).toBeLessThanOrEqual(256);
+  expect(dimensions).toBeLessThanOrEqual(960);
   await original.click();
   const preview=page.getByRole("dialog",{name:"Vue récente A"});
   await expect(preview.locator("img")).toBeVisible();
@@ -166,15 +181,18 @@ test("Fiches de Base, suivi chronologique, médias différés et trois profils",
   await preview.getByRole("button",{name:"Taille réelle"}).click();
   await expect(preview).toHaveAttribute("data-original-size", "");
   await preview.getByRole("button",{name:"Fermer"}).click();
+  await previous.getByRole("button",{name:"Photo suivante"}).click();
   const unavailable=previous.getByRole("button",{name:"Ouvrir en grand · Vue précédente indisponible"});
   await unavailable.scrollIntoViewIfNeeded();
   await expect(unavailable).toBeDisabled();
   await expect(unavailable).toContainText("Photographie indisponible");
   await capture(page,"fiche-suivi-bureau");
   await recent.getByRole("button",{name:"Ouvrir l’observation"}).click();
-  await expect(page.locator("[data-section=photos] figure")).toHaveCount(2);
+  await expect(page.locator("[data-section=photos] figure")).toHaveCount(1);
+  await expect(page.locator("[data-section=photos] [aria-live]")).toHaveText("1 / 2");
   await page.locator("#data-entity-detail-back").click();
   await expect(page.locator(`[data-observation-id="${ficheId(811)}"]`)).toHaveAttribute("open", "");
+  await expect(page.locator(`[data-observation-id="${ficheId(812)}"] [aria-live]`)).toHaveText("2 / 2");
   await directFiche(page,"sites_terrestres",ficheId(813));
   await page.locator("[data-observation-id] summary").click();
   await expect(page.getByText("Aucune photographie.")).toBeVisible();
@@ -215,14 +233,15 @@ test("Fiches de Base, colonnes et carrousel chronologique à trois largeurs",asy
   const pane=page.locator("#data-entity-detail"), left=pane.locator(".base-detail__object"),
     right=pane.locator(".base-detail__children"), mode=right.getByRole("button",{name:"Photographies",exact:true}),
     observations=right.getByRole("button",{name:"Observations",exact:true}), cards=right.locator("[data-observation-id]"),
-    slide=right.locator(".base-followup__slide"), counter=right.locator(".base-followup__navigation [aria-live]"),
-    next=right.getByRole("button",{name:"Photo suivante"}), previous=right.getByRole("button",{name:"Photo précédente"});
+    globalAlbum=right.locator(".base-followup__carousel"), slide=globalAlbum.locator("figure"), counter=globalAlbum.locator("[aria-live]"),
+    next=globalAlbum.getByRole("button",{name:"Photo suivante"}), previous=globalAlbum.getByRole("button",{name:"Photo précédente"});
   await expect(left.locator("[data-section=technical]")).toHaveCount(1);
   await expect(left.locator("[data-section=reports]")).toHaveCount(1);
   await expect(left.locator("[data-field=designation]")).toHaveCount(0);
   for (const card of [cards.nth(0),cards.nth(1)]) {
     await card.locator("summary").click();
-    await expect(card.locator("figure")).toHaveCount(2);
+    await expect(card.locator("figure")).toHaveCount(1);
+    await expect(card.locator("[aria-live]")).toHaveText("1 / 2");
   }
   for (const width of [1280,960,720]) {
     await page.setViewportSize({width,height:900});
@@ -231,15 +250,19 @@ test("Fiches de Base, colonnes et carrousel chronologique à trois largeurs",asy
     expect(r.x).toBeGreaterThan(l.x+l.width-1);
     expect(Math.abs(l.y-r.y)).toBeLessThan(2);
     expect(l.width/(l.width+r.width)).toBeCloseTo(.45,1);
-    const thumbs=cards.first().locator("figure");
-    expect(Math.abs((await thumbs.nth(0).boundingBox()).y-(await thumbs.nth(1).boundingBox()).y)).toBeLessThan(2);
+    const info=await cards.first().locator(".base-followup__observation-meta").boundingBox();
+    const album=await cards.first().locator(".base-followup__album").boundingBox();
+    if (width === 720) expect(album.y).toBeGreaterThanOrEqual(info.y + info.height);
+    else expect(album.x).toBeGreaterThanOrEqual(info.x + info.width);
     expect(await pane.locator(".base-detail__scroll").evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
     await expect(cards.first().locator("figure img").first()).toBeVisible();
+    await checkPhoto(cards.first().locator("figure"),16/9);
     await capture(page,"observations-"+width);
     await mode.click();
     await expect(slide.locator("img")).toBeVisible();
     await expect(slide).toContainText("Date de la photographie · 23/12/2024");
     await expect(counter).toHaveText("1 / 22");
+    await checkPhoto(slide,1);
     await capture(page,"carrousel-"+width);
     await observations.click();
     await pane.locator("#data-entity-detail-edit").click();
@@ -249,6 +272,14 @@ test("Fiches de Base, colonnes et carrousel chronologique à trois largeurs",asy
     await capture(page,"edition-objet-"+width);
     await left.getByRole("button",{name:"Annuler"}).click();
   }
+  await cards.first().getByRole("button",{name:"Photo suivante"}).click();
+  await expect(cards.first().locator("figcaption strong")).toHaveText("Vue récente B");
+  await expect(cards.nth(1).locator("[aria-live]")).toHaveText("1 / 2");
+  await checkPhoto(cards.first().locator("figure"),9/16);
+  await cards.first().getByRole("button",{name:"Ouvrir la fiche photographique"}).click();
+  await checkPhoto(pane.locator(".base-photo-sheet"),9/16);
+  await pane.getByRole("button",{name:"Retour",exact:true}).click();
+  await expect(cards.first().locator("[aria-live]")).toHaveText("2 / 2");
   await mode.click();
   await expect(previous).toBeDisabled();
   expect(media).not.toContain("");
@@ -267,10 +298,14 @@ test("Fiches de Base, colonnes et carrousel chronologique à trois largeurs",asy
   await previous.click(); await expect(counter).toHaveText("20 / 22");
   expect(media.filter(s=>s==="")).toHaveLength(1);
   await directFiche(page,"sites_terrestres",ficheId(815));
+  await cards.first().locator("summary").click();
+  await checkPhoto(cards.first().locator("figure"),9/16);
+  await expect(cards.first().locator(".base-followup__navigation")).toBeHidden();
   await mode.click(); await expect(counter).toHaveText("1 / 1");
   await expect(slide).toContainText("Date de l’observation · 15/11/2024");
   await expect(slide).toContainText("Vue du site");
   await expect(slide.locator("img")).toBeVisible();
+  await checkPhoto(slide,9/16);
   await capture(page,"carrousel-date-observation-720");
   await expect(previous).toBeDisabled(); await expect(next).toBeDisabled();
   await directFiche(page,"sites_terrestres",ficheId(814));
@@ -282,6 +317,7 @@ test("Fiches de Base, colonnes et carrousel chronologique à trois largeurs",asy
   for (const width of [1280,720]) {
     await page.setViewportSize({width,height:900});
     expect((await left.boundingBox()).width).toBeGreaterThan(width*.87);
+    await checkPhoto(left.locator(".base-photo-sheet"),9/16);
     await capture(page,"photo-sans-enfant-"+width);
   }
 });
