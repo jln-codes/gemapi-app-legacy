@@ -24,7 +24,9 @@ def select(root, private, requested):
         ):
             raise ValueError("Les digests du kit diffèrent de la paire enregistrée pour cette révision.")
         pins = resolve(revision, manifest["images"])
-        return persist_pair(record, private, original, previous, revision, pins)
+        return persist_pair(record, private, original, previous, revision, pins) | {
+            "GEMAPI_DISTRIBUTION_REVISION": revision,
+        }
     if not requested and not record.exists():
         if (root / "compose.yaml").is_file() and not (root / "Dockerfile").is_file():
             raise ValueError("Manifeste du kit absent.")
