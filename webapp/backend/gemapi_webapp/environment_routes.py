@@ -1,0 +1,86 @@
+"""Services environnementaux sur le territoire lisible par la session courante."""
+from fastapi import HTTPException, Query, Request
+import psycopg
+
+from typing import Literal
+from . import weather, hydrometric_stations as hydro
+from .vigicrues import VigicruesError
+from .environment_tools import EnvironmentToolError
+from .map_reads import MapReader
+from .vigicrues import territory_bbox
+
+WEATHER = "/api/meteo/precipitations"
+OPEN_ENVIRONMENT = {("GET", WEATHER), ("GET", WEATHER + "/echances")}
+HYDRO = "/api/hydrometrie"
+OPEN_ENVIRONMENT.update({("GET", HYDRO + path) for path in ("/sites", "/mesures", "/series")})
+PRIVATE = {"Cache-Control": "private, no-store"}
+
+
+def provider_territory(db):
+    for key, table in (("bassin", "bassin_hydrographique"), ("administratif", "contour_administratif")):
+        rows = db.rows(f"SELECT id, ST_AsGeoJSON(ST_Transform(geom,4326))::jsonb AS shape FROM {db.schema}.{table}")
+        if rows:
+            row = rows[0]
+            return {"type": "FeatureCollection", "features": [{
+                "type": "Feature", "id": row["id"], "geometry": row["shape"],
+                "properties": {"id": row["id"], "libelle": key},
+            }]}
+    raise HTTPException(422, "Aucun bassin versant ni contour administratif configuré.", headers=PRIVATE)
+
+
+def session_read(auth, request, operation, *, reader=MapReader):
+    try:
+        with auth.sessions.transaction(auth.token(request), expected=request.headers.get("X-Gemapi-Context", ""),
+                                       readonly=True) as session:
+            return operation(reader(session))
+    except psycopg.errors.InsufficientPrivilege:
+        raise HTTPException(403, "Lecture non autorisée.", headers=PRIVATE) from None
+
+
+def territorial_service(auth, request, operation):
+    territory = session_read(auth, request, provider_territory)
+    result = operation(territory)
+    if territory != session_read(auth, request, provider_territory):
+        raise HTTPException(409, "Le territoire a changé pendant le chargement.", headers=PRIVATE)
+    return result
+
+
+def register_environment_routes(app, auth):
+    def forecast(request, fetch, **kwargs):
+        try:
+            return territorial_service(auth, request, lambda territory: fetch(
+                bbox=weather.TerritoryBbox(*territory_bbox(territory)), **kwargs))
+        except weather.InvalidWeatherStepError:
+            raise HTTPException(422, "Échéance indisponible.", headers=PRIVATE) from None
+        except (weather.WeatherConfigurationError, weather.WeatherServiceUnavailableError,
+                weather.WeatherDataUnavailableError):
+            raise HTTPException(503, "Prévisions Météo-France indisponibles.", headers=PRIVATE) from None
+
+    @app.get(WEATHER + "/echances")
+    def carte_prevision_echeances(request: Request):
+        return forecast(request, weather.fetch_precipitation_forecast_steps)
+
+    @app.get(WEATHER)
+    def carte_prevision_pluie(request: Request, valid_time: str | None = Query(None, max_length=40)):
+        return forecast(request, weather.fetch_precipitations, valid_time=valid_time)
+
+    def hydrometric(request, operation):
+        try:
+            return territorial_service(auth, request, operation)
+        except EnvironmentToolError:
+            raise HTTPException(422, "Site ou série indisponible dans le territoire.", headers=PRIVATE) from None
+        except VigicruesError:
+            raise HTTPException(503, "Service hydrométrique indisponible.", headers=PRIVATE) from None
+
+    @app.get(HYDRO + "/sites")
+    def carte_sites_hydrometriques(request: Request):
+        return hydrometric(request, hydro.fetch_hydrometric_sites)
+
+    @app.get(HYDRO + "/mesures")
+    def carte_mesures_hydrometriques(request: Request, offset: int = Query(0, ge=0, le=100000)):
+        return hydrometric(request, lambda territory: hydro.fetch_hydrometric_latest(territory, offset))
+
+    @app.get(HYDRO + "/series")
+    def carte_series_hydrometriques(request: Request, station: str = Query(min_length=1, max_length=100),
+                                    kind: Literal["observation", "forecast"] = "observation"):
+        return hydrometric(request, lambda territory: hydro.site_details(territory, station=station, kind=kind))

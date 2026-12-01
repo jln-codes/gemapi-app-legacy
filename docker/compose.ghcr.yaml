@@ -1,0 +1,11 @@
+services:
+  app:
+    build: !reset null
+    image: ${GEMAPI_APP_IMAGE:?}
+    platform: linux/amd64
+    pull_policy: never
+  basemap:
+    build: !reset null
+    image: ${GEMAPI_BASEMAP_IMAGE:?}
+    platform: linux/amd64
+    pull_policy: never
