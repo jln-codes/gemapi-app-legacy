@@ -13,12 +13,14 @@
     ? require("./zone-stockage-form.js") : root.ZoneStockageForm;
   const prestationForm = typeof module === "object" && module.exports
     ? require("./prestation-form.js") : root.PrestationForm;
+  const displayDate = typeof module === "object" && module.exports
+    ? require("./display-date.js") : root.DisplayDate;
   const dataViewBuilder = factory(mobilierForm, ouvrageForm, cheminementForm,
-    vegetationForm, amenagementForm, zoneForm, prestationForm);
+    vegetationForm, amenagementForm, zoneForm, prestationForm, displayDate);
   if (typeof module === "object" && module.exports) module.exports = dataViewBuilder;
   root.DataViewBuilder = dataViewBuilder;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (MobilierForm, OuvrageForm,
-    CheminementForm, VegetationForm, AmenagementForm, ZoneForm, PrestationForm) {
+    CheminementForm, VegetationForm, AmenagementForm, ZoneForm, PrestationForm, DisplayDate) {
   "use strict";
 
   const MIN_BUILDER_HEIGHT = 88;
@@ -27,6 +29,13 @@
   const PAGE_SIZE = 500;
   const SCROLL_LOAD_THRESHOLD = 160;
   const GEOGRAPHIC_CLASSES = new Set(["systemes", "troncons", "desordres", "photos"]);
+
+  function displayValue(value, column) {
+    if (value == null || value === "") return "—";
+    if (DisplayDate.isField(column?.source_field) && typeof value === "string")
+      return value.split(" · ").map(date => DisplayDate.format(date)).join(" · ");
+    return String(value);
+  }
 
   function clampBuilderHeight(
     proposedHeight,
@@ -362,7 +371,7 @@
           const cell = documentTarget.createElement("td");
           const checkbox = documentTarget.createElement("input");
           checkbox.type = "checkbox"; checkbox.checked = picked.has(row.id);
-          checkbox.setAttribute("aria-label", "Sélectionner la ligne " + (row.values[0] ?? row.id));
+          checkbox.setAttribute("aria-label", "Sélectionner la ligne " + displayValue(row.values[0] ?? row.id, result.columns?.[0]));
           checkbox.onchange = () => { if (checkbox.checked) picked.add(row.id); else picked.delete(row.id); publishDataset(); };
           const link = documentTarget.createElement("button");
           link.type = "button"; link.className = "data-entity-link"; link.textContent = "Fiche";
@@ -371,8 +380,8 @@
         }
         (row.values || []).forEach((value, index) => {
           const cell = documentTarget.createElement("td");
-          const displayValue = value == null || value === "" ? "—" : String(value);
           const column = result.columns?.[index];
+          const label = displayValue(value, column);
           const matchingEntities = (row.entities || []).filter((entity) => (
             column?.navigable && entity?.class === column.source_class
           ));
@@ -390,14 +399,14 @@
               openButton.dataset.entityId = String(entity.id);
               const entityValue = entity.attributes?.[column.source_field];
               openButton.textContent = entityValue == null || entityValue === ""
-                ? displayValue : String(entityValue);
+                ? label : displayValue(entityValue, column);
               openButton.addEventListener("click", () => onOpenEntity(
                 column.source_class, String(entity.id), row.entities, row.id,
               ));
               cell.append(openButton);
             });
           } else {
-            cell.textContent = displayValue;
+            cell.textContent = label;
           }
           tableRow.append(cell);
         });

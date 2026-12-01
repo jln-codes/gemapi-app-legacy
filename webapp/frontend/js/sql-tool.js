@@ -44,7 +44,7 @@ function clearSqlResult() {
 function sqlCellText(value) {
   if (value === null) return "NULL";
   if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
+  return String(DisplayDate.format(value));
 }
 
 function renderSqlResult(result) {

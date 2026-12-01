@@ -16,12 +16,13 @@ Trois adaptations seulement, imposées par le changement de source :
   (``_tmp_p.jpg``, ``_tmp_map.png``), qui ne sont pas sûrs en service
   concurrent.
 
-Aucune autre différence de présentation n'est introduite.
+Les dates des observations suivent le format de consultation JJ/MM/AAAA.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from datetime import date
 from io import BytesIO
 from xml.sax.saxutils import escape
 
@@ -166,7 +167,11 @@ def render_disorder_sheet_pdf(
     y = section_title(c, y, "Historique des observations")
     obs_data = [["Date", "Observateur", "Évolution / État"]]
     for observation in sheet.observations:
-        obs_data.append([observation.date, observation.observer, observation.comment])
+        try:
+            display_date = date.fromisoformat(observation.date).strftime("%d/%m/%Y")
+        except ValueError:
+            display_date = observation.date
+        obs_data.append([display_date, observation.observer, observation.comment])
     if len(obs_data) == 1:
         obs_data.append(["-", "-", "-"])
     y = draw_table(c, obs_data, mmx(10), y, [mmx(25), mmx(45), mmx(120)])

@@ -44,6 +44,7 @@ const SHELL_URLS = [
   "/static/js/base-detail-editor.js",
   "/static/js/base-detail-controller.js",
   "/static/js/entity-form-view.js",
+  "/static/js/display-date.js",
   "/static/js/data-gpkg-export.js",
   "/static/js/data-view-builder.js",
   "/static/js/data-view.js",
