@@ -15,7 +15,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import httpx
-from gemapi_dev.control.auth import UserIdentity
+from gemapi.control.auth import UserIdentity
 from gemapi_webapp import auth, business_context as bc, database, schema_context, ai
 from gemapi_webapp.app import create_app
 from gemapi_webapp.connection_profiles import resolve_profile

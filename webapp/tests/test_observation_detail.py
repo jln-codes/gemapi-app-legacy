@@ -13,9 +13,9 @@ from uuid import uuid4
 import psycopg
 
 from tests.geometry_fixtures import LINE_SQL, POINT_SQL
-from gemapi_dev.migration.media import OWNER_FIELDS
-from gemapi_dev.migration.canonical_media_writes import _PARENT_COLUMNS, _RECLASSIFIED_PARENT
-from gemapi_dev.target.schema import TABLE_DEFINITIONS
+from gemapi.migration.media import OWNER_FIELDS
+from gemapi.migration.canonical_media_writes import _PARENT_COLUMNS, _RECLASSIFIED_PARENT
+from gemapi.target.schema import TABLE_DEFINITIONS
 from gemapi_webapp.app import create_app
 from gemapi_webapp.database import WebDatabaseError, get_connection, get_write_connection
 from gemapi_webapp.data_views import execute_view_query

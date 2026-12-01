@@ -11,7 +11,7 @@ import psycopg
 from fastapi import HTTPException
 from starlette.requests import Request
 
-from gemapi_dev.target.schema import MIGRATION_TABLES
+from gemapi.target.schema import MIGRATION_TABLES
 from gemapi_webapp import resource_journal as journal
 from gemapi_webapp.resource_mutations import execute_mutation
 from webapp.tests import test_resource_versions as versions

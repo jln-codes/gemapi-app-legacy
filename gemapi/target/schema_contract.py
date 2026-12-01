@@ -46,7 +46,7 @@ def require_writer_schema(c):
     additionally refuses removed Tronçon extensions, even with a forged baseline.
     Installed structure integrity remains a separate mandatory check.
     """
-    from gemapi_dev.master_model.sql_evidence import parse_ddl
+    from gemapi.master_model.sql_evidence import parse_ddl
     from .schema import SCHEMA_DDL_TEMPLATE, RETIRED_TRONCON_TABLES
 
     if c.execute("SELECT to_regproc('public._projection_axe_univoque') IS NOT NULL").fetchone() != (True,):

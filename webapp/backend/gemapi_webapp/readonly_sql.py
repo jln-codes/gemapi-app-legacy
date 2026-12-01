@@ -295,7 +295,7 @@ def execute_readonly_query(
                         (f"{READONLY_SQL_STATEMENT_TIMEOUT_MS}ms",),
                     )
 
-                cursor_name = f"gemapi_dev_readonly_{uuid4().hex}"
+                cursor_name = f"gemapi_readonly_{uuid4().hex}"
                 with connection.cursor(name=cursor_name) as cursor:
                     cursor.execute(validated_sql)
                     columns = [column.name for column in (cursor.description or ())]

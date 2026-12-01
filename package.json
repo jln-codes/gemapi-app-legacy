@@ -1,4 +1,5 @@
 {
+  "name": "gemapi-app",
   "scripts": {
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed"

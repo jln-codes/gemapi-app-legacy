@@ -43,7 +43,7 @@ class MaintenancePostgresTest(unittest.TestCase):
                         self.assertEqual(client.post('/api/auth/login',json={'login':login,'password':self.password},headers={'Origin':origin,'X-Gemapi-CSRF':'1'}).status_code,200)
                     detail=self.url(0,f'troncons/{TRONCONS[0][0]}'); stream=self.url(0,'resource-events/stream')
                     self.assertEqual(admin.get(detail).status_code,200)
-                    from gemapi_dev.target.business_version import BUSINESS_ACCESS_LOCK
+                    from gemapi.target.business_version import BUSINESS_ACCESS_LOCK
                     with psycopg.connect(**{**self.params,'dbname':self.dbnames[0]},autocommit=True) as exclusive:
                         exclusive.execute('SELECT pg_advisory_lock(%s)',(BUSINESS_ACCESS_LOCK,))
                         r=admin.get(detail);self.assertEqual(r.status_code,503)

@@ -1,6 +1,6 @@
 """Catalogue PDF par périmètre Patrimoine.
 
-La génération appartient à ``gemapi_dev.reports.catalog`` ; ce module ne fait
+La génération appartient à ``gemapi.reports.catalog`` ; ce module ne fait
 que l'adaptation FastAPI : connexion, résolution du périmètre patrimonial,
 réponse JSON ou PDF.
 
@@ -33,7 +33,7 @@ WARNING_HEADER = "X-Gemapi-Catalogue-Avertissements"
 
 
 def _load_catalog(connection: Any, scope_kind: str, identifier: UUID) -> Any:
-    from gemapi_dev.reports.catalog import CatalogScopeNotFound, load_patrimoine_catalog
+    from gemapi.reports.catalog import CatalogScopeNotFound, load_patrimoine_catalog
 
     try:
         return load_patrimoine_catalog(connection, scope_kind, identifier)
@@ -87,8 +87,8 @@ def _serialize(catalog: Any) -> dict[str, Any]:
 
 
 def _catalog_pdf(connection: Any, catalog: Any, *, context=None) -> Response:
-    from gemapi_dev.reports.catalog import render_catalog_pdf
-    from gemapi_dev.reports.naming import content_disposition, disorder_catalog_filename
+    from gemapi.reports.catalog import render_catalog_pdf
+    from gemapi.reports.naming import content_disposition, disorder_catalog_filename
 
     if catalog.entry_count == 0:
         raise HTTPException(

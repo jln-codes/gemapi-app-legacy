@@ -83,7 +83,7 @@ class MediaStorageTest(unittest.TestCase):
     def test_upload_limits_and_storage_interruption_cleanup(self):
         data = picture()
         for constant, limit in (("ABSOLUTE_MEDIA_LIMIT_BYTES", 2), ("MAX_PIXELS", 2)):
-            with patch("gemapi_dev.media_ingestion." + constant, limit), self.assertRaises(HTTPException) as error:
+            with patch("gemapi.media_ingestion." + constant, limit), self.assertRaises(HTTPException) as error:
                 validate_image(io.BytesIO(data), "x.png", "image/png", hashlib.sha256(data).hexdigest())
             self.assertEqual(error.exception.status_code, 413)
         with tempfile.TemporaryDirectory() as folder:
@@ -94,7 +94,7 @@ class MediaStorageTest(unittest.TestCase):
                     raise RuntimeError("disconnect")
             self.assertEqual(list(Path(folder, "incoming").iterdir()), [])
             variant = validate_image(io.BytesIO(data), "x.png", "image/png", hashlib.sha256(data).hexdigest())
-            with patch("gemapi_dev.media_ingestion.shutil.copyfileobj", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            with patch("gemapi.media_ingestion.shutil.copyfileobj", side_effect=OSError("disk full")), self.assertRaises(OSError):
                 storage.prepare(io.BytesIO(data), uuid4(), uuid4(), "x.png", variant)
             self.assertEqual(list(Path(folder, "incoming").iterdir()), [])
             self.assertEqual(list(storage.candidates()), [])

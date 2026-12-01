@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
-from gemapi_dev.media_contract import ABSOLUTE_MEDIA_LIMIT_BYTES
+from gemapi.media_contract import ABSOLUTE_MEDIA_LIMIT_BYTES
 
 from .database import get_connection, get_write_connection, WebDatabaseError
 from .media_storage import get_media_storage, validate_image, lock_photo, fail, MediaScopeError

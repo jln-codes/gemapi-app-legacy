@@ -10,7 +10,7 @@ import os
 import unittest
 from uuid import UUID
 
-from gemapi_dev.migration.source_inventory import digest
+from gemapi.migration.source_inventory import digest
 from tests.test_missing_geometry import fixture
 from tests.runtime_image_harness import RuntimeImageEnvironment
 
@@ -23,13 +23,13 @@ mark_phase('startup')
 from pathlib import Path
 from uuid import UUID
 import psycopg
-from gemapi_dev.migration.runtime_check import check
-from gemapi_dev.migration import native
-from gemapi_dev.migration.native_entry import migrate_core,report_directory
-from gemapi_dev.migration.import_worker import FrozenSIRSClient
-from gemapi_dev.source import CouchDBDatabaseInfo
-from gemapi_dev.target import PostgreSQLConfig
-from gemapi_dev.target.import_proof import ReceiptContext,read_import_receipt
+from gemapi.migration.runtime_check import check
+from gemapi.migration import native
+from gemapi.migration.native_entry import migrate_core,report_directory
+from gemapi.migration.import_worker import FrozenSIRSClient
+from gemapi.source import CouchDBDatabaseInfo
+from gemapi.target import PostgreSQLConfig
+from gemapi.target.import_proof import ReceiptContext,read_import_receipt
 p=json.load(sys.stdin)
 ctx=ReceiptContext(UUID(p['database']),UUID(p['epoch']),UUID(p['job']),p['source_sha256'])
 assert check()=='RUNTIME_MIGRATION_CONTRACTS_PASS'
@@ -59,9 +59,9 @@ class ProductionImageTest(unittest.TestCase):
             self.check_image(environment)
 
     def check_image(self, environment):
-        smoke=environment.docker(script='from gemapi_dev.migration.runtime_check import check; print(check())')
+        smoke=environment.docker(script='from gemapi.migration.runtime_check import check; print(check())')
         self.assertEqual(smoke.returncode,0,smoke.stderr)
-        absent=environment.docker(script="import sys; sys.modules['jsonschema']=None; from gemapi_dev.migration.runtime_check import check; check()")
+        absent=environment.docker(script="import sys; sys.modules['jsonschema']=None; from gemapi.migration.runtime_check import check; check()")
         self.assertNotEqual(absent.returncode,0)
         self.assertIn('jsonschema',absent.stderr)
         deps=environment.docker(script='import subprocess,sys; subprocess.run([sys.executable,"-m","pip","check"],check=True)')

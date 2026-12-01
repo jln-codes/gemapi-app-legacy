@@ -1,4 +1,4 @@
-"""Recherche plein texte bornée dans la documentation versionnée de gemapi-dev."""
+"""Recherche plein texte bornée dans la documentation versionnée de gemapi-app."""
 
 from __future__ import annotations
 

@@ -16,10 +16,10 @@ from gemapi_webapp.offline_projection import read_scope, read_pinned
 from gemapi_webapp.data_views import execute_view_export
 from gemapi_webapp.geopackage import build_geopackage
 from gemapi_webapp.models import DataViewFieldSelection
-from gemapi_dev.reports.catalog import load_patrimoine_catalog, render_catalog_pdf
-from gemapi_dev.reports.repository import load_disorder_sheet
+from gemapi.reports.catalog import load_patrimoine_catalog, render_catalog_pdf
+from gemapi.reports.repository import load_disorder_sheet
 from psycopg import sql, errors
-from gemapi_dev.control.ai_policy import AI_SELECT_COLUMNS, validate_ai_select_security
+from gemapi.control.ai_policy import AI_SELECT_COLUMNS, validate_ai_select_security
 from gemapi_webapp.schema_context import introspect_ai_schema
 from gemapi_webapp.queries import fetch_troncon
 

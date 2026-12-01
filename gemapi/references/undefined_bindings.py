@@ -44,7 +44,7 @@ ALIASES = {
 
 
 def identity_bindings(classes, families, definitions, contracts=None):
-    from gemapi_dev.target.schema import SCHEMA_DDL_TEMPLATE
+    from gemapi.target.schema import SCHEMA_DDL_TEMPLATE
     contracts = contracts or load_contracts()
     declarations = contracts.c2['historical_undefined']['catalogs']
     result = []

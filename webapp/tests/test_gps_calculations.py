@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from gemapi_dev.crs import qualified_business_crs
+from gemapi.crs import qualified_business_crs
 from gemapi_webapp.app import app
 from gemapi_webapp.queries import (
     _endpoint_source_srid,

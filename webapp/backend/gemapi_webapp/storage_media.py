@@ -9,7 +9,7 @@ from pathlib import Path
 import stat
 import time
 from uuid import UUID
-from gemapi_dev.media_ingestion import open_private_file
+from gemapi.media_ingestion import open_private_file
 
 
 def _json(parent, name):

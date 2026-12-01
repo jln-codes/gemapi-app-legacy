@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from gemapi_dev.references.vegetation import initialize_vegetation_references
+from gemapi.references.vegetation import initialize_vegetation_references
 
 
 SCHEMA_REFERENCE_TABLES = (

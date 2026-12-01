@@ -16,10 +16,10 @@ from uuid import uuid4
 
 import psycopg
 import uvicorn
-from gemapi_dev.demo.seed import seed_demo_cursor, _extended_id
-from gemapi_dev.demo.target import DemoTarget
-from gemapi_dev.media_ingestion import FilesystemMediaStorage
-from gemapi_dev.target import PostgreSQLConfig
+from gemapi.demo.seed import seed_demo_cursor, _extended_id
+from gemapi.demo.target import DemoTarget
+from gemapi.media_ingestion import FilesystemMediaStorage
+from gemapi.target import PostgreSQLConfig
 from gemapi_webapp.app import create_app
 from webapp.tests import test_level_a_multitenancy_postgres as harness
 

@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
-from gemapi_dev.target.database import PostgreSQLConfig, initialize_schema
+from gemapi.target.database import PostgreSQLConfig, initialize_schema
 from gemapi_webapp.app import create_app
 from gemapi_webapp.database import get_connection, get_write_connection
 from tests.postgres_safety import connect_test_database

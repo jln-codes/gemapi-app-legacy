@@ -24,8 +24,8 @@ import psycopg
 from psycopg import sql
 import uvicorn
 
-from gemapi_dev.migration.references import initialize_references
-from gemapi_dev.target import PostgreSQLConfig
+from gemapi.migration.references import initialize_references
+from gemapi.target import PostgreSQLConfig
 from gemapi_webapp.app import create_app
 from webapp.tests import test_browser_live_postgres as live
 

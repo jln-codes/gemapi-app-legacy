@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from fastapi import FastAPI, HTTPException
 
-from gemapi_dev.crs import EPSG_3946
+from gemapi.crs import EPSG_3946
 from gemapi_webapp.base_reads import EXPORT_LIMIT, ViewRequest
 from gemapi_webapp.base_routes import register_base_routes
 from gemapi_webapp.map_reads import MapReader
@@ -161,8 +161,8 @@ class DataCsvExportTest(unittest.TestCase):
 
 class DisorderPdfPaginationTest(unittest.TestCase):
     def test_long_observation_history_keeps_last_entry_on_page(self):
-        from gemapi_dev.reports.disorder_sheet import build_disorder_sheet
-        from gemapi_dev.reports.pdf import render_disorder_sheet_pdf
+        from gemapi.reports.disorder_sheet import build_disorder_sheet
+        from gemapi.reports.pdf import render_disorder_sheet_pdf
         from pypdf import PdfReader
 
         notes = [{"date": "2026-01-10", "author": "Agent fictif",

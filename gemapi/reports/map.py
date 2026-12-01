@@ -15,7 +15,7 @@ Adaptations imposées par le changement de source :
   ``_tmp_map.png``, qui n'est pas sûr pour un service concurrent ;
 * le fond n'est plus l'orthophoto WMS historique mais le PLAN.IGN Épuré
   rasterisé par le service ``services/plan-ign-raster``, consommé en TileJSON +
-  XYZ (voir ``gemapi_dev.reports.basemap``).
+  XYZ (voir ``gemapi.reports.basemap``).
 
 Le fond est **entièrement abandonné** s'il ne peut pas être produit (service
 absent, tuile manquante, réponse invalide) : la fiche reste produite avec ses

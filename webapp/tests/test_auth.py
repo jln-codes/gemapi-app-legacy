@@ -10,8 +10,8 @@ from uuid import uuid4
 from fastapi import Depends
 from fastapi.testclient import TestClient
 
-from gemapi_dev.control.auth import UserIdentity
-from gemapi_dev.control.database import ControlDatabaseError
+from gemapi.control.auth import UserIdentity
+from gemapi.control.database import ControlDatabaseError
 from gemapi_webapp.app import create_app
 from gemapi_webapp import auth
 

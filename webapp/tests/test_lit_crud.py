@@ -10,7 +10,7 @@ from gemapi_webapp.models import (
     ElementMorphologiqueLitUpdate, LitCharacteristicCreate, LitCharacteristicUpdate,
 )
 from gemapi_webapp.geometry_capabilities import backend_geometry_capabilities, build_geometry_capabilities
-from gemapi_dev.master_model.engine import DEFAULT_MODEL_PATH, load_model
+from gemapi.master_model.engine import DEFAULT_MODEL_PATH, load_model
 
 
 class LitCrudContractTest(unittest.TestCase):

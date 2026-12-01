@@ -8,7 +8,7 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from gemapi_dev.target.database import PostgreSQLConfig, initialize_schema
+from gemapi.target.database import PostgreSQLConfig, initialize_schema
 from gemapi_webapp.app import create_app
 from gemapi_webapp.database import get_connection
 from webapp.tests.test_equipement_mesure_postgres import http_client

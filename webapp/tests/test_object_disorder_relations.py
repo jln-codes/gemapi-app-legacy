@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
-from gemapi_dev.target.schema import (
+from gemapi.target.schema import (
     EXPECTED_TABLES,
     IMPORT_PROOF_TRACKED_TABLES,
     MIGRATION_TABLES,

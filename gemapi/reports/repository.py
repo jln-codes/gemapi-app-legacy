@@ -1,7 +1,7 @@
 """Adaptation PostgreSQL → modèle de fiche de désordre.
 
 C'est la seule couche autorisée à interroger PostgreSQL pour une fiche. Elle
-construit un :class:`~gemapi_dev.reports.disorder_sheet.DisorderSheetData` que le
+construit un :class:`~gemapi.reports.disorder_sheet.DisorderSheetData` que le
 renderer consomme sans jamais toucher à la base.
 
 La fiche historique lisait un document CouchDB unique dans lequel les

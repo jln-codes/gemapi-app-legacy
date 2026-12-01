@@ -2,7 +2,7 @@
 
 Portage du second usage historique de ``sirs-suite``
 (``desordres.py:generate_disorder_reports``), adapté au périmètre patrimonial de
-gemapi-dev. Un catalogue correspond à un nœud du patrimoine et suit sa
+gemapi-app. Un catalogue correspond à un nœud du patrimoine et suit sa
 hiérarchie :
 
     Catalogue (système d'endiguement, digue ou tronçon)
@@ -31,7 +31,7 @@ Présentation strictement fidèle à l'historique : le catalogue est la
 concaténation des fiches, dans l'ordre hiérarchique. Aucune page de titre, aucun
 séparateur, aucun sommaire, aucun signet. Ce module ne dessine rien : les fiches
 sont produites par l'unique moteur
-``gemapi_dev.reports.pdf.render_disorder_sheet_pdf``, puis assemblées par
+``gemapi.reports.pdf.render_disorder_sheet_pdf``, puis assemblées par
 ``pypdf``.
 """
 

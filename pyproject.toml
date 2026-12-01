@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gemapi-dev"
+name = "gemapi-app"
 version = "0.1.0"
 description = "Composants techniques dérivés de Digues App"
 readme = "README.md"
@@ -23,5 +23,8 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest>=7.4,<10", "setuptools>=68", "wheel>=0.42,<1"]
 
+[project.urls]
+Repository = "https://github.com/jln-codes/gemapi-app"
+
 [tool.setuptools.packages.find]
-include = ["gemapi_dev*"]
+include = ["gemapi", "gemapi.*"]

@@ -11,7 +11,7 @@ Trois adaptations seulement, imposées par le changement de source :
 * le rendu ne reçoit plus de client CouchDB : l'observateur et les libellés
   sont déjà résolus dans :class:`DisorderSheetData` ;
 * la photo n'est plus lue sur un chemin réseau Windows mais fournie par un
-  adaptateur média injecté (``MediaStorage`` de gemapi-dev) ;
+  adaptateur média injecté (``MediaStorage`` de gemapi-app) ;
 * les images transitent en mémoire et non par des fichiers temporaires globaux
   (``_tmp_p.jpg``, ``_tmp_map.png``), qui ne sont pas sûrs en service
   concurrent.

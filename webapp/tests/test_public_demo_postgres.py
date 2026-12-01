@@ -14,9 +14,9 @@ from uuid import UUID, uuid4
 import psycopg
 from fastapi.testclient import TestClient
 
-from gemapi_dev.control.auth import authenticate
-from gemapi_dev.deployment.public_demo import PublicDemoCredentials, configure_public_demo, promote_public_demo
-from gemapi_dev.provisioning.private_files import read_private, write_private
+from gemapi.control.auth import authenticate
+from gemapi.deployment.public_demo import PublicDemoCredentials, configure_public_demo, promote_public_demo
+from gemapi.provisioning.private_files import read_private, write_private
 from gemapi_webapp.app import create_app
 from gemapi_webapp import database, public_demo
 from webapp.tests import test_business_postgres as business
@@ -134,7 +134,7 @@ class PublicDemoPostgresTest(unittest.TestCase):
             if path == self.public_file:
                 raise RuntimeError('publication interrompue')
             return original_write(path, data)
-        with patch('gemapi_dev.deployment.public_demo.write_private', side_effect=stop), \
+        with patch('gemapi.deployment.public_demo.write_private', side_effect=stop), \
              self.assertRaisesRegex(RuntimeError, 'publication interrompue'):
             self.enroll()
         pending = read_private(self.root / 'provisioning/demo-public-install.json')
@@ -147,11 +147,11 @@ class PublicDemoPostgresTest(unittest.TestCase):
                                   credentials=PublicDemoCredentials(self.credentials.login, 'other-public-value'))
 
     def test_existing_installation_cli_rollback_and_membership_boundary(self):
-        from gemapi_dev.deployment import bootstrap
+        from gemapi.deployment import bootstrap
         write_private(self.root / 'runtime-config/control.json', {
             'CONTROL_DATABASE_URL': self.control_runtime_dsn, 'CONTROL_DATABASE_NAME': self.control_name})
         # A failure before commit leaves no partial account/membership, only intent.
-        with patch('gemapi_dev.deployment.public_demo.directory.change_membership',
+        with patch('gemapi.deployment.public_demo.directory.change_membership',
                    side_effect=RuntimeError('transaction interrompue')), self.assertRaises(RuntimeError):
             self.enroll()
         aborted = read_private(self.root / 'provisioning/demo-public-install.json')['user_id']
@@ -167,7 +167,7 @@ class PublicDemoPostgresTest(unittest.TestCase):
             state = read_private(self.root / 'provisioning/demo-public-install.json')
             self.assertNotEqual(state['user_id'], aborted)
             self.assertEqual(bootstrap.main(argv), 0)
-        from gemapi_dev.control import directory
+        from gemapi.control import directory
         user_id = UUID(state['user_id'])
         with psycopg.connect(self.control_dsn) as control:
             directory.change_membership(control, self.actor, 'database', self.bases[2],
@@ -189,7 +189,7 @@ class PublicDemoPostgresTest(unittest.TestCase):
 
     def legacy_enrollment(self):
         """B: emulate the previously installed membership; never a live target."""
-        from gemapi_dev.control import directory
+        from gemapi.control import directory
         result = self.enroll()
         with psycopg.connect(self.control_dsn) as control:
             row = control.execute('SELECT updated_at FROM public.memberships WHERE user_id=%s',
@@ -212,8 +212,8 @@ class PublicDemoPostgresTest(unittest.TestCase):
     def test_promotion_directory_revision_audit_rollback_and_idempotent_cli(self):
         # B (~1 min including shared SQL setup): exact persisted identity, real
         # revision/audit boundary, and rollback. Only generated fixture is mutable.
-        from gemapi_dev.control import directory
-        from gemapi_dev.deployment import bootstrap
+        from gemapi.control import directory
+        from gemapi.deployment import bootstrap
         result = self.legacy_enrollment()
         before = self.enrollment_snapshot()
         self.assertIsNone(public_demo.frontend_public_demo())  # reader is no longer public.
@@ -221,7 +221,7 @@ class PublicDemoPostgresTest(unittest.TestCase):
         def fail_after_change(*args, **kwargs):
             change(*args, **kwargs)
             raise RuntimeError('rollback after audit')
-        with patch('gemapi_dev.deployment.public_demo.directory.change_membership', side_effect=fail_after_change), \
+        with patch('gemapi.deployment.public_demo.directory.change_membership', side_effect=fail_after_change), \
              self.assertRaisesRegex(RuntimeError, 'rollback after audit'):
             promote_public_demo(self.actor, self.bases[0], root=self.root)
         self.assertEqual(self.enrollment_snapshot(), before)
@@ -287,7 +287,7 @@ class PublicDemoPostgresTest(unittest.TestCase):
                     promote_public_demo(self.actor, self.bases[0], root=self.root)
                 self.assertEqual(before, self.enrollment_snapshot())
                 control.execute(restore, (user_id,))
-        from gemapi_dev.control import directory
+        from gemapi.control import directory
         with psycopg.connect(self.control_dsn) as control:
             directory.change_membership(control, self.actor, 'database', self.bases[2], user_id, role='reader', create=True)
         before = self.enrollment_snapshot()

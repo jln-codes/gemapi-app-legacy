@@ -8,7 +8,7 @@ from fastapi import FastAPI
 
 from pydantic import ValidationError
 
-from gemapi_dev.crs import EPSG_3950
+from gemapi.crs import EPSG_3950
 from gemapi_webapp.base_reads import ViewRequest
 from gemapi_webapp.base_routes import register_base_routes
 from gemapi_webapp.geopackage import DataGeoPackageError, build_geopackage

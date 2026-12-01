@@ -10,8 +10,8 @@ import os
 from fastapi import HTTPException
 from .resources import frontend_directory
 
-from gemapi_dev import media_ingestion as core
-from gemapi_dev.media_ingestion import (
+from gemapi import media_ingestion as core
+from gemapi.media_ingestion import (
     MediaError,
     MediaPublicationError,
     MediaScopeError,

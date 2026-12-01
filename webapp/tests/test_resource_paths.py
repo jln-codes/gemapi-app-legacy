@@ -10,9 +10,9 @@ from gemapi_webapp.media_storage import FilesystemMediaStorage
 
 class ResourcePathsTest(unittest.TestCase):
     def test_provisioner_rejects_private_paths_inside_installed_frontend(self):
-        from gemapi_dev.control.database import ControlDatabaseConfig
-        from gemapi_dev.control.provisioning import ProvisioningError
-        from gemapi_dev.provisioning.config import ProvisioningConfig
+        from gemapi.control.database import ControlDatabaseConfig
+        from gemapi.control.provisioning import ProvisioningError
+        from gemapi.provisioning.config import ProvisioningConfig
         audits = Path(__file__).resolve().parents[2] / "audits"
         with tempfile.TemporaryDirectory(dir=audits) as directory:
             root = Path(directory)
@@ -27,7 +27,7 @@ class ResourcePathsTest(unittest.TestCase):
                         "test", state, profiles / "profiles.json", root / "media")
 
     def test_demo_rejects_installed_frontend_as_media_root(self):
-        from gemapi_dev.demo.target import _storage, DemoTargetError
+        from gemapi.demo.target import _storage, DemoTargetError
         audits = Path(__file__).resolve().parents[2] / "audits"
         with tempfile.TemporaryDirectory(dir=audits) as directory:
             public = Path(directory) / "installed/gemapi_webapp/frontend_assets"

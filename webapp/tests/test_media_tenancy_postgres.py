@@ -17,12 +17,12 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
 from contextlib import nullcontext
-from gemapi_dev.target import PostgreSQLConfig, initialize_schema
+from gemapi.target import PostgreSQLConfig, initialize_schema
 from gemapi_webapp import media_storage as media
 from gemapi_webapp.database import open_read_connection, open_write_connection
 from gemapi_webapp.desordre_pdf import BusinessPhotoLoader
 from gemapi_webapp.media_target import resolve_media_maintenance_target
-from gemapi_dev.reports.disorder_sheet import DisorderPhoto
+from gemapi.reports.disorder_sheet import DisorderPhoto
 from tests.geometry_fixtures import LINE_SQL, POINT_SQL
 from webapp.tests import test_business_postgres as business
 from webapp.tests.test_media_tenancy import prepare, snapshot

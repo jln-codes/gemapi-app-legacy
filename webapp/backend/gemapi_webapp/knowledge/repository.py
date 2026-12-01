@@ -1,4 +1,4 @@
-"""Persistance PostgreSQL du corpus documentaire versionné de gemapi-dev."""
+"""Persistance PostgreSQL du corpus documentaire versionné de gemapi-app."""
 
 from __future__ import annotations
 

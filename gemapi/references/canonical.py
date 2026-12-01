@@ -11,7 +11,7 @@ from datetime import date
 from typing import Any
 import re
 
-from gemapi_dev.target.schema import REFERENCE_TABLES, TABLE_DEFINITIONS
+from gemapi.target.schema import REFERENCE_TABLES, TABLE_DEFINITIONS
 from . import ReferenceContractError, ReferenceContracts, load_contracts
 from .initialization import reference_table_specs as historical_reference_specs
 from .measurement_types import PARTICULIER_TO_MEASUREMENT

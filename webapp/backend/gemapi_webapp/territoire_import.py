@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import zipfile
 import zlib
 
-from gemapi_dev.crs import BusinessCRS, qualified_business_crs
+from gemapi.crs import BusinessCRS, qualified_business_crs
 
 
 ACCEPTED_TERRITORY_CONTENT_TYPES = {

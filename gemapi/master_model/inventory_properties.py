@@ -11,8 +11,8 @@ from __future__ import annotations
 import ast
 from collections import defaultdict
 
-from gemapi_dev.references import ReferenceContracts
-from gemapi_dev.references.canonical import CATALOG_NOMENCLATURES, canonical_reference_rows
+from gemapi.references import ReferenceContracts
+from gemapi.references.canonical import CATALOG_NOMENCLATURES, canonical_reference_rows
 
 from .common import strict_load
 from .inventory_common import candidate
@@ -21,12 +21,12 @@ from .sql_evidence import parse_ddl
 
 SOURCE_PATHS = {
     "inventory:native-models": "webapp/backend/gemapi_webapp/models.py",
-    "inventory:canonical-catalogs": "gemapi_dev/references/canonical.py",
-    "inventory:reference-initialization": "gemapi_dev/references/initialization.py",
-    "inventory:reference-relational": "gemapi_dev/references/relational.py",
-    "inventory:reference-vegetation": "gemapi_dev/references/vegetation.py",
-    "inventory:reference-contract-api": "gemapi_dev/references/__init__.py",
-    "inventory:reference-validation": "gemapi_dev/references/validation.py",
+    "inventory:canonical-catalogs": "gemapi/references/canonical.py",
+    "inventory:reference-initialization": "gemapi/references/initialization.py",
+    "inventory:reference-relational": "gemapi/references/relational.py",
+    "inventory:reference-vegetation": "gemapi/references/vegetation.py",
+    "inventory:reference-contract-api": "gemapi/references/__init__.py",
+    "inventory:reference-validation": "gemapi/references/validation.py",
     "inventory:target-schema-reader": "digues_app/target/schema.py",
 }
 

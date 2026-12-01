@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from gemapi_dev.control.auth import UserIdentity
+from gemapi.control.auth import UserIdentity
 from gemapi_webapp import admin_basemap_caches as caches, auth
 from gemapi_webapp.app import create_app
 from gemapi_webapp.basemap_catalog import load_basemap_catalog

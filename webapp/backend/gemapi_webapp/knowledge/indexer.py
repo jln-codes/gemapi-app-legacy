@@ -1,4 +1,4 @@
-"""Indexation explicite des fichiers Markdown versionnés du dépôt gemapi-dev."""
+"""Indexation explicite des fichiers Markdown versionnés du dépôt gemapi-app."""
 
 from __future__ import annotations
 
@@ -275,7 +275,7 @@ def main() -> int:
         print(f"[ERREUR] Indexation documentaire : {exc}")
         return 1
     print(
-        "[OK] Documentation de gemapi-dev indexée : "
+        "[OK] Documentation de gemapi-app indexée : "
         f"{report.discovered} fichier(s), "
         f"{report.created_or_updated} créé(s)/mis à jour, "
         f"{report.unchanged} inchangé(s), {report.deleted} supprimé(s)."

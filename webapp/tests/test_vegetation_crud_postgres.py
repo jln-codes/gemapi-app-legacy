@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 import psycopg
 
-from gemapi_dev.target.database import PostgreSQLConfig, initialize_schema
+from gemapi.target.database import PostgreSQLConfig, initialize_schema
 from tests.postgres_safety import require_test_dsn
 from gemapi_webapp.app import create_app
 from gemapi_webapp.database import get_connection, get_write_connection

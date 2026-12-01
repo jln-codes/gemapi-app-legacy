@@ -1,4 +1,4 @@
-"""Génération des fiches et rapports PDF de gemapi-dev.
+"""Génération des fiches et rapports PDF de gemapi-app.
 
 Le modèle de données (``disorder_sheet``) et l'adaptation PostgreSQL
 (``repository``) sont indépendants de tout moteur de rendu. Le renderer

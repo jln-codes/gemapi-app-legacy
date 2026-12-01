@@ -7,11 +7,11 @@ from dataclasses import replace
 import unittest
 from uuid import UUID,uuid4
 from tests import test_native_migration_prototype as harness
-from gemapi_dev.migration import native
-from gemapi_dev.migration.crs import CRSInfo
-from gemapi_dev.migration.core import prepare_core_migration
-from gemapi_dev.migration.source_inventory import digest
-from gemapi_dev.migration.fidelity import compare_projection_fields
+from gemapi.migration import native
+from gemapi.migration.crs import CRSInfo
+from gemapi.migration.core import prepare_core_migration
+from gemapi.migration.source_inventory import digest
+from gemapi.migration.fidelity import compare_projection_fields
 
 
 class NativeBergeReperagePostgresTest(unittest.TestCase):
@@ -23,7 +23,7 @@ class NativeBergeReperagePostgresTest(unittest.TestCase):
         from psycopg.conninfo import conninfo_to_dict,make_conninfo
         from tests.postgres_safety import connect_test_database,require_test_dsn
         from scripts.prototype_native_migration import initialize
-        from gemapi_dev.target.import_proof import ReceiptContext
+        from gemapi.target.import_proof import ReceiptContext
         self.admin=self.enterContext(connect_test_database('GEMAPI_MULTIBASE_TEST_ADMIN_DSN',kind='admin',autocommit=True))
         name='gemapi_occ_test_c4_native_'+uuid4().hex[:8]
         self.admin.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(name)))

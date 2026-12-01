@@ -90,7 +90,7 @@ class KnowledgeIndexerTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             paths = {
-                "README.md": "# gemapi-dev\n\nPrésentation.",
+                "README.md": "# gemapi-app\n\nPrésentation.",
                 "docs/guide.md": "# Guide\n\nProcédure.",
                 "docs/untracked.md": "# Ignoré\n\nNon versionné.",
                 "docs/code.py": "print('no')",
@@ -340,7 +340,7 @@ class KnowledgePostgreSQLIntegrationTest(unittest.TestCase):
             root = Path(directory)
             (root / "docs").mkdir()
             (root / "README.md").write_text(
-                "# gemapi-dev\n\nArchitecture générale PostgreSQL.\n\n## Cartographie\n\nCarte Leaflet.",
+                "# gemapi-app\n\nArchitecture générale PostgreSQL.\n\n## Cartographie\n\nCarte Leaflet.",
                 encoding="utf-8",
             )
             (root / "docs/guide.md").write_text(
