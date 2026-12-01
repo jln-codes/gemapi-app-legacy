@@ -32,6 +32,7 @@ PY
             fi
         done
         test -n "$mirror" || { echo "Aucun miroir Ubuntu HTTPS accessible" >&2; exit 1; }
+        echo "GEMAPI_TEST_UBUNTU_MIRROR=$mirror" >> "$GITHUB_ENV"
         echo "Relais APT du runner vers https://$mirror/ubuntu/"
         cat > "$RUNNER_TEMP/apt-relay.conf" <<CONF
 server {

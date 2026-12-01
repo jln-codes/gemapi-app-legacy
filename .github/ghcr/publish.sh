@@ -7,13 +7,13 @@ check_tip() {
 }
 check_tip
 if [ -z "$VERSION" ]; then
-    mapfile -t versions < <(git tag --points-at HEAD | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+')
+    mapfile -t versions < <(git tag --points-at HEAD | sed -n 's/^app-//p' | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+')
     if (( ${#versions[@]} > 1 )); then echo 'Plusieurs tags applicatifs : sélectionner une version.' >&2; exit 1; fi
     VERSION=${versions[0]:-}
 fi
 if [ -n "$VERSION" ]; then
     [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-    test "$(git rev-parse "refs/tags/$VERSION^{commit}")" = "$GITHUB_SHA"
+    test "$(git rev-parse "refs/tags/app-$VERSION^{commit}")" = "$GITHUB_SHA"
 fi
 printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 # Précontrôler tous les tags fixes avant la première écriture. Un second
