@@ -46,7 +46,7 @@ prepare_kit() {
 }
 qualify_kit_update() {
     # Mettre à jour un vrai fichier distribué et la révision des deux images.
-    local next service repo staged
+    local next service repo staged proxy
     echo '# Révision suivante de qualification' >> "$clone/docker/caddy/Caddyfile"
     unlink "$clone/docs/GEMAPI-DISTRIBUTION.md"
     git -C "$clone" -c user.name=Qualification -c user.email=ci@example.invalid \
@@ -80,6 +80,7 @@ PYTEST
     if installer; then exit 1; fi
     docker compose stop
     printf 'témoin local\n' > docs/local.txt
+    proxy=$(docker compose ps -aq caddy)
     for staged in "$scratch/update/gemapi-demo-$next" "$scratch/previous/gemapi-demo-$revision"; do
         (cd "$staged" && installer --update-kit "$kit")
         cmp "$staged/gemapi-distribution.json" gemapi-distribution.json || {
@@ -87,6 +88,8 @@ PYTEST
             exit 1
         }
         installer --start-local
+        test "$proxy" != "$(docker compose ps -q caddy)"
+        proxy=$(docker compose ps -q caddy)
         test "$prior" = "$(db_snapshot; media_snapshot)"
         test -f docs/local.txt && test ! -e .gemapi-demo/kit-update.json
         if [ "$staged" = "$GEMAPI_TEST_NEXT_KIT" ]; then
