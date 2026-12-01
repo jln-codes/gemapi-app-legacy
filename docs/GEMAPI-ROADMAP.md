@@ -248,3 +248,7 @@ Le kit associe une révision, les deux images par digest et l’inventaire des f
 ### DEPLOY-PUBLIC-01 — démonstration HTTPS sur VPS dédié
 
 Le mode public du kit autonome conserve l’origine HTTPS, l’état Caddy, les médias et les identités lors des mises à jour compatibles. La promotion attend la validation du rapport de qualification. [Installation et exploitation](GEMAPI-DISTRIBUTION.md#vps-dédié-à-gemapidev) · [Analyse de l’accès public](GEMAPI-DEPLOY.md#deploy-public-01--exposition-de-la-démonstration)
+
+### BRANDING-02 — nomenclature textuelle
+
+L’application s’appelle **gemapi.app** et sa démonstration publique est accessible sur https://gemapi.dev. Le dépôt principal est `jln-codes/gemapi-app`. La recette INIT-03 ci-dessus retrace la livraison initiale de l’identité visuelle. [Nomenclature](GEMAPI-NOMENCLATURE.md)

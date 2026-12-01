@@ -263,7 +263,7 @@ ${technical ? "" : `
     header.innerHTML = `
       <a class="app-brand view-switcher" href="${config.switchHref}" data-interface-target="${config.switchTarget}"
         aria-label="${interfaceType === "map" ? "Base" : "Carte"}" title="Ouvrir ${config.switchLabel}">
-        <img src="/branding/cartouche.png" alt="gemapi.dev" width="1200" height="400">
+        <img src="/branding/cartouche.png" alt="gemapi.app" width="1200" height="400">
       </a>
       <div class="header-navigation">
         <div class="app-navigation-viewport">
@@ -411,8 +411,8 @@ ${technical ? "" : `
       } else {
         brand.removeAttribute("href");
         brand.setAttribute("aria-disabled","true");
-        brand.setAttribute("aria-label","gemapi.dev");
-        brand.title = "gemapi.dev";
+        brand.setAttribute("aria-label","gemapi.app");
+        brand.title = "gemapi.app";
       }
       interInterfacePreferences.forEach((item) => {
         item.hidden = !current.canUseInterInterfacePreferences;

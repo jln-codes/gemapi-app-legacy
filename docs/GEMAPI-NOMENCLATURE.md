@@ -1,6 +1,6 @@
 # Nomenclature et mise à jour d’une installation
 
-Le produit s’appelle GEMAPI. Le domaine et le branding de la démonstration sont `gemapi.dev`.
+L’application s’appelle **gemapi.app**. La démonstration publique est accessible sur https://gemapi.dev.
 
 | Composant | Nom |
 |---|---|
