@@ -21,3 +21,14 @@
 !webapp/frontend/**
 **/__pycache__/
 **/*.egg-info/
+**/.env*
+**/.git
+**/.gemapi-demo
+**/audits
+**/node_modules
+**/*.pem
+**/*.key
+**/*.log
+**/*.pyc
+**/build
+**/dist

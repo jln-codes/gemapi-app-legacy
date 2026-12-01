@@ -9,6 +9,19 @@ Les commandes d’installation, de diagnostic météo et de capture des formulai
 
 ## Démarrer sur la machine locale
 
+### Démonstration avec les images distribuées
+
+Sur Ubuntu ou WSL2 amd64, préparer Docker Compose, Git, Python 3 et PostgreSQL/PostGIS selon le guide. Une fois les deux packages GHCR publiés, utiliser dans le clone le SHA complet d’une paire qualifiée sur `main`.
+
+```bash
+git switch --detach "$REVISION"
+bash scripts/install-demo.sh --ghcr
+```
+
+Le poste télécharge les images GEMAPI et le proxy Caddy. Les dépendances applicatives APT, Python et npm sont déjà dans les images. Pour reprendre une installation interrompue au build de basemap, exécuter cette même commande dans le répertoire installé après le passage au SHA compatible. [Installation, exploitation et publication](docs/GEMAPI-DEPLOY.md#images-précompilées)
+
+### Développement depuis les sources
+
 Depuis un clone neuf sous Ubuntu ou WSL2, vous pouvez renseigner les clés de vos services externes avant de charger le jeu de données de démonstration.
 
 ```bash

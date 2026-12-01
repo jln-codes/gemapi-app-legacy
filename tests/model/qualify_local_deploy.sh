@@ -16,9 +16,9 @@ chmod 755 "$sock"
 if [ "$mode" = tcp ]; then chmod 700 "$sock"; fi
 git clone -q --no-hardlinks . "$clone"
 # Inclure les sources de la candidate lors d’une recette avant commit.
-cp scripts/{install-demo.sh,install_demo.py,local_postgres.py,demo_runtime.py,demo_env.py,demo_reset.py} "$clone/scripts/"
+cp scripts/{install-demo.sh,install_demo.py,local_postgres.py,demo_runtime.py,demo_env.py,demo_reset.py,demo_images.py} "$clone/scripts/"
 cp .env.example "$clone/"
-cp docker/compose.demo-*.yaml "$clone/docker/"
+cp docker/compose.ghcr.yaml docker/compose.demo-*.yaml "$clone/docker/"
 cp demo/data/import_demo.py "$clone/demo/data/"
 cd "$clone"
 "$bin/initdb" -D "$data" --auth-local=peer --auth-host=scram-sha-256 --encoding=UTF8 --no-locale >/dev/null
@@ -66,7 +66,7 @@ recovery=()
 case "$configuration" in
     absent) ;;
     template) cp .env.example .env ;;
-    providers|recover|repair|reset)
+    providers|recover|repair|reset|ghcr|resume)
         cp .env.example .env
         for key in "${providers[@]}" INFOCLIMAT_API_KEY; do
             sed -i "s/^${key}=.*/${key}=synthetic-config-first-$key/" .env
@@ -81,6 +81,11 @@ case "$configuration" in
 esac
 # Un port propre à la recette permet de qualifier plusieurs configurations en parallèle.
 webport=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+if [[ "$configuration" = ghcr || "$configuration" = resume ]]; then
+    source tests/model/qualify_image_install.sh
+    [ "$initial_pid" = "$pid" ]
+    exit 0
+fi
 if [ "$mode" = socket ]; then
     bash scripts/install-demo.sh --web-port "$webport" "${recovery[@]}" <<<oui
 else
