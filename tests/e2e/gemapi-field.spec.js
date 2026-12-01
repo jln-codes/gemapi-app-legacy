@@ -51,6 +51,9 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
   test.setTimeout(220000);
   await login(page, "gestion");
   await openRecord(page, "observations", parent);
+  const consultation = page.locator("#map-read-detail");
+  await expect(consultation.getByText("10/01/2026", {exact:true})).toBeVisible();
+  await expect(consultation.locator("[data-section=technical]").getByText("Oui", {exact:true})).toBeVisible();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await dossier(page);
   await page.locator("#field-enrol").click();
@@ -72,6 +75,12 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
   await expect(field.locator("#offline-status")).toContainText("Aucun dossier");
   await unlock(field, secret);
   await expect(field.locator("#toggle-create-menu")).toBeDisabled();
+  const storedSheet = field.locator("#field-records");
+  await storedSheet.getByRole("button", {name:"Érosion constatée", exact:true}).click();
+  await expect(storedSheet.getByText("10/01/2026", {exact:true})).toBeVisible();
+  await storedSheet.getByText("Informations techniques", {exact:true}).click();
+  await expect(storedSheet.locator("details").getByText("Oui", {exact:true})).toBeVisible();
+  await storedSheet.getByRole("button", {name:"Retour au dossier"}).click();
   await field
     .locator("#field-records")
     .getByRole("button", { name: "Créer · Observations", exact: true })

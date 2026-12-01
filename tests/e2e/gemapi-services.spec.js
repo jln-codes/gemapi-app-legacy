@@ -1,6 +1,7 @@
 const {test,expect} = require("@playwright/test");
 const {closeTestSession} = require("./fixtures/close-test-session");
 test.skip(!process.env.GEMAPI_TEST_PASSWORD,"Session de qualification sur un cluster jetable.");
+test.use({timezoneId:"Europe/Paris"});
 test.afterEach(closeTestSession);
 
 test("services sur demande, changement d’échéance, popup et effacement à la déconnexion", async ({page,context,baseURL}) => {
@@ -23,6 +24,8 @@ test("services sur demande, changement d’échéance, popup et effacement à la
         properties:{name:"Site de qualification",code_site:"TEMOIN",stations:[]}}]};
     } else if(path==="/api/hydrometrie/mesures"){
       body={territory_fingerprint:"essai",next_offset:null,sites:{TEMOIN:{latest:{height:{value:1.4,source_time:day}},series_resolution:{}}}};
+    } else if(path==="/api/hydrometrie/series"){
+      body={source:"Vigicrues",series:[{unit:"m",points:[{forecast_time:tomorrow,value:1.5}]}]};
     } else if(path==="/api/ai/chat"){
       body={answer:"Deux digues fictives.",topics:["digues"],executed_queries:["SELECT count(*) FROM digues"]};
     } else return route.continue();
@@ -40,12 +43,20 @@ test("services sur demande, changement d’échéance, popup et effacement à la
   await expect(rain).toBeVisible();
   expect(calls).toEqual([]);
   await rain.check();
-  await expect(page.locator("#weather-timeline-provenance")).toContainText("AROME");
+  await expect(page.locator("#weather-timeline-provenance")).toHaveText("AROME · cumul 24 h · 30/11/2026 à 19:00");
   await page.locator("#weather-timeline-range").fill("1");
-  await expect(page.locator("#weather-timeline-provenance")).toContainText("ARPEGE");
+  await expect(page.locator("#weather-timeline-provenance")).toHaveText("ARPEGE · cumul 24 h · 01/12/2026 à 19:00");
   await hydro.check();
   await expect(page.locator(".vigicrues-station-marker")).toHaveCount(1);
   await expect.poll(()=>calls.includes("/api/hydrometrie/mesures")).toBe(true);
+  await page.locator("#toggle-map-legend").click();
+  await page.locator(".vigicrues-station-marker").click();
+  const popup = page.locator(".leaflet-popup-content");
+  await expect(popup).toContainText("30/11/2026 à 19:00");
+  await popup.getByRole("button",{name:"Prévisions Vigicrues"}).click();
+  await expect(popup).toContainText("01/12/2026 à 19:00 · 1.5 · m");
+  await page.locator(".leaflet-popup-close-button").click();
+  await page.locator("#toggle-map-legend").click();
   await expect(page.locator("#lidar-toggle")).toBeVisible();
   const decoder = page.locator('script[src="/static/vendor/geotiff/geotiff.js"]');
   await expect(decoder).toHaveCount(0);

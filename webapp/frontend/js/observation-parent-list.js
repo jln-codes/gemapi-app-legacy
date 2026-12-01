@@ -26,7 +26,7 @@
         const item = document.createElement("button");
         item.type = "button";
         item.className = "secondary observation-list-item";
-        item.textContent = [observation.date, observation.designation].filter(Boolean).join(" — ") || observation.id;
+        item.textContent = [root.DisplayDate.format(observation.date), observation.designation].filter(Boolean).join(" — ") || observation.id;
         const count = document.createElement("small");
         count.textContent = ` — ${observation.photo_count || 0} photo(s)`;
         item.append(count);

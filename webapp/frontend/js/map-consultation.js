@@ -28,7 +28,7 @@
     equipements_mesure:"equipements-mesure"})[key] || key;
   const canonical = key => ({amenagements_hydrauliques:"ah", zones_stockage:"ah_stockage"})[key] || key;
   const labels = {nom:"Nom", libelle:"Libellé", designation:"Désignation", intitule:"Intitulé", insee:"Code INSEE",
-    valid:"Validé", valide:"Validé", etat_reference:"État de la référence", origine_mesures:"Source des mesures",
+    etat_reference:"État de la référence", origine_mesures:"Source des mesures",
     surface_m2:"Surface mesurée (m²)", longueur_m:"Longueur mesurée (m)", quantite:"Quantité déclarée",
     dernier_niveau_urgence_id:"Urgence de la dernière observation", derniere_observation_id:"Dernière observation",
     cree_le:"Créé le", modifie_par:"Modifié par", geometry:"Localisation", identite:"Identifiant"};
@@ -793,14 +793,19 @@
       const fields = {};
       for (const name of Object.keys(values)) {
         if (/^photo_[12]_presente$/.test(name) || (name.endsWith("_id") && name.slice(0,-3) in values)) continue;
-        const section = name === "geometry" ? "geometry" : ["identite","nom","designation","libelle","intitule"].includes(name)
+        const validation = EntityFormView.validationLabel(name,key);
+        const section = validation ? "technical" : name === "geometry" ? "geometry" : ["identite","nom","designation","libelle","intitule"].includes(name)
           ? "identification" : name.endsWith("_id") ? "classification" : "characteristics";
-        (fields[section] ||= []).push({name,kind:"output",label:fieldLabel(name)});
+        (fields[section] ||= []).push({name,kind:"output",label:validation || fieldLabel(name)});
       }
       const view = EntityFormView.create({descriptor:{family:key,fields},id:"map-read-detail",submitAction:false,
         onClose:closeDetail,onCancel:closeDetail});
       view.sync({mode:"read",objectId:id}); view.setSubject({objectName:data.libelle});
-      for (const [name,control] of view.controls) control.textContent = typeof values[name] === "boolean" ? (values[name] ? "Oui" : "Non") : values[name] ?? "Non renseigné";
+      for (const [name,control] of view.controls) {
+        const value = values[name];
+        control.textContent = typeof value === "boolean" ? (value ? "Oui" : "Non")
+          : (DisplayDate.isField(name) ? DisplayDate.format(value) : value) ?? "Non renseigné";
+      }
       host.replaceChildren(view.element); host.hidden = editor.hidden = false; main.classList.add("editor-open");
       if (focusDetail) view.element.querySelector("[data-role=close]")?.focus({preventScroll:true});
       map.invalidateSize(); paintSelection(); if (announce) publishSelection();
