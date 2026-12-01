@@ -2,6 +2,22 @@
 
 Le modèle métier définit les tables, les relations et les permissions communes à toutes les installations. L’installation de démonstration charge le jeu de données de démonstration et configure son compte public. Chaque installation de production utilise le même code et le même modèle avec sa propre base ou son schéma dédié, ses comptes et ses données.
 
+## Installer le kit de démonstration
+
+Le kit amd64 contient les fichiers de déploiement, le modèle et le jeu de référence. Télécharger le fichier `gemapi-demo-<SHA>.tar.gz` et son fichier `.sha256` dans une même [publication GitHub](https://github.com/jln-codes/gemapi-app/releases). Vérifier l’empreinte dans le répertoire de téléchargement, décompresser dans le répertoire choisi, puis exécuter `bash scripts/install-demo.sh` depuis le dossier extrait. Le manifeste désigne les digests OCI de la même révision, le modèle SQL et les empreintes des fichiers. Le pilote sélectionne les images précompilées automatiquement. [Commandes d’installation, d’arrêt et de mise à jour](GEMAPI-DISTRIBUTION.md)
+
+### Compatibilité et conversion d’un clone existant
+
+Le remplacement en place compare les empreintes du DDL, des permissions, des compléments territoriaux, du jeu SQL et des photos de référence. Garder les anciennes archives compatibles pour revenir à une paire antérieure. Le remplacement refuse les fichiers distribués modifiés et préserve les fichiers locaux hors inventaire. Le journal de remplacement réserve l’installation jusqu’à la fin de la reprise du même kit. En cas d’interruption du redémarrage, revenir dans le répertoire installé et relancer la commande nominale.
+
+Le chemin absolu fait partie de l’installation existante. Il intervient dans les montages Compose, le cluster privé et ses chemins HBA. Décompresser un kit à côté crée un autre répertoire de travail. Pour une conversion future, il faut inventorier les fichiers privés et les montages, vérifier que les deux révisions apportent le même modèle et le même jeu, puis substituer au même chemin les seuls fichiers suivis selon un plan de sauvegarde et de retour arrière. Garder le projet, les chemins de ses fichiers privés, l’origine HTTP et la destination SQL. Le pilote actuel applique la mise à jour aux installations déjà dotées d’un manifeste. Pour une démonstration issue d’un clone, le parcours GHCR depuis ce clone reste disponible.
+
+### Publier une distribution par révision
+
+Le workflow qualifie le kit issu de la révision sur `development` et `main`. Sur `main`, après la publication réussie des deux images GHCR, un job génère l’archive et son empreinte à partir des digests vérifiés. La release `dist-<SHA complet>` est attachée à ce même commit. Le préfixe `dist-` distingue ces références des futurs tags applicatifs `app-v…`.
+
+## Développer depuis le dépôt Git
+
 ## Images précompilées
 
 Le mode distribué nécessite Git, Bash, Python 3.11+, Docker Engine avec Compose prenant en charge `!reset` (utiliser Compose 2.24.4+), une machine linux/amd64 et les prérequis PostgreSQL/PostGIS du parcours choisi. Les dépendances système et les bibliothèques de l’application et du renderer sont installées sur le runner de construction. Le poste doit pouvoir télécharger depuis GHCR et Docker Hub. Les fonds publics nécessitent l’accès à leur fournisseur.

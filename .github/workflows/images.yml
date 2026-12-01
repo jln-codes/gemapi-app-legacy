@@ -60,6 +60,9 @@ jobs:
       - name: Reprise après échec de la construction de basemap
         if: "!cancelled() && steps.registry.outcome == 'success'"
         run: bash tests/model/qualify_local_deploy.sh socket resume
+      - name: Kit autonome, installation, mise à jour et retour arrière
+        if: "!cancelled() && steps.registry.outcome == 'success'"
+        run: bash tests/model/qualify_local_deploy.sh socket kit
       - name: Transmettre exactement les images qualifiées
         if: github.ref == 'refs/heads/main'
         run: docker save "gemapi-app:sha-$GITHUB_SHA" "gemapi-basemap:sha-$GITHUB_SHA" | gzip -1 > "$RUNNER_TEMP/images.tar.gz"
@@ -73,6 +76,9 @@ jobs:
 
   publish:
     needs: qualify
+    outputs:
+      app: ${{ steps.images.outputs.app }}
+      basemap: ${{ steps.images.outputs.basemap }}
     if: github.ref == 'refs/heads/main' && github.repository == 'jln-codes/gemapi-app'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -90,7 +96,29 @@ jobs:
           path: ${{ runner.temp }}
       - run: docker load -i "$RUNNER_TEMP/images.tar.gz"
       - name: Publier puis promouvoir la paire
+        id: images
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: bash .github/ghcr/publish.sh
+
+  distribution:
+    needs: publish
+    if: github.ref == 'refs/heads/main' && github.repository == 'jln-codes/gemapi-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Créer le kit de la paire publiée
+        env:
+          APP: ${{ needs.publish.outputs.app }}
+          BASEMAP: ${{ needs.publish.outputs.basemap }}
+        run: python3 scripts/build-demo-kit.py "$GITHUB_SHA" "$APP" "$BASEMAP" "$RUNNER_TEMP/kit"
+      - name: Publier l’archive et son empreinte sur GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/ghcr/release-kit.sh
