@@ -244,3 +244,7 @@ Le workflow Images GEMAPI qualifie la paire amd64 sur development et réserve la
 ## DIST-01 — Kit de démonstration autonome
 
 Le kit associe une révision, les deux images par digest et l’inventaire des fichiers nécessaires à la démonstration. La mise à jour sur le même chemin vérifie le modèle et le jeu de référence et conserve l’identité de l’installation. [Guide utilisateur](GEMAPI-DISTRIBUTION.md)
+
+### DEPLOY-PUBLIC-01 — démonstration HTTPS sur VPS dédié
+
+Le mode public du kit autonome conserve l’origine HTTPS, l’état Caddy, les médias et les identités lors des mises à jour compatibles. La promotion attend la validation du rapport de qualification. [Installation et exploitation](GEMAPI-DISTRIBUTION.md#vps-dédié-à-gemapidev) · [Analyse de l’accès public](GEMAPI-DEPLOY.md#deploy-public-01--exposition-de-la-démonstration)

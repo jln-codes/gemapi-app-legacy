@@ -1,4 +1,4 @@
-:8080 {
+{$GEMAPI_CADDY_SITE::8080} {
 	@private path /internal /internal/* /basemap/internal /basemap/internal/*
 	handle @private {
 		respond 404

@@ -50,7 +50,7 @@ def load_settings(args):
     if path.exists():
         settings = json.loads(path.read_text())
         for name, value in vars(args).items():
-            if name != "ca" and value is not None and settings[name] != value:
+            if name != "ca" and value is not None and settings.get(name) != value:
                 raise ValueError(f"Le réglage {name} diffère de celui de l’installation existante.")
         if args.ca and ca_bundle(args.ca) != (PRIVATE / "ca.pem").read_bytes():
             raise ValueError("La CA diffère de celle de l’installation existante.")
@@ -84,9 +84,11 @@ def load_settings(args):
 
 
 def runtime_config(settings, reader, login, local=None):
-    origin = f"http://127.0.0.1:{settings['web_port']}"
+    origin = settings.get("public_origin") or f"http://127.0.0.1:{settings['web_port']}"
     ca = "/run/gemapi-demo/ca.pem" if settings["ca_hash"] else "/etc/ssl/certs/ca-certificates.crt"
     files = "compose.yaml"
+    if settings.get("public_origin"):
+        files += ":docker/compose.demo-public.yaml"
     if settings["ca_hash"]:
         files += ":docker/compose.demo-ca.yaml"
     extra = {}
@@ -519,6 +521,17 @@ def dispatch(options):
         "database", "maintenance_db", "db_host", "db_port", "ca", "web_port", "env_file"
     )})
     mode = options.mode
+    args.public_origin = getattr(options, "public_origin", None)
+    saved = PRIVATE / "installation.json"
+    recorded = json.loads(saved.read_text()).get("public_origin") if saved.exists() else None
+    if args.public_origin and saved.exists() and args.public_origin != recorded:
+        raise ValueError("L’origine demandée diffère de celle de l’installation existante.")
+    public = args.public_origin or recorded
+    if public:
+        if public != "https://gemapi.dev" or not (ROOT / demo_distribution.MANIFEST).is_file():
+            raise ValueError("Le mode public nécessite le kit autonome et l’origine https://gemapi.dev.")
+        if mode in ("private", "prepared") or any((args.web_port, args.db_host, args.db_port, args.ca)):
+            raise ValueError("Le mode public utilise les ports 80/443 et le socket du cluster Ubuntu.")
     if options.cluster and mode not in (None, "local"):
         raise ValueError("--cluster sélectionne un serveur dans le parcours local partagé.")
     if options.prepare_env_only and not options.recover_env:
@@ -576,7 +589,7 @@ def dispatch(options):
     remote_options = args.db_host or args.db_port or args.ca or args.maintenance_db
     admin_host = os.getenv("PGHOST", "")
     remote_admin = admin_host not in ("", "localhost", "127.0.0.1", "::1") and not admin_host.startswith("/")
-    if (mode in ("private", "local") or record.exists() or options.cluster or
+    if (public or mode in ("private", "local") or record.exists() or options.cluster or
             (mode is None and not existing.exists() and not remote_options and not remote_admin)):
         if mode == "prepared" or remote_options:
             raise ValueError("Les options d’endpoint DBA concernent le mode --prepared.")
@@ -587,8 +600,13 @@ def dispatch(options):
             demo_env.configuration(ROOT, prefilled)
             if prefilled.exists():
                 prefilled.chmod(0o600)
-        local = local_pg.prepare(ROOT, PRIVATE, options.cluster, options.approve_local, mode == "private", images)
-        if not existing.exists():
+        local = local_pg.prepare(ROOT, PRIVATE, options.cluster, options.approve_local, mode == "private", images,
+                                 socket_only=bool(public))
+        if public:
+            addresses = local_pg.sql(local, "SHOW listen_addresses;").split(",")
+            if any(addr.strip() not in ("", "localhost", "127.0.0.1", "::1") for addr in addresses):
+                raise ValueError("Limiter PostgreSQL à la boucle locale ou au socket avant l’installation publique.")
+        elif not existing.exists():
             args.web_port = local_pg.select_web_port(ROOT, local["project"], args.web_port, images)
         args.db_port = local["port"]
         if local["transport"] == "tcp":
@@ -605,6 +623,8 @@ def main():
     cli.add_argument("--db-host", help="Nom TLS vu depuis Docker (défaut : host.docker.internal)")
     cli.add_argument("--db-port", type=port, help="Port PostgreSQL vu depuis Docker (défaut : 5432)")
     cli.add_argument("--ca", help="Fichier PEM de l’autorité PostgreSQL si elle est privée")
+    cli.add_argument("--public-origin", choices=("https://gemapi.dev",),
+                     help="Installer la démonstration publique HTTPS du kit autonome sur le cluster Ubuntu")
     cli.add_argument("--web-port", type=port, help="Port HTTP sur la boucle locale (défaut : 8080)")
     cli.add_argument("--env-file", choices=(".env", ".env.demo"), help="Configuration privée à utiliser (défaut : .env)")
     cli.add_argument("--recover-env", type=Path, metavar="FICHIER",

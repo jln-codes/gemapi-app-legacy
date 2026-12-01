@@ -20,7 +20,7 @@ Sur un clone neuf, `cp .env.example .env` puis `nano .env` permettent de configu
 
 Pour réparer les images ou conteneurs manquants d’une installation terminée, utiliser la commande habituelle `bash scripts/install-demo.sh`. Pour remplacer les données et les médias avec les images existantes, utiliser `bash scripts/install-demo.sh --reset-demo` et confirmer le nom de la base. Les parcours A à F et les commandes de mise à jour séparée ou combinée sont détaillés dans le [guide de déploiement](../docs/GEMAPI-DEPLOY.md).
 
-L’installateur accepte `--local`, `--private-cluster`, `--prepared`, `--start-local`, `--reset-demo` ou `--rollback-local`. Les options `--cluster`, `--approve-local`, `--database`, `--maintenance-db`, `--db-host`, `--db-port`, `--ca`, `--web-port` et `--env-file` configurent le parcours correspondant. Le retour arrière désactive le login public et restaure le HBA sous conditions. Les prérequis, sauvegardes et procédures de reprise sont décrits dans le [guide d’installation](../docs/GEMAPI-DEPLOY.md).
+Le kit accepte `--public-origin https://gemapi.dev` pour enregistrer l’origine HTTPS et sélectionner Caddy public sur socket PostgreSQL natif. L’installateur accepte `--local`, `--private-cluster`, `--prepared`, `--start-local`, `--reset-demo` ou `--rollback-local`. Les options `--cluster`, `--approve-local`, `--database`, `--maintenance-db`, `--db-host`, `--db-port`, `--ca`, `--web-port` et `--env-file` configurent le parcours correspondant. Le retour arrière désactive le login public et restaure le HBA sous conditions. Les prérequis, sauvegardes et procédures de reprise sont décrits dans le [guide d’installation](../docs/GEMAPI-DEPLOY.md).
 
 ## Diagnostic météorologique
 

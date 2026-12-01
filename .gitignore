@@ -11,4 +11,5 @@ test-results/
 playwright-report/
 /audits/
 /.env.demo
+/.env.vps
 /.gemapi-demo/
