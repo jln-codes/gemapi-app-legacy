@@ -33,15 +33,14 @@ PY
         done
         test -n "$mirror" || { echo "Aucun miroir Ubuntu HTTPS accessible" >&2; exit 1; }
         echo "Relais APT du runner vers https://$mirror/ubuntu/"
-        gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
         cat > "$RUNNER_TEMP/apt-relay.conf" <<CONF
 server {
-    listen 8080 default_server;
+    listen 80 default_server;
     server_name _;
     location / { return 403; }
 }
 server {
-    listen 8080;
+    listen 80;
     server_name archive.ubuntu.com security.ubuntu.com;
     location /ubuntu/ {
         proxy_set_header Host $mirror;
@@ -54,13 +53,13 @@ server {
     location / { return 403; }
 }
 CONF
-        docker run -d --name apt-relay -p "$gateway::8080" \
+        docker run -d --name apt-relay \
             -v "$RUNNER_TEMP/apt-relay.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine
-        relay=$(docker port apt-relay 8080/tcp)
+        relay=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' apt-relay)
         trap 'docker stop apt-relay >/dev/null' EXIT
-        curl --retry 5 --retry-connrefused --noproxy "" -fsS -x "http://$relay" \
+        curl --retry 5 --retry-connrefused --noproxy "*" -fsS --resolve "archive.ubuntu.com:80:$relay" \
             http://archive.ubuntu.com/ubuntu/dists/noble/InRelease -o /dev/null
-        network_args=(--build-arg "http_proxy=http://$relay")
+        network_args=(--add-host "archive.ubuntu.com:$relay" --add-host "security.ubuntu.com:$relay")
     fi
     docker build "${network_args[@]}" --provenance=false --platform linux/amd64 --tag "$image" \
       --label "org.opencontainers.image.title=gemapi-$service" \
