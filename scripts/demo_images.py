@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 
+import demo_distribution as distribution
 from demo_env import read_private, replace_private
 
 REGISTRY = "ghcr.io/jln-codes"
@@ -13,7 +14,22 @@ SERVICES = ("app", "basemap")
 
 def select(root, private, requested):
     record = private / "images.json"
+    if (root / distribution.MANIFEST).exists():
+        manifest = distribution.load(root, REGISTRY)
+        original = read_private(record)
+        previous = json.loads(original) if original is not None else {}
+        revision = manifest["revision"]
+        if previous.get("revision") == revision and any(
+            previous.get(service) != ref for service, ref in manifest["images"].items()
+        ):
+            raise ValueError("Les digests du kit diffèrent de la paire enregistrée pour cette révision.")
+        pins = resolve(revision, manifest["images"])
+        return persist_pair(record, private, original, previous, revision, pins) | {
+            "GEMAPI_DISTRIBUTION_REVISION": revision,
+        }
     if not requested and not record.exists():
+        if (root / "compose.yaml").is_file() and not (root / "Dockerfile").is_file():
+            raise ValueError("Manifeste du kit absent.")
         return {}
     original = read_private(record)
     previous = json.loads(original) if original is not None else {}
@@ -29,10 +45,15 @@ def select(root, private, requested):
     ], cwd=root)
     if status:
         raise ValueError("Les fichiers de déploiement doivent correspondre à la révision Git sélectionnée.")
+    refs = previous if previous.get("revision") == revision else {}
+    return persist_pair(record, private, original, previous, revision, resolve(revision, refs))
+
+
+def resolve(revision, refs):
     pins = {}
     for service in SERVICES:
         repo = f"{REGISTRY}/gemapi-{service}"
-        locked = previous.get(service) if previous.get("revision") == revision else None
+        locked = refs.get(service)
         if locked and not re.fullmatch(re.escape(repo) + r"@sha256:[0-9a-f]{64}", locked):
             raise ValueError("Référence d’image enregistrée invalide.")
         ref = locked or f"{repo}:sha-{revision}"
@@ -55,6 +76,10 @@ def select(root, private, requested):
             pins[service] = digests[0]
         else:
             raise ValueError(f"Empreinte de registre ambiguë pour {ref}.")
+    return pins
+
+
+def persist_pair(record, private, original, previous, revision, pins):
     pair = {"revision": revision, **pins}
     if pair != previous:
         replace_private(record, original, json.dumps(pair), staging=private)
