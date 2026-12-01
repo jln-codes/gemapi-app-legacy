@@ -14,21 +14,22 @@ DATA_SQL = tuple(f"demo/sql/{name}.sql" for name in (
     "03_communes", "06_contour_administratif", "07_bassin_hydrographique", "11_cours_eau",
     "14_patrimoine", "15_prestations", "16_suivi",
 ))
+PUBLIC_FILES = {"docker/compose.demo-public.yaml", "docker/caddy/Caddyfile.public"}
 FILES = frozenset((
     ".env.example", "LICENSE", "NOTICE", "compose.yaml", "demo/data/SOURCES.md",
     "demo/data/import_demo.py", "docs/GEMAPI-DISTRIBUTION.md", "model/install.py",
     "docker/caddy/Caddyfile", "docker/compose.demo-ca.yaml", "docker/compose.demo-gateway.yaml",
-    "docker/compose.demo-public.yaml", "docker/compose.demo-socket.yaml", "docker/compose.ghcr.yaml",
+    "docker/compose.demo-socket.yaml", "docker/compose.ghcr.yaml",
     "gemapi/__init__.py", "gemapi/crs.py",
     "scripts/install-demo.sh", "scripts/install_demo.py", "scripts/local_postgres.py",
     "scripts/demo_env.py", "scripts/demo_runtime.py", "scripts/demo_reset.py",
     "scripts/demo_images.py", "scripts/demo_distribution.py", "scripts/demo_update.py",
     "webapp/backend/gemapi_webapp/basemaps.toml",
     "webapp/backend/gemapi_webapp/cartographic_caches.json",
-    *MODEL_SQL, *DATA_SQL,
+    *MODEL_SQL, *DATA_SQL, *PUBLIC_FILES,
 ))
 # Les kits locaux antérieurs à DEPLOY-PUBLIC-01 restent actualisables.
-OPTIONAL_FILES = {"docs/GEMAPI-DISTRIBUTION.md", "docker/compose.demo-public.yaml"}
+OPTIONAL_FILES = {"docs/GEMAPI-DISTRIBUTION.md"} | PUBLIC_FILES
 PHOTO = re.compile(r"demo/photos/[A-Za-z0-9_-]+\.jpg")
 
 

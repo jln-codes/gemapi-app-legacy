@@ -522,14 +522,17 @@ def dispatch(options):
     )})
     mode = options.mode
     args.public_origin = getattr(options, "public_origin", None)
-    saved = PRIVATE / "installation.json"
-    recorded = json.loads(saved.read_text()).get("public_origin") if saved.exists() else None
-    if args.public_origin and saved.exists() and args.public_origin != recorded:
+    existing = PRIVATE / "installation.json"
+    recorded = json.loads(existing.read_text()).get("public_origin") if existing.exists() else None
+    if args.public_origin and existing.exists() and args.public_origin != recorded:
         raise ValueError("L’origine demandée diffère de celle de l’installation existante.")
     public = args.public_origin or recorded
     if public:
         if public != "https://gemapi.dev" or not (ROOT / demo_distribution.MANIFEST).is_file():
             raise ValueError("Le mode public nécessite le kit autonome et l’origine https://gemapi.dev.")
+        manifest = demo_distribution.load(ROOT, demo_images.REGISTRY, verify_files=False)
+        if not demo_distribution.PUBLIC_FILES <= manifest["files"].keys():
+            raise ValueError("Le kit ne contient pas les fichiers de déploiement public.")
         if mode in ("private", "prepared") or any((args.web_port, args.db_host, args.db_port, args.ca)):
             raise ValueError("Le mode public utilise les ports 80/443 et le socket du cluster Ubuntu.")
     if options.cluster and mode not in (None, "local"):
@@ -543,7 +546,6 @@ def dispatch(options):
         if options.prepare_env_only:
             return
     record = PRIVATE / "local.json"
-    existing = PRIVATE / "installation.json"
     if mode == "prepared" and record.exists():
         raise ValueError("Ce clone possède déjà une installation locale.")
     retired = PRIVATE / "rolled-back"
