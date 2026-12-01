@@ -13,6 +13,8 @@ services:
       - "80:80"
       - "443:443"
     volumes:
+      - ./docker/caddy/Caddyfile.public:/etc/caddy/Caddyfile:ro
+      - ./docker/caddy/Caddyfile:/etc/caddy/routes.caddy:ro
       - caddy-data:/data
       - caddy-config:/config
 

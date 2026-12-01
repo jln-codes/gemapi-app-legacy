@@ -36,7 +36,7 @@ trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
 ssh_args=(-i vm-key -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$work/known_hosts")
 guest() { ssh "${ssh_args[@]}" -p "$ssh_port" ubuntu@127.0.0.1 "$@"; }
 copy() { scp -q "${ssh_args[@]}" -P "$ssh_port" "$@" ubuntu@127.0.0.1:; }
-for attempt in {1..120}; do guest true 2>/dev/null && break; sleep 3; done
+for _ in {1..120}; do guest true 2>/dev/null && break; sleep 3; done
 guest 'cloud-init status --wait'
 for suite in noble noble-updates noble-security; do
     echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://$GEMAPI_TEST_UBUNTU_MIRROR/ubuntu $suite main restricted universe multiverse"
@@ -71,7 +71,7 @@ ssh "${ssh_args[@]}" -p "$ssh_port" -fNT -o ExitOnForwardFailure=yes \
 guest bash public_guest.sh install "$registry_port"
 old_boot=$(guest cat /proc/sys/kernel/random/boot_id)
 guest sudo systemctl reboot || true
-for attempt in {1..90}; do
+for _ in {1..90}; do
     boot=$(guest cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
     [ -n "$boot" ] && [ "$boot" != "$old_boot" ] && break
     sleep 3

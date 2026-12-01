@@ -17,6 +17,7 @@ fingerprint() {
 check() {
     curl -fsS --noproxy '*' --retry 30 --retry-connrefused --retry-all-errors --retry-delay 2 "$origin/api/health" >/dev/null
     curl -sS --noproxy '*' -I http://gemapi.dev/ | tr -d '\r' | grep -Fxi 'Location: https://gemapi.dev/'
+    test "$(curl -sS --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: www.gemapi.dev' http://127.0.0.1/)" = 404
     for svc in app basemap caddy; do
         container=$(docker compose ps -q "$svc")
         test "$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$container")" = unless-stopped
