@@ -76,4 +76,5 @@ def load(root, registry, *, verify_files=True):
 
 def data_fingerprint(manifest):
     return {name: digest for name, digest in manifest["files"].items()
-            if name in (*MODEL_SQL, *DATA_SQL) or PHOTO.fullmatch(name)}
+            if name in (*MODEL_SQL, *DATA_SQL, "model/install.py", "demo/data/import_demo.py")
+            or PHOTO.fullmatch(name)}
