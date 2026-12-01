@@ -34,6 +34,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       - name: Registre privé éphémère sur boucle locale
+        id: registry
         run: |
           docker run -d --name ghcr-qualification -p 127.0.0.1::5000 registry:2
           port=$(docker port ghcr-qualification 5000/tcp | cut -d: -f2)
@@ -47,8 +48,10 @@ jobs:
       - name: Développement depuis les sources
         run: bash tests/model/qualify_local_deploy.sh socket template
       - name: Installation sans build, mise à jour, retour arrière et reset
+        if: "!cancelled() && steps.registry.outcome == 'success'"
         run: bash tests/model/qualify_local_deploy.sh socket ghcr
       - name: Reprise après échec de la construction de basemap
+        if: "!cancelled() && steps.registry.outcome == 'success'"
         run: bash tests/model/qualify_local_deploy.sh socket resume
       - name: Transmettre exactement les images qualifiées
         if: github.ref == 'refs/heads/main'

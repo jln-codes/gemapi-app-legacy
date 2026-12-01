@@ -27,7 +27,7 @@ if [ "$configuration" = resume ]; then
     # Déclencher un échec BuildKit déterministe au stade basemap après le seed.
     echo 'COPY qualification-absent /missing' >> services/plan-ign-raster/Dockerfile
     if bash scripts/install-demo.sh --cluster 16/business --approve-local --web-port "$webport"; then exit 1; fi
-    git restore -- services/plan-ign-raster/Dockerfile
+    git restore -- services/plan-ign-raster/Dockerfile compose.yaml
     test -e .gemapi-demo/database-requested && test ! -e .gemapi-demo/installed
     project=$(python3 -c 'import json;print(json.load(open(".gemapi-demo/local.json"))["project"])')
     prior=$(db_snapshot; media_snapshot)

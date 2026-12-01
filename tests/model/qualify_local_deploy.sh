@@ -81,6 +81,23 @@ case "$configuration" in
 esac
 # Un port propre à la recette permet de qualifier plusieurs configurations en parallèle.
 webport=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+# La copie de recette source utilise le même réseau de build que le runner.
+if [ -n "${GEMAPI_TEST_APT_RELAY:-}" ] && [ "$configuration" != ghcr ]; then
+    python3 - "$GEMAPI_TEST_APT_RELAY" <<'PYTHON'
+import ipaddress, sys
+from pathlib import Path
+relay = ipaddress.IPv4Address(sys.argv[1])
+compose = Path("compose.yaml")
+text = compose.read_text()
+line = "    build: ./services/plan-ign-raster"
+assert text.count(line) == 1
+compose.write_text(text.replace(line, f"""    build:
+      context: ./services/plan-ign-raster
+      extra_hosts:
+        - archive.ubuntu.com={relay}
+        - security.ubuntu.com={relay}"""))
+PYTHON
+fi
 if [[ "$configuration" = ghcr || "$configuration" = resume ]]; then
     source tests/model/qualify_image_install.sh
     [ "$initial_pid" = "$pid" ]
