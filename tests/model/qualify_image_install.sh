@@ -44,8 +44,7 @@ fi
 test "$before" = "$(snapshot)"
 test -e .gemapi-demo/installed
 docker compose exec -T basemap node -e "fetch('http://127.0.0.1:8788/health').then(r=>process.exit(r.ok?0:1))"
-photo=$("${psqlq[@]}" -d "$database" -c 'SELECT id FROM gemapi.photos ORDER BY id LIMIT 1')
-(cd "${GEMAPI_BROWSER_CHECKOUT:?}" && GEMAPI_E2E_URL="http://127.0.0.1:$webport" GEMAPI_DISTRIBUTION_PHOTO="$photo" \
+(cd "${GEMAPI_BROWSER_CHECKOUT:?}" && GEMAPI_E2E_URL="http://127.0.0.1:$webport" GEMAPI_TEST_DISTRIBUTION=1 \
     node_modules/.bin/playwright test gemapi-distribution.spec.js --reporter=line)
 "${psqlq[@]}" -d "$database" -c "UPDATE gemapi.systemes SET designation='Qualification GHCR'"
 docker compose exec -T app sh -c 'echo temoin > "$MEDIA_ROOT/qualification.txt"'
@@ -59,6 +58,12 @@ for service in app basemap; do
     printf 'FROM %s\nLABEL org.opencontainers.image.revision=%s\n' "$repo:sha-$revision" "$next" |
         docker build -t "$repo:sha-$next" -
     docker push "$repo:sha-$next"
+    if [ "$service" = app ]; then
+        cp .gemapi-demo/images.json "$scratch/before-partial.json"
+        if installer --ghcr --start-local; then exit 1; fi
+        cmp "$scratch/before-partial.json" .gemapi-demo/images.json
+        test "$prior" = "$(db_snapshot; media_snapshot)"
+    fi
 done
 for target in "$next" "$revision"; do
     git switch --detach "$target"

@@ -20,7 +20,49 @@ for p in Path(sys.argv[1]).rglob("*"):
         sys.exit(f"Chemin inattendu dans le contexte : {p.name}")
 PY
     image="gemapi-$service:sha-$GITHUB_SHA"
-    docker build --provenance=false --platform linux/amd64 --tag "$image" \
+    network_args=()
+    if [ "$service" = basemap ]; then
+        # APT conserve ses suites et son trousseau Ubuntu. Le relais du runner
+        # transporte les mêmes archives signées via un miroir HTTPS disponible.
+        mirror=
+        for host in azure.archive.ubuntu.com mirrors.edge.kernel.org archive.ubuntu.com; do
+            if [ "$(curl -sS --connect-timeout 4 --max-time 10 -w '%{http_code}' "https://$host/ubuntu/dists/noble-security/InRelease" -o /dev/null)" = 200 ]; then
+                mirror=$host
+                break
+            fi
+        done
+        test -n "$mirror" || { echo "Aucun miroir Ubuntu HTTPS accessible" >&2; exit 1; }
+        echo "Relais APT du runner vers https://$mirror/ubuntu/"
+        gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+        cat > "$RUNNER_TEMP/apt-relay.conf" <<CONF
+server {
+    listen 8080 default_server;
+    server_name _;
+    location / { return 403; }
+}
+server {
+    listen 8080;
+    server_name archive.ubuntu.com security.ubuntu.com;
+    location /ubuntu/ {
+        proxy_set_header Host $mirror;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 4;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_pass https://$mirror;
+    }
+    location / { return 403; }
+}
+CONF
+        docker run -d --name apt-relay -p "$gateway::8080" \
+            -v "$RUNNER_TEMP/apt-relay.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine
+        relay=$(docker port apt-relay 8080/tcp)
+        trap 'docker stop apt-relay >/dev/null' EXIT
+        curl --retry 5 --retry-connrefused --noproxy "" -fsS -x "http://$relay" \
+            http://archive.ubuntu.com/ubuntu/dists/noble/InRelease -o /dev/null
+        network_args=(--build-arg "http_proxy=http://$relay")
+    fi
+    docker build "${network_args[@]}" --provenance=false --platform linux/amd64 --tag "$image" \
       --label "org.opencontainers.image.title=gemapi-$service" \
       --label org.opencontainers.image.source=https://github.com/jln-codes/gemapi-app \
       --label "org.opencontainers.image.revision=$GITHUB_SHA" \
