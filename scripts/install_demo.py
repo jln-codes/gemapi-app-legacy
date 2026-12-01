@@ -469,8 +469,8 @@ def reset_demo(args, local, images=None):
     with verified_compose(env_file, config, images) as compose:
         # Une pile en marche peut encore utiliser des images dont les tags
         # ont disparu. Vérifier les trois références avant toute interruption.
-        images = compose("config", "--images", capture_output=True, text=True).stdout.splitlines()
-        subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", *images],
+        installed_refs = compose("config", "--images", capture_output=True, text=True).stdout.splitlines()
+        subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", *installed_refs],
                        check=True, stdout=subprocess.DEVNULL, env=docker_env)
         # Une reconstruction peut avoir remplacé l’image de l’ancien
         # conteneur. Exécuter la copie avec l’image désormais publiée localement.
