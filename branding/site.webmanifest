@@ -1,6 +1,6 @@
 {
-  "name": "gemapi.dev",
-  "short_name": "gemapi.dev",
+  "name": "gemapi.app",
+  "short_name": "gemapi.app",
   "id": "/",
   "start_url": "/",
   "scope": "/",

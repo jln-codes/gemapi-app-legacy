@@ -40,7 +40,7 @@ test("démo distribuée, Carte, fond, JPEG protégé et Base", async ({page, con
       const response = await fetch(document.querySelector('link[rel="manifest"]').href);
       return response.json();
     });
-    expect(manifest).toMatchObject({name:"gemapi.dev", display:"standalone", scope:"/"});
+    expect(manifest).toMatchObject({name:"gemapi.app", short_name:"gemapi.app", display:"standalone", scope:"/"});
     expect(manifest.icons.some(icon => icon.sizes === "512x512")).toBe(true);
   }
 });

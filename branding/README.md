@@ -1,4 +1,4 @@
-# Identité visuelle de gemapi.dev
+# Identité visuelle de gemapi.app
 
 Le cartouche approuvé utilise un fond ivoire, « gemapi » en bleu, « .dev » en
 vert et un symbole représentant un arbre dans une courbe d'eau. Les sources

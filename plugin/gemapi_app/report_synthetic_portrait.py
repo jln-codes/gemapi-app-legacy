@@ -377,7 +377,7 @@ def export_synthetic_portrait_report(records, filters, destination, progress=Non
 
     page_labels = []
     for index, page_base in enumerate(pages, 1):
-        _label(layout, "GEMAPI-App — registre synthétique", LEFT_MM,
+        _label(layout, "gemapi.app — registre synthétique", LEFT_MM,
                page_base + 287, 150, 5, 7, GRAY)
         page_labels.append(_label(layout, f"Page {index} / {len(pages)}", 165,
                                   page_base + 287, 35, 5, 7, GRAY))

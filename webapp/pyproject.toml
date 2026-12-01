@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "gemapi-webapp"
 version = "0.1.0"
-description = "Socle web gemapi.dev"
+description = "Socle web gemapi.app"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
