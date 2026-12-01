@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from gemapi_webapp import auth, database, business_context as bc
 from gemapi_webapp.app import create_app
 from gemapi_webapp.frontend_routes import POLICY
-from gemapi_dev.control.auth import UserIdentity
+from gemapi.control.auth import UserIdentity
 from webapp.tests.test_business_context import context
 
 

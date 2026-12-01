@@ -29,7 +29,7 @@ from gemapi_webapp.readonly_sql import (
     execute_readonly_query,
     validate_readonly_sql,
 )
-from gemapi_dev.control.ai_policy import AI_SELECT_COLUMNS
+from gemapi.control.ai_policy import AI_SELECT_COLUMNS
 from gemapi_webapp import schema_context
 
 

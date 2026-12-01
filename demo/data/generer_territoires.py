@@ -6,7 +6,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 DEMO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(DEMO.parent), str(DEMO.parent / "webapp/backend")]
-from gemapi_dev.crs import qualified_business_crs
+from gemapi.crs import qualified_business_crs
 from gemapi_webapp.territoire_import import import_polygon_layer
 from model.install import literal
 

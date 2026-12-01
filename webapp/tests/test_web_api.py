@@ -537,8 +537,8 @@ class AiProviderTest(unittest.TestCase):
 
 @unittest.skipIf(app is None, "FastAPI indisponible dans l’environnement de test")
 class WebApplicationTest(unittest.TestCase):
-    def test_application_metadata_uses_gemapi_dev_identity(self):
-        self.assertEqual(app.title, "gemapi-dev — API")
+    def test_application_metadata_uses_gemapi_identity(self):
+        self.assertEqual(app.title, "gemapi.dev")
         self.assertNotIn("SIRS", app.title)
 
     def test_application_exposes_expected_routes(self):

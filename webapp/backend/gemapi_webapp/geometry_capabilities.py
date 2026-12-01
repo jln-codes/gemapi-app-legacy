@@ -13,11 +13,11 @@ from threading import Lock
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from gemapi_dev.master_model.common import digest
-from gemapi_dev.master_model.engine import (
+from gemapi.master_model.common import digest
+from gemapi.master_model.engine import (
     DEFAULT_MODEL_PATH, check_model_freshness, load_model,
 )
-from gemapi_dev.master_model.geometry_contracts import geometry_approved
+from gemapi.master_model.geometry_contracts import geometry_approved
 
 from .models import (
     OuvrageParticulierCreate, OuvrageParticulierUpdate,

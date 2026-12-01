@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class CommandEntrypointTest(unittest.TestCase):
     def test_webapp_declares_the_complete_business_package_as_a_dependency(self):
         config = tomllib.loads((ROOT / "pyproject.toml").read_text())
-        self.assertIn("gemapi-dev==0.1.0", config["project"]["dependencies"])
+        self.assertIn("gemapi-app==0.1.0", config["project"]["dependencies"])
         self.assertNotIn("packages", config["tool"]["setuptools"])
 
     def test_only_canonical_entrypoints_are_installed(self):

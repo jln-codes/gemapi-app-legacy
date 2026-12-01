@@ -270,8 +270,8 @@ class PhotoPostgresTest(unittest.TestCase):
         from tests.test_migration_core import source_fixture
         from tests.postgres_safety import connect_test_database
         from gemapi_webapp.database import get_connection, get_write_connection
-        from gemapi_dev.migration.native_report import iter_comparisons
-        from gemapi_dev.migration.source_inventory import canonical_json
+        from gemapi.migration.native_report import iter_comparisons
+        from gemapi.migration.source_inventory import canonical_json
         from gemapi_webapp.sirs_report_export import read_authenticated_bilan
         documents = source_fixture()
         contact = uuid4()

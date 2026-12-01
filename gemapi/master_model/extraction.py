@@ -13,9 +13,9 @@ import csv
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from gemapi_dev.model_manifest import XSI_TYPE, parse_ecore, resolve_effective_fields
-from gemapi_dev.references.validation import validate_contracts
-from gemapi_dev.structure_contract import validate_structure_contract
+from gemapi.model_manifest import XSI_TYPE, parse_ecore, resolve_effective_fields
+from gemapi.references.validation import validate_contracts
+from gemapi.structure_contract import validate_structure_contract
 
 from .common import canonical_bytes, file_digest, source_id, strict_load
 

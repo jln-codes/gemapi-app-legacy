@@ -1,9 +1,9 @@
 """Adaptation des fiches PDF historiques aux rattachements explicites du modèle commun."""
 
-from gemapi_dev.reports.catalog import merge_pdf_documents
-from gemapi_dev.reports.disorder_sheet import DisorderMapContext, DisorderPhoto, build_disorder_sheet
-from gemapi_dev.reports.map import render_map_image
-from gemapi_dev.reports.pdf import render_disorder_sheet_pdf
+from gemapi.reports.catalog import merge_pdf_documents
+from gemapi.reports.disorder_sheet import DisorderMapContext, DisorderPhoto, build_disorder_sheet
+from gemapi.reports.map import render_map_image
+from gemapi.reports.pdf import render_disorder_sheet_pdf
 
 from .map_reads import FAMILIES, LINKS, PARENTS, fail
 from .map_routes import photo_content

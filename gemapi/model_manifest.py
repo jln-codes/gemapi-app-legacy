@@ -457,7 +457,7 @@ def build_manifest(
             "models": source_entries,
         },
         "generator": {
-            "implementation": "gemapi_dev.model_manifest",
+            "implementation": "gemapi.model_manifest",
             "historical_plugin": "fr.sirs.maven:gen-maven-plugin",
             "historical_goals": ["fxmodel", "fxmodel2sql"],
             "model_package": "fr.sirs.core.model",

@@ -14,7 +14,7 @@ from psycopg import sql
 from fastapi.testclient import TestClient
 from gemapi_webapp.app import create_app
 from gemapi_webapp.database import get_connection,get_write_connection
-from gemapi_dev.demo.seed import seed_demo_cursor,demo_ids
+from gemapi.demo.seed import seed_demo_cursor,demo_ids
 from tests.postgres_safety import connect_test_database
 
 TYPES=('INDETERMINE','BERGE','CRETE','TALUS','TALUS_RISBERME','RISBERME','FRANC_BORD')
@@ -94,9 +94,9 @@ class CanonicalTronconAPITest(unittest.TestCase):
         # Full seed uses its explicit disposable media target in its own suite.
         # Here those same UUIDs/values are loaded via the reviewed scenario writer.
         # Use the actual normal seed with its owned filesystem media store.
-        from gemapi_dev.demo.target import DemoTarget
-        from gemapi_dev.media_ingestion import FilesystemMediaStorage
-        from gemapi_dev.target import PostgreSQLConfig
+        from gemapi.demo.target import DemoTarget
+        from gemapi.media_ingestion import FilesystemMediaStorage
+        from gemapi.target import PostgreSQLConfig
         from pathlib import Path
         import tempfile
         folder=tempfile.TemporaryDirectory(dir=Path('audits/troncons-c3'));self.addCleanup(folder.cleanup)

@@ -16,7 +16,7 @@ from .geometry_contracts import geometry_approved
 # This names the existing Core interface. It does not make a logical target UUID
 # a row of public.troncons, create a system, or execute a database operation.
 CORE_REPERAGE_INTERFACE = {
-    "module": "gemapi_dev.target.reperage",
+    "module": "gemapi.target.reperage",
     "projection_function": "public.xy_vers_reperage",
     "projection_inputs": ["p_troncon_id", "p_systeme_reperage_id", "p_point_xy"],
     "reverse_functions": ["public.borne_offset_vers_xy", "public.pr_vers_xy"],

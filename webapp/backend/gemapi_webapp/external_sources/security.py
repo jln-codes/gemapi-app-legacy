@@ -16,7 +16,7 @@ from .registry import ExternalSource
 EXTERNAL_HTTP_TIMEOUT_SECONDS = 8
 EXTERNAL_MAX_RESPONSE_BYTES = 1_000_000
 EXTERNAL_MAX_REDIRECTS = 3
-EXTERNAL_USER_AGENT = "gemapi-dev-experimental-external-sources/1.0"
+EXTERNAL_USER_AGENT = "gemapi-app-experimental-external-sources/1.0"
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
 

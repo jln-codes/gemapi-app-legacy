@@ -12,8 +12,8 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict,make_conninfo
-from gemapi_dev.target import PostgreSQLConfig,initialize_schema
-from gemapi_dev.migration.references import initialize_references
+from gemapi.target import PostgreSQLConfig,initialize_schema
+from gemapi.migration.references import initialize_references
 from gemapi_webapp.app import create_app
 from gemapi_webapp.database import get_connection,get_write_connection
 from tests.postgres_safety import connect_test_database,require_test_dsn
@@ -224,9 +224,9 @@ class TransversalReperagePostgresTest(unittest.TestCase):
         self.assertEqual(client.get('/api/photos/'+str(photo)).json()['version'],2)
 
     def test_c2_imported_linear_berge_is_immediate_and_historical_borne_relations_survive(self):
-        from gemapi_dev.migration.berges import prepare_bc4l_migration,insert_prepared_bc4l
-        from gemapi_dev.migration.reperage import prepare_reperage_migration,insert_prepared_reperage
-        from gemapi_dev.migration.crs import CRSInfo
+        from gemapi.migration.berges import prepare_bc4l_migration,insert_prepared_bc4l
+        from gemapi.migration.reperage import prepare_reperage_migration,insert_prepared_reperage
+        from gemapi.migration.crs import CRSInfo
         from tests.canonical_import_evidence import ProjectionEvidence
         for srid in (3950,2154):
             a,b,system,borne0,borne1=(uuid4() for _ in range(5))

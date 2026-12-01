@@ -15,7 +15,7 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
-from gemapi_dev.reports.disorder_sheet import DisorderPhoto
+from gemapi.reports.disorder_sheet import DisorderPhoto
 from gemapi_webapp import media_storage as media
 from gemapi_webapp.desordre_pdf import BusinessPhotoLoader
 from gemapi_webapp.media_target import MediaMaintenanceTarget
@@ -34,7 +34,7 @@ def prepare(storage, data, *, key=None, photo=None, observation=None):
     variant = media.validate_image(io.BytesIO(data), 'synthetic.png', 'image/png', hashlib.sha256(data).hexdigest())
     if key is None:
         return storage.prepare(io.BytesIO(data), photo, observation, 'synthetic.png', variant)
-    with patch('gemapi_dev.media_ingestion.uuid4', return_value=key):
+    with patch('gemapi.media_ingestion.uuid4', return_value=key):
         return storage.prepare(io.BytesIO(data), photo, observation, 'synthetic.png', variant)
 
 

@@ -19,7 +19,7 @@ RUN apt-get update \
 
 FROM system AS dependencies
 
-COPY pyproject.toml /build-metadata/gemapi-dev.toml
+COPY pyproject.toml /build-metadata/gemapi-app.toml
 COPY webapp/pyproject.toml /build-metadata/gemapi-webapp.toml
 COPY docker/build_requirements.py /build-metadata/build_requirements.py
 RUN python -m pip install "setuptools>=68" "wheel>=0.42,<1" \
@@ -29,7 +29,7 @@ RUN python -m pip install "setuptools>=68" "wheel>=0.42,<1" \
 FROM dependencies AS app-wheels
 
 COPY pyproject.toml README.md ./
-COPY gemapi_dev ./gemapi_dev
+COPY gemapi ./gemapi
 COPY webapp/pyproject.toml webapp/setup.py webapp/README.md ./webapp/
 COPY webapp/backend ./webapp/backend
 COPY webapp/frontend ./webapp/frontend
@@ -41,7 +41,7 @@ ENV MPLCONFIGDIR=/tmp/matplotlib
 
 COPY --from=dependencies /opt/gemapi /opt/gemapi
 COPY --from=app-wheels /app-wheels /app-wheels
-RUN python -m pip install --no-deps --no-index --find-links=/app-wheels gemapi-dev gemapi-webapp \
+RUN python -m pip install --no-deps --no-index --find-links=/app-wheels gemapi-app gemapi-webapp \
     && python -m pip check \
     && python -c "from osgeo import gdal; assert gdal.VersionInfo(); import matplotlib.pyplot" \
     && chown -R appuser:appuser /tmp/matplotlib

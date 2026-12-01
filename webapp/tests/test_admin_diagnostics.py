@@ -17,7 +17,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 import requests
 
-from gemapi_dev.control.auth import UserIdentity
+from gemapi.control.auth import UserIdentity
 from gemapi_webapp import admin_diagnostics as diag, auth, service_observations as observations
 from gemapi_webapp.app import create_app
 from gemapi_webapp.media_storage import FilesystemMediaStorage
@@ -79,7 +79,7 @@ class DiagnosticsCollectorTest(unittest.IsolatedAsyncioTestCase):
     async def test_host_snapshot_is_projected_without_inventory_or_losing_media_health(self):
         # Level B: real JSON publication -> diagnostics projection; isolated files,
         # injected control/extent maps. API authorization is exercised below.
-        from gemapi_dev.storage_host import collect, publish, space
+        from gemapi.storage_host import collect, publish, space
         with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]/'audits') as folder:
             root=Path(folder);data_dir=root/'files';data_dir.mkdir()
             (data_dir/'data').write_bytes(b'fixture')
@@ -91,7 +91,7 @@ class DiagnosticsCollectorTest(unittest.IsolatedAsyncioTestCase):
             self.probes['media_probe'].return_value=diag.result('degraded','Namespaces contrôlés',
                 issues=[{'code':'namespace_invalid'}],disk=dict(filesystem_id='local-fixture',
                     filesystem_fsid=space(root)['fsid'],total_bytes=1000,used_bytes=800,free_bytes=150,reserved_bytes=50,status='ok'))
-            with patch.dict(os.environ,{'STORAGE_HOST_SNAPSHOT_FILE':str(output),'STORAGE_HOST_FILESYSTEM_ID':''}),patch('gemapi_dev.storage_host.collect',side_effect=AssertionError('No inventory from HTTP')):
+            with patch.dict(os.environ,{'STORAGE_HOST_SNAPSHOT_FILE':str(output),'STORAGE_HOST_FILESYSTEM_ID':''}),patch('gemapi.storage_host.collect',side_effect=AssertionError('No inventory from HTTP')):
                 observed=await diag.collect('test','build')
             self.assertEqual(observed['storage']['snapshot_state'],'ready')
             self.assertEqual(observed['storage']['categories'][0]['category'],'system')
@@ -230,7 +230,7 @@ class DiagnosticsHTTPTest(unittest.TestCase):
         self.assertEqual(self.client.get("/diagnostics").headers["location"], "/login?next=/diagnostics")
 
     def test_identity_control_outage_never_bypasses_session_to_run_probes(self):
-        from gemapi_dev.control.database import ControlDatabaseError
+        from gemapi.control.database import ControlDatabaseError
         self.app.dependency_overrides.clear()
         self.client.cookies.set("__Host-gemapi_session", "synthetic-token")
         with patch.object(auth, "open_control_connection", side_effect=ControlDatabaseError("Contrôle indisponible.")):

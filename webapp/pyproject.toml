@@ -9,7 +9,7 @@ description = "Socle web gemapi.dev"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "gemapi-dev==0.1.0",
+    "gemapi-app==0.1.0",
     "fastapi>=0.121,<1",
     "httpx==0.28.1",
     "matplotlib>=3.8,<4",
@@ -26,6 +26,9 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["setuptools>=68", "wheel>=0.42,<1"]
+
+[project.urls]
+Repository = "https://github.com/jln-codes/gemapi-app"
 
 [tool.setuptools.package-data]
 gemapi_webapp = ["basemaps.toml", "cartographic_caches.json", "lidar_prototype.html"]

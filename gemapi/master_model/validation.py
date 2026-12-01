@@ -223,7 +223,7 @@ def validate_model(model, expected_history=None, source_paths=None):
             source_index[registry_provenance] = {
                 "id": registry_provenance, "kind": "registry_authority",
                 "version": registry["revision"], "sha256": digest(registry),
-                "path": "gemapi_dev/master_model/registry.json",
+                "path": "gemapi/master_model/registry.json",
             }
     for authority in model["manifest"].get("additional_registry_provenance", []):
         if authority not in {"instruction:mod-1l", "instruction:mod-1m", "instruction:mod-1p-a", "instruction:mod-1p-a3", "instruction:mod-1p-b2", "instruction:mod-1p-b3", "instruction:mod-1p-b4", "instruction:mod-1p-b5", "instruction:mod-1p-b6", "instruction:mod-1o-l01", "instruction:mod-1o-l02", "instruction:mod-1o-l02-rectificatif", "instruction:mod-1o-l02-b", "instruction:mod-ah-impl-1"} or authority in source_index:
@@ -231,7 +231,7 @@ def validate_model(model, expected_history=None, source_paths=None):
         else:
             source_index[authority] = {"id": authority, "kind": "registry_authority",
                 "version": registry["revision"], "sha256": digest(registry),
-                "path": "gemapi_dev/master_model/registry.json"}
+                "path": "gemapi/master_model/registry.json"}
 
     def ref(identifier, owner, allowed=None, profiles=PROFILES):
         if identifier is None:

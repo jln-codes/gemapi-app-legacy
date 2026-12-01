@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 import zipfile
 
-from gemapi_dev.crs import EPSG_2154, EPSG_3950
+from gemapi.crs import EPSG_2154, EPSG_3950
 
 from gemapi_webapp.app import app
 from gemapi_webapp.territoire_import import (

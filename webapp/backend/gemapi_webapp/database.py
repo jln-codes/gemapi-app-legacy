@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import os
 from typing import Any
 
-from gemapi_dev.crs import (
+from gemapi.crs import (
     QUALIFIED_BUSINESS_CRS, SCHEMA_SRIDS, BusinessCRS, BusinessCRSError, qualified_business_crs,
 )
 

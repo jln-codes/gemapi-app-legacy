@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from typing import Any
 from uuid import UUID
 
-from gemapi_dev.crs import BusinessCRS, BusinessCRSError, qualified_business_crs
+from gemapi.crs import BusinessCRS, BusinessCRSError, qualified_business_crs
 
 from .database import WebDatabaseError, read_business_crs
 from .object_disorder_relations import (

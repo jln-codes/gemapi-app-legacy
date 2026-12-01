@@ -1,6 +1,6 @@
 import unittest
 
-from gemapi_dev.crs import (
+from gemapi.crs import (
     BusinessCRSError,
     EPSG_2154,
     EPSG_3950,

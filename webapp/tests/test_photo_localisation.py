@@ -85,9 +85,9 @@ class PhotoLocalisationPostgresTest(unittest.TestCase):
         from tests.postgres_safety import connect_test_database
         from tests.test_migration_core import source_fixture,IDS
         from scripts import prototype_native_migration as native
-        from gemapi_dev.migration.core import prepare_core_migration
-        from gemapi_dev.migration.source_inventory import digest
-        from gemapi_dev.target.import_proof import ReceiptContext
+        from gemapi.migration.core import prepare_core_migration
+        from gemapi.migration.source_inventory import digest
+        from gemapi.target.import_proof import ReceiptContext
         from gemapi_webapp.database import get_connection,get_write_connection
         admin=self.enterContext(connect_test_database('GEMAPI_MULTIBASE_TEST_ADMIN_DSN',kind='admin',autocommit=True))
         name='gemapi_occ_test_photo_c4_'+uuid4().hex[:8]

@@ -49,7 +49,7 @@ class DisorderMapContext:
     ``section_line`` correspond au ``LINESTRING`` du tronçon et ``marker`` au
     point de repérage du désordre, comme les deux entrées de
     ``fiche_desordre.generate_map`` dans sirs-suite. La projection est faite par
-    PostGIS, ce qui évite d'embarquer ``pyproj`` dans gemapi-dev.
+    PostGIS, ce qui évite d'embarquer ``pyproj`` dans gemapi-app.
     """
 
     section_line: tuple[tuple[float, float], ...] | None = None

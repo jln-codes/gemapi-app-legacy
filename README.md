@@ -1,6 +1,7 @@
-# gemapi.dev
+# GEMAPI
 
-Socle FastAPI, Leaflet et MapLibre Native pour Carte et Base. Les fonds publics
+Socle FastAPI, Leaflet et MapLibre Native pour Carte et Base. Le site gemapi.dev
+héberge la démonstration publique. Les fonds publics
 restent accessibles. L’accès aux données, aux médias et aux outils protégés
 reste fermé jusqu’à la qualification de chaque opération métier.
 

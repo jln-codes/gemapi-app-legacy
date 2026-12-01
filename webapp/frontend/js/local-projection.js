@@ -26,7 +26,7 @@
     } },
   });
   function incompatibleSchemaError() {
-    const error = new Error("Schéma IndexedDB incompatible avec cette version de gemapi-dev ; réinitialisation explicite de la démonstration requise.");
+    const error = new Error("Schéma IndexedDB incompatible avec cette version de GEMAPI ; réinitialisation explicite de la démonstration requise.");
     error.name = "VersionError";
     return error;
   }

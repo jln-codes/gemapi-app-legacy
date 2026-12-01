@@ -20,10 +20,10 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 import uvicorn
 
-from gemapi_dev.control.catalog import standard_role_id
-from gemapi_dev.deployment.bootstrap import RUNTIME_GRANTS
-from gemapi_dev.control import directory
-from gemapi_dev.deployment.public_demo import configure_public_demo
+from gemapi.control.catalog import standard_role_id
+from gemapi.deployment.bootstrap import RUNTIME_GRANTS
+from gemapi.control import directory
+from gemapi.deployment.public_demo import configure_public_demo
 from gemapi_webapp.app import create_app
 from webapp.tests import test_business_postgres as business
 from webapp.tests import test_media_tenancy_postgres as media

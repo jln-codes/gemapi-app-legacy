@@ -165,7 +165,7 @@ def build_geopackage(
     if driver is None:  # pragma: no cover - installation GDAL incomplète.
         raise DataGeoPackageError("Pilote GeoPackage indisponible sur ce serveur.")
 
-    with tempfile.TemporaryDirectory(prefix="gemapi-dev-data-gpkg-") as directory:
+    with tempfile.TemporaryDirectory(prefix="gemapi-app-data-gpkg-") as directory:
         path = Path(directory) / "gemapi-donnees.gpkg"
         dataset = driver.CreateDataSource(str(path))
         if dataset is None:  # pragma: no cover - erreur native GDAL.

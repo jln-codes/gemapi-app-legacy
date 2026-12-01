@@ -10,7 +10,7 @@ import math
 from uuid import UUID
 
 import psycopg
-from gemapi_dev.crs import qualified_business_crs
+from gemapi.crs import qualified_business_crs
 from fastapi import HTTPException
 from psycopg import sql
 

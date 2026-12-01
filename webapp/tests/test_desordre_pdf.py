@@ -14,14 +14,14 @@ from uuid import uuid4
 from fastapi import FastAPI
 from PIL import Image
 
-from gemapi_dev.reports.disorder_sheet import (
+from gemapi.reports.disorder_sheet import (
     DisorderMapContext,
     DisorderObservation,
     DisorderPhoto,
     build_disorder_sheet,
     DisorderSheetData,
 )
-from gemapi_dev.reports.repository import DisorderSheetNotFound
+from gemapi.reports.repository import DisorderSheetNotFound
 from gemapi_webapp.database import get_connection
 from gemapi_webapp.desordre_pdf import register_routes
 from webapp.tests.http_fixture import http_client
@@ -87,11 +87,11 @@ class DisorderPdfRouteTest(unittest.TestCase):
         application.dependency_overrides[get_connection] = lambda: connection
         patches = [
             patch(
-                "gemapi_dev.reports.repository.load_disorder_sheet",
+                "gemapi.reports.repository.load_disorder_sheet",
                 return_value=sheet,
             ),
             patch(
-                "gemapi_dev.reports.map.render_map_image",
+                "gemapi.reports.map.render_map_image",
                 return_value=image_bytes((120, 90)),
             ),
         ]
@@ -124,7 +124,7 @@ class DisorderPdfRouteTest(unittest.TestCase):
         register_routes(application)
         application.dependency_overrides[get_connection] = lambda: object()
         with patch(
-            "gemapi_dev.reports.repository.load_disorder_sheet",
+            "gemapi.reports.repository.load_disorder_sheet",
             side_effect=DisorderSheetNotFound(str(disorder_id)),
         ):
             with http_client(application) as client:

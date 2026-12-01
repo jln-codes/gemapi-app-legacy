@@ -29,10 +29,10 @@ from tests.postgres_safety import TEST_TEMP_ROOT, connect_test_database, require
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from gemapi_dev.control.auth import create_superadmin, hash_password, authenticate, token_digest
-from gemapi_dev.control.catalog import standard_role_id
-from gemapi_dev.control.database import ControlDatabaseConfig, initialize_control_schema
-from gemapi_dev.target.business_version import BUSINESS_SCHEMA_VERSION
+from gemapi.control.auth import create_superadmin, hash_password, authenticate, token_digest
+from gemapi.control.catalog import standard_role_id
+from gemapi.control.database import ControlDatabaseConfig, initialize_control_schema
+from gemapi.target.business_version import BUSINESS_SCHEMA_VERSION
 from gemapi_webapp import auth, business_context as bc, database, ai, schema_context
 from gemapi_webapp.app import create_app
 from gemapi_webapp.readonly_sql import execute_readonly_query
@@ -325,7 +325,7 @@ class BusinessPostgresTest(unittest.TestCase):
                 control.execute('DELETE FROM public.business_import_jobs WHERE id=%s', (job,))
 
     def test_business_access_lock_excludes_import_lock_until_connections_drain(self):
-        from gemapi_dev.target.business_version import BUSINESS_ACCESS_LOCK
+        from gemapi.target.business_version import BUSINESS_ACCESS_LOCK
 
         context, _token = self.context('admin_alpha', 0)
         params = {**self.admin_params, 'dbname': self.dbnames[0]}

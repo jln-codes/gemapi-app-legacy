@@ -231,3 +231,7 @@ Prévoir un nettoyage ciblé du panneau dormant de Base, de `sql-tool.js`, des s
 ### GEMAPI-RENAME-01 — Nomenclature technique
 
 La distribution générale est `gemapi-dev` et le backend est distribué sous le nom `gemapi-webapp`. Les imports utilisent `gemapi_dev` et `gemapi_webapp`. Les clés de connexion, le modèle, le nom du projet Compose de chaque installation et l’identité des dossiers terrain sont indépendants de ces noms. La mise à jour d’une installation conserve son origine web, ses volumes, ses médias et sa configuration privée. [Procédure de mise à jour](GEMAPI-NOMENCLATURE.md)
+
+### GEMAPI-RENAME-02 — Stabilisation de la distribution
+
+Le produit GEMAPI est préparé pour le dépôt `gemapi-app`. L’extension QGIS autonome doit prendre le nom de dépôt `gemapi-qgis`. La distribution Python principale devient `gemapi-app` et s’importe par `gemapi`. Les images de distribution sont `gemapi-app` et `gemapi-basemap`. Le domaine `gemapi.dev`, les identités d’installation et les formats persistants du navigateur sont conservés. [Nomenclature et procédure de mise à jour](GEMAPI-NOMENCLATURE.md)

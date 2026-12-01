@@ -101,7 +101,7 @@ def catalog_default(known_ids, *, reference_class=None):
 
 @lru_cache(maxsize=1)
 def reference_fields():
-    from gemapi_dev.structure_contract import load_structure_contract
+    from gemapi.structure_contract import load_structure_contract
     return {(cls, f['name']): f['type'] for cls, spec in load_structure_contract()['classes'].items()
             for f in spec['effective_fields'] if f['kind'] == 'REFERENCE' and not f.get('many')}
 
@@ -133,7 +133,7 @@ def document_catalog_default(document, field, known_ids):
 
 
 def sql_catalog_default(cursor, table, *, document=None, field=None):
-    from gemapi_dev.target.schema import TABLE_DEFINITIONS
+    from gemapi.target.schema import TABLE_DEFINITIONS
     if table not in TABLE_DEFINITIONS or not table.startswith('referentiel.'):
         return None
     cursor.execute(f'SELECT id FROM {table}')
@@ -193,8 +193,8 @@ def preparation_defaults(function):
 
 @lru_cache(maxsize=512)
 def _table_bindings(source_class, table):
-    from gemapi_dev.structure_contract import load_structure_contract
-    from gemapi_dev.target.schema import TABLE_DEFINITIONS
+    from gemapi.structure_contract import load_structure_contract
+    from gemapi.target.schema import TABLE_DEFINITIONS
     from .undefined_bindings import identity_bindings
     return tuple(binding for binding in identity_bindings(load_structure_contract()['classes'],
                  {source_class:(table.removeprefix('public.'),)}, TABLE_DEFINITIONS) if binding[2] == table)

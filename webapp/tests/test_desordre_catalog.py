@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI
 
-from gemapi_dev.reports.catalog import (
+from gemapi.reports.catalog import (
     CatalogDigue,
     CatalogEntry,
     CatalogScope,
@@ -21,8 +21,8 @@ from gemapi_dev.reports.catalog import (
     CatalogTroncon,
     DisorderCatalog,
 )
-from gemapi_dev.reports.disorder_sheet import DisorderSheetData
-from gemapi_dev.reports.pdf import render_disorder_sheet_pdf
+from gemapi.reports.disorder_sheet import DisorderSheetData
+from gemapi.reports.pdf import render_disorder_sheet_pdf
 from gemapi_webapp.database import get_connection
 from gemapi_webapp.desordre_catalog import WARNING_HEADER, register_routes
 from webapp.tests.http_fixture import http_client
@@ -85,11 +85,11 @@ class DisorderCatalogRouteTest(unittest.TestCase):
         application.dependency_overrides[get_connection] = lambda: object()
         patches = [
             patch(
-                "gemapi_dev.reports.catalog.load_patrimoine_catalog",
+                "gemapi.reports.catalog.load_patrimoine_catalog",
                 side_effect=lambda _connection, _kind, _identifier: loaded,
             ),
             patch(
-                "gemapi_dev.reports.catalog.render_catalog_pdf",
+                "gemapi.reports.catalog.render_catalog_pdf",
                 return_value=pdf_bytes(),
             ),
         ]
@@ -162,7 +162,7 @@ class DisorderCatalogRouteTest(unittest.TestCase):
         register_routes(application)
         application.dependency_overrides[get_connection] = lambda: object()
         with patch(
-            "gemapi_dev.reports.catalog.load_patrimoine_catalog",
+            "gemapi.reports.catalog.load_patrimoine_catalog",
             side_effect=CatalogScopeNotFound("absent"),
         ):
             with http_client(application) as client:

@@ -1,6 +1,6 @@
 """Fiche Désordre PDF : ``GET /api/desordres/{id}/pdf``.
 
-La génération elle-même appartient à ``gemapi_dev.reports`` ; ce module ne fait
+La génération elle-même appartient à ``gemapi.reports`` ; ce module ne fait
 que l'adaptation FastAPI : connexion en lecture seule, résolution de la photo
 par ``MediaStorage``, réponse HTTP. Le PDF est produit en mémoire et n'est pas
 conservé sur le serveur.
@@ -102,7 +102,7 @@ def render_situation_map(context) -> bytes | None:
     individuelle et le catalogue.
     """
 
-    from gemapi_dev.reports.map import render_map_image
+    from gemapi.reports.map import render_map_image
 
     try:
         return render_map_image(context)
@@ -119,9 +119,9 @@ def register_routes(application) -> None:
         desordre_id: UUID,
         connection: Any = Depends(connection_dependency),
     ) -> Response:
-        from gemapi_dev.reports.naming import content_disposition, disorder_pdf_filename
-        from gemapi_dev.reports.pdf import render_disorder_sheet_pdf
-        from gemapi_dev.reports.repository import (
+        from gemapi.reports.naming import content_disposition, disorder_pdf_filename
+        from gemapi.reports.pdf import render_disorder_sheet_pdf
+        from gemapi.reports.repository import (
             DisorderSheetNotFound,
             load_disorder_sheet,
         )

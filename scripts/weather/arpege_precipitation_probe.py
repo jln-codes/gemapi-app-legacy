@@ -19,7 +19,7 @@ from typing import Iterable
 from xml.etree import ElementTree
 
 import requests
-from gemapi_dev.tool_environment import load_tool_environment
+from gemapi.tool_environment import load_tool_environment
 from osgeo import gdal, osr
 
 

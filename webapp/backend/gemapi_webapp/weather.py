@@ -1,4 +1,4 @@
-"""Service backend de précipitations AROME/ARPEGE pour gemapi-dev."""
+"""Service backend de précipitations AROME/ARPEGE pour gemapi-app."""
 
 from __future__ import annotations
 
@@ -920,7 +920,7 @@ def _build_grid_payload(
     step: ForecastStep,
     bbox: TerritoryBbox,
 ) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="gemapi-dev-weather-") as directory:
+    with tempfile.TemporaryDirectory(prefix="gemapi-app-weather-") as directory:
         path = Path(directory) / "precipitations.tif"
         client.download_coverage(
             step.coverage_id or session.coverage.coverage_id,

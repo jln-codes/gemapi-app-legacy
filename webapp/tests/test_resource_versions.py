@@ -14,7 +14,7 @@ from webapp.tests.http_fixture import http_client
 from tests.geometry_fixtures import LINE_SQL, POINT_SQL
 from fastapi import HTTPException
 
-from gemapi_dev.target.versioning import VERSIONED_TABLES
+from gemapi.target.versioning import VERSIONED_TABLES
 from gemapi_webapp.resource_mutations import (
     RESOURCE_TABLES,
     execute_mutation,
@@ -121,7 +121,7 @@ class ResourceVersionsPostgresTest(unittest.TestCase):
         self.assertEqual(sorted(results),[200,409])
 
     def test_relation_only_sql_advances_aggregate_and_migration_preserves_it(self):
-        from gemapi_dev.target.versioning import VERSIONING_DDL
+        from gemapi.target.versioning import VERSIONING_DDL
         identifier=self.create_disorder()
         with psycopg.connect(self.dsn,autocommit=True) as connection:
             systeme,digue,troncon=uuid4(),uuid4(),uuid4()

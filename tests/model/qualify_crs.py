@@ -23,7 +23,7 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 from osgeo import ogr
-from gemapi_dev.crs import QUALIFIED_BUSINESS_CRS
+from gemapi.crs import QUALIFIED_BUSINESS_CRS
 from gemapi_webapp.database import BusinessCRSMetadataError, MODEL_SIGNATURE, read_business_crs
 from gemapi_webapp.editing import path as mutation_path
 from test_map_consultation import DisposableDemo, GROUPS, ROOT

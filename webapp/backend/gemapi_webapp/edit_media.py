@@ -73,7 +73,7 @@ def register_media_routes(app, access, origin):
                     try:
                         os.link(temporary, dest)
                     except FileExistsError:
-                        from gemapi_dev.media_ingestion import open_private_file
+                        from gemapi.media_ingestion import open_private_file
 
                         with os.fdopen(open_private_file(dest), "rb") as existing:
                             if hashlib.file_digest(existing, "sha256").hexdigest() != expected:
