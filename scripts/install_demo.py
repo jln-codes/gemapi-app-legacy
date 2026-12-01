@@ -18,6 +18,7 @@ from tempfile import NamedTemporaryFile
 from uuid import UUID, uuid4
 
 import demo_env
+import demo_images
 import local_postgres as local_pg
 from demo_runtime import photo_files, verify_http
 
@@ -277,7 +278,7 @@ def install_sql(settings, groups, login, marker, local=None):
 
 
 @contextmanager
-def verified_compose(env_file, config):
+def verified_compose(env_file, config, images=None):
     # Compose relit son fichier à chaque commande. Figer les valeurs validées
     # pour qu’une édition simultanée ne change pas la destination en cours de recette.
     original, _, _ = demo_env.configuration(ROOT, env_file, config)
@@ -287,6 +288,11 @@ def verified_compose(env_file, config):
         snapshot.write(original.encode())
         snapshot.flush()
         command = ["docker", "compose", "--project-directory", str(ROOT), "--env-file", snapshot.name]
+
+        if images:
+            env.update(images)
+            for filename in [*config["COMPOSE_FILE"].split(":"), demo_images.OVERRIDE]:
+                command.extend(["-f", str(ROOT / filename)])
 
         def compose(*arguments, **kwargs):
             return subprocess.run([*command, *arguments], cwd=ROOT, env=env, check=True, **kwargs)
@@ -306,7 +312,7 @@ def installation_marker(settings):
     return f"gemapi:montagny:{settings['instance']}:{epoch}"
 
 
-def install(args, local=None, *, existing_images=False):
+def install(args, local=None, *, existing_images=False, images=None):
     settings = load_settings(args)
     database = settings["database"]
     groups = tuple(f"{database}_{profile}" for profile in ("consultation", "prestations", "patrimoine"))
@@ -332,16 +338,17 @@ def install(args, local=None, *, existing_images=False):
                 backup_original("before-install.env.backup", template[0])
             demo_env.write_configuration(env_file, *template, generated)
         publish(PRIVATE / "environment-written", b"1")
-    with verified_compose(env_file, config) as compose:
+    with verified_compose(env_file, config, images) as compose:
         compose("config", "--quiet")
         subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], check=True)
         if completed and not existing_images:
             # Compose prépare uniquement ce qui manque. Les contrôles suivants
             # vérifient les médias existants avant de démarrer la pile.
-            compose("create", "--no-recreate")
+            compose("create", "--no-recreate", *(["--no-build"] if images else []))
         if not completed:
             print("Préparation de l’image et installation PostgreSQL explicite.", flush=True)
-            compose("build", "app")
+            if not images:
+                compose("build", "app")
             install_sql(settings, groups, login, marker, local)
         print("Vérification du transport, de SCRAM, des droits et des médias depuis Docker.", flush=True)
         sample = compose(
@@ -352,7 +359,7 @@ def install(args, local=None, *, existing_images=False):
             stdout=subprocess.PIPE, text=True,
         )
         sample_id = UUID(sample.stdout.strip())
-        compose("up", "-d", "--no-build" if completed else "--build")
+        compose("up", "-d", "--no-build" if completed or images else "--build")
         verify_http(config["AUTH_ORIGIN"], {"login": login, "password": settings["password"]}, sample_id)
     if not (PRIVATE / "installed").exists():
         publish(PRIVATE / "installed", b"1")
@@ -403,7 +410,7 @@ def recover_environment(source):
     print("Réglages de services récupérés. Original sauvegardé dans .gemapi-demo/source.env.backup.", flush=True)
 
 
-def reset_demo(args, local):
+def reset_demo(args, local, images=None):
     from demo_reset import media_target, reset_body, restore_media
 
     if not (PRIVATE / "installation.json").is_file():
@@ -459,7 +466,7 @@ def reset_demo(args, local):
     if not pending and limit == 0:
         raise ValueError("La base est déjà en maintenance.")
     docker_env = local_pg.docker_environment(ROOT)
-    with verified_compose(env_file, config) as compose:
+    with verified_compose(env_file, config, images) as compose:
         # Une pile en marche peut encore utiliser des images dont les tags
         # ont disparu. Vérifier les trois références avant toute interruption.
         images = compose("config", "--images", capture_output=True, text=True).stdout.splitlines()
@@ -500,7 +507,7 @@ def reset_demo(args, local):
             demo_env.replace_private(path, demo_env.read_private(path), json.dumps(settings), staging=PRIVATE)
         sql(transaction(guard + f"ALTER DATABASE {db} CONNECTION LIMIT {int(original_limit)};"))
     journal.unlink()
-    install(args, local, existing_images=True)
+    install(args, local, existing_images=True, images=images)
 
 
 def dispatch(options):
@@ -528,10 +535,14 @@ def dispatch(options):
             print("Retour arrière déjà effectué.")
             return
         raise ValueError("Cette installation a fait l’objet d’un retour arrière. Base et sauvegardes conservées.")
-    if mode == "reset":
-        return reset_demo(args, json.loads(record.read_text()) if record.is_file() else None)
     if (PRIVATE / "reset.json").exists():
-        raise ValueError("Réinitialisation interrompue. Reprendre avec --reset-demo.")
+        if mode != "reset" or getattr(options, "ghcr", False):
+            raise ValueError("Réinitialisation interrompue. Reprendre avec --reset-demo.")
+    images = {}
+    if mode != "rollback":
+        images = demo_images.select(ROOT, PRIVATE, getattr(options, "ghcr", False))
+    if mode == "reset":
+        return reset_demo(args, json.loads(record.read_text()) if record.is_file() else None, images)
     if mode in ("rollback", "start"):
         local = json.loads(record.read_text())
         if not existing.is_file():
@@ -552,7 +563,7 @@ def dispatch(options):
                 raise ValueError("Installation inachevée. Relancer install-demo.sh avant le démarrage.")
             database = settings["database"]
             config = runtime_config(settings, database + "_consultation", database + "_web", local)
-            with verified_compose(deployed, config) as compose:
+            with verified_compose(deployed, config, images) as compose:
                 if local["transport"] == "tcp":
                     local_pg.prepare_native(PRIVATE, local)
                 compose("up", "-d", "--no-build")
@@ -572,18 +583,19 @@ def dispatch(options):
             demo_env.configuration(ROOT, prefilled)
             if prefilled.exists():
                 prefilled.chmod(0o600)
-        local = local_pg.prepare(ROOT, PRIVATE, options.cluster, options.approve_local, mode == "private")
+        local = local_pg.prepare(ROOT, PRIVATE, options.cluster, options.approve_local, mode == "private", images)
         if not existing.exists():
-            args.web_port = local_pg.select_web_port(ROOT, local["project"], args.web_port)
+            args.web_port = local_pg.select_web_port(ROOT, local["project"], args.web_port, images)
         args.db_port = local["port"]
         if local["transport"] == "tcp":
             local_pg.prepare_native(PRIVATE, local)
             args.ca = str(PRIVATE / "native/ca.pem")
-    install(args, local)
+    install(args, local, images=images)
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--ghcr", action="store_true", help="Installer les images GHCR de la révision Git du clone")
     cli.add_argument("--database", help="Base dédiée (défaut : gemapi_demo_montagny)")
     cli.add_argument("--maintenance-db", help="Base de maintenance DBA (défaut : postgres)")
     cli.add_argument("--db-host", help="Nom TLS vu depuis Docker (défaut : host.docker.internal)")

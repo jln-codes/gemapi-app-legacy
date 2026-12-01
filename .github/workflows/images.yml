@@ -1,0 +1,86 @@
+name: Images GEMAPI
+on:
+  push:
+    branches: [development, main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Tag Git applicatif existant (facultatif, sur main)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Construire et examiner les deux images amd64
+        run: bash .github/ghcr/build.sh
+      - name: Préparer les outils de recette du runner
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y postgresql-16-postgis-3 postgresql-16
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Registre privé éphémère sur boucle locale
+        run: |
+          docker run -d --name ghcr-qualification -p 127.0.0.1::5000 registry:2
+          port=$(docker port ghcr-qualification 5000/tcp | cut -d: -f2)
+          for service in app basemap; do
+            ref="127.0.0.1:$port/jln-codes/gemapi-$service:sha-$GITHUB_SHA"
+            docker tag "gemapi-$service:sha-$GITHUB_SHA" "$ref"
+            docker push "$ref"
+          done
+          echo "GEMAPI_TEST_REGISTRY_PORT=$port" >> "$GITHUB_ENV"
+          echo "GEMAPI_BROWSER_CHECKOUT=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+      - name: Développement depuis les sources
+        run: bash tests/model/qualify_local_deploy.sh socket template
+      - name: Installation sans build, mise à jour, retour arrière et reset
+        run: bash tests/model/qualify_local_deploy.sh socket ghcr
+      - name: Reprise après échec de la construction de basemap
+        run: bash tests/model/qualify_local_deploy.sh socket resume
+      - name: Transmettre exactement les images qualifiées
+        if: github.ref == 'refs/heads/main'
+        run: docker save "gemapi-app:sha-$GITHUB_SHA" "gemapi-basemap:sha-$GITHUB_SHA" | gzip -1 > "$RUNNER_TEMP/images.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: images-${{ github.sha }}
+          path: ${{ runner.temp }}/images.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: qualify
+    if: github.ref == 'refs/heads/main' && github.repository == 'jln-codes/gemapi-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: images-${{ github.sha }}
+          path: ${{ runner.temp }}
+      - run: docker load -i "$RUNNER_TEMP/images.tar.gz"
+      - name: Publier puis promouvoir la paire
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: bash .github/ghcr/publish.sh

@@ -2,6 +2,53 @@
 
 Le modèle métier définit les tables, les relations et les permissions communes à toutes les installations. L’installation de démonstration charge le jeu de données de démonstration et configure son compte public. Chaque installation de production utilise le même code et le même modèle avec sa propre base ou son schéma dédié, ses comptes et ses données.
 
+## Images précompilées
+
+Le mode distribué nécessite Git, Bash, Python 3.11+, Docker Engine avec Compose prenant en charge `!reset` (utiliser Compose 2.24.4+), une machine linux/amd64 et les prérequis PostgreSQL/PostGIS du parcours choisi. Les dépendances système et les bibliothèques de l’application et du renderer sont installées sur le runner de construction. Le poste doit pouvoir télécharger depuis GHCR et Docker Hub. Les fonds publics nécessitent l’accès à leur fournisseur.
+
+Après publication des deux packages, définir `REVISION` avec le SHA Git complet de la qualification de **main**. Sur un nouveau poste :
+
+```bash
+git clone https://github.com/jln-codes/gemapi-app.git
+cd gemapi-app
+git switch --detach "$REVISION"
+bash scripts/install-demo.sh --ghcr
+```
+
+Le pilote télécharge `ghcr.io/jln-codes/gemapi-app:sha-<SHA>` et `ghcr.io/jln-codes/gemapi-basemap:sha-<SHA>`, vérifie la provenance OCI, l’architecture et la révision, puis fixe les deux digests dans `.gemapi-demo/images.json`. Les vérifications ultérieures utilisent ces digests et retéléchargent une image absente. La surcharge de distribution retire les deux instructions de build du modèle Compose. Le proxy utilise l’image officielle `caddy:2-alpine`. Les catalogues, le Caddyfile, le SQL et le jeu de démonstration proviennent du même checkout. Conserver les fichiers versionnés de déploiement propres et le répertoire privé de l’installation.
+
+| Opération dans le répertoire installé | Commande |
+|---|---|
+| Vérifier ou reprendre la démonstration | `bash scripts/install-demo.sh` |
+| Démarrer avec la paire enregistrée | `bash scripts/install-demo.sh --start-local` |
+| Arrêter les services du projet, en conservant les volumes | `docker compose stop` (utiliser `--env-file .env.demo` pour un ancien fichier opérateur alternatif) |
+| Réinitialiser volontairement données et médias | `bash scripts/install-demo.sh --reset-demo`, puis confirmer le nom de la base |
+| Développer et construire localement | Dans un clone de développement distinct, `bash scripts/install-demo.sh` |
+
+### Mise à jour, reprise et retour à une paire compatible
+
+Vérifier la compatibilité du modèle et du stockage terrain de la révision visée. Noter le SHA actuellement installé. Fermer les sessions, conserver l’origine HTTP, le chemin du clone, le projet Compose, la configuration et les volumes. Une session web se reconnecte après remplacement du backend. Dans le clone installé :
+
+```bash
+git fetch origin main
+git switch --detach "$REVISION"
+bash scripts/install-demo.sh --ghcr
+```
+
+Pour revenir à la version précédente, répéter avec son SHA distribué compatible. La commande ordinaire vérifie l’installation existante et utilise ses médias et identités. Le changement de paire n’exécute aucune migration. Après un échec au build de basemap dans une installation depuis les sources, utiliser le même parcours dans le clone initial : le marqueur SQL identifie la base préparée, et l’amorçage des médias vérifie chaque original existant avant de compléter les fichiers manquants. Garder `.gemapi-demo/`, le fichier opérateur et les volumes. Pour les opérations Compose susceptibles de créer des conteneurs, utiliser l’installateur afin qu’il applique les digests. Le parcours de développement depuis les sources est détaillé plus bas.
+
+### Qualification et première publication sur GHCR
+
+Un push sur `development` déclenche le workflow **Images GEMAPI** en lecture seule. La qualification construit les deux Dockerfiles à partir d’une archive Git propre sur un runner amd64. Elle exerce ensuite les installations sur un cluster PostgreSQL temporaire et un registre de boucle locale. La réussite sur `development` est à joindre au dossier de promotion.
+
+Après validation humaine du rapport, ouvrir une PR de `development` vers `main`, examiner le diff, puis approuver la fusion. Le push sur `main` lance une qualification de **son propre SHA**. Seul le job de publication sur `main` reçoit `packages: write`. Il charge les images qualifiées transmises par le premier job et utilise le `GITHUB_TOKEN` de ce dépôt. Le label OCI source associe les packages à `jln-codes/gemapi-app`.
+
+Les deux tags `sha-<SHA complet>` sont contrôlés avant la promotion de `latest`. GHCR traite chaque écriture de tag séparément : une coupure peut laisser un seul tag SHA ou un alias mobile partiellement promu. Utiliser uniquement une paire dont le job de publication est vert. Le pilote résout le même SHA pour les deux services et enregistre la paire seulement après les deux contrôles. Un tag SHA pointant déjà vers une autre construction bloque sa réécriture. En cas d’échec transitoire, relancer le job de publication avec les artefacts du même run. Si les artefacts ont expiré et qu’un tag fixe existe déjà avec un contenu différent, publier une nouvelle révision qualifiée. Les digests sont les identifiants immuables du registre.
+
+Pour une version applicative décidée par les mainteneurs, créer le tag Git `vMAJEUR.MINEUR.CORRECTIF` sur le commit à promouvoir. La publication reconnaît le tag applicatif de ce commit. La version v0.7.0 du **modèle SQL** ne définit aucun tag applicatif.
+
+À la première publication, ouvrir chaque package dans le profil GitHub de `jln-codes`, vérifier le dépôt lié et l’accès Actions, puis utiliser **Package settings → Danger Zone → Change package visibility → Public** et confirmer pour chacun. Cette opération requiert un administrateur. Depuis une configuration Docker sans identifiants GHCR, vérifier les deux pulls par SHA avant d’annoncer la disponibilité publique. [Documentation GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+
 ## Choisir la commande selon l’état de l’installation de démonstration
 
 Les parcours A à F appartiennent exclusivement à l’installateur de démonstration, y compris lorsqu’un DBA prépare son serveur PostgreSQL. Pour la production, la DSI définit la politique de sécurité et le DBA gère les bases, les comptes, les mots de passe et les règles HBA. Le futur parcours de production pourra réutiliser la lecture littérale des paramètres, la protection des fichiers de secrets et la distinction entre réglages modifiables et identité technique. Sa mise en œuvre relève d’un chantier ultérieur.
@@ -17,7 +64,7 @@ Les parcours A à F appartiennent exclusivement à l’installateur de démonstr
 
 ### Mettre à jour l’application ou réinitialiser une démonstration existante
 
-Depuis le clone installé, après mise à jour des sources, choisir l’opération souhaitée. Les commandes suivantes utilisent le fichier `.env` et le projet Compose de cette installation locale.
+Pour le parcours de développement depuis les sources, après leur mise à jour, choisir l’opération souhaitée. Les commandes suivantes utilisent le fichier `.env` et le projet Compose de cette installation locale.
 
 | Opération | Commande |
 |---|---|

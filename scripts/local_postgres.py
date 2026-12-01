@@ -16,6 +16,8 @@ import tempfile
 import time
 from uuid import uuid4
 
+from demo_images import OVERRIDE
+
 
 def run(cmd, **kwargs):
     return subprocess.run(cmd, check=True, **kwargs)
@@ -86,13 +88,16 @@ def docker_environment(root):
             and not k.startswith(("COMPOSE_", "PG", "AUTH_", "DATABASE_", "GEMAPI_PG_"))}
 
 
-def probe_command(root, project):
-    return ["docker", "compose", "--env-file", "/dev/null", "-f", str(root / "compose.yaml"), "-p", project]
+def probe_command(root, project, images=None):
+    command = ["docker", "compose", "--env-file", "/dev/null", "-f", str(root / "compose.yaml"), "-p", project]
+    if images:
+        command.extend(["-f", str(root / OVERRIDE)])
+    return command
 
 
-def select_web_port(root, project, requested):
+def select_web_port(root, project, requested, images=None):
     # Docker Desktop publie côté Windows. Un bind réussi dans WSL seul ne suffit pas.
-    command = probe_command(root, project) + ["run", "--rm", "--no-deps", "-T", "--entrypoint", "/bin/true"]
+    command = probe_command(root, project, images) + ["run", "--rm", "--no-deps", "-T", "--entrypoint", "/bin/true"]
     for candidate in ((requested,) if requested else range(8080, 8100)):
         with socket.socket() as listener:
             try:
@@ -100,7 +105,7 @@ def select_web_port(root, project, requested):
             except OSError:
                 continue
         result = subprocess.run(command + ["--publish", f"127.0.0.1:{candidate}:8000", "app"],
-                                env=docker_environment(root), capture_output=True, text=True)
+                                env=docker_environment(root) | (images or {}), capture_output=True, text=True)
         if result.returncode == 0:
             return candidate
         if not any(message in result.stderr.lower() for message in (
@@ -109,10 +114,11 @@ def select_web_port(root, project, requested):
     raise ValueError("Docker ne peut pas publier le port HTTP demandé. Choisir --web-port.")
 
 
-def probe(root, state, private_cluster):
-    command = probe_command(root, state["project"])
-    env = docker_environment(root)
-    run(command + ["build", "app"], env=env)
+def probe(root, state, private_cluster, images=None):
+    command = probe_command(root, state["project"], images)
+    env = docker_environment(root) | (images or {})
+    if not images:
+        run(command + ["build", "app"], env=env)
     container = ["run", "--rm", "--no-deps", "-T", "--user", "10001:10001", "--entrypoint", "python"]
     if not private_cluster:
         target = f"/run/gemapi-pg/.s.PGSQL.{state['port']}"
@@ -318,7 +324,7 @@ def configure_hba(private, state, database, marker, rollback=False):
         raise
 
 
-def prepare(root, private, selection, approved, private_cluster):
+def prepare(root, private, selection, approved, private_cluster, images=None):
     path = private / "local.json"
     if path.exists():
         state = json.loads(path.read_text())
@@ -349,7 +355,7 @@ def prepare(root, private, selection, approved, private_cluster):
     confirm(approved, "Préparer un cluster PostgreSQL natif privé pour la démonstration GEMAPI ?"
             if private_cluster else f"Préparer le compte public de démonstration et ses règles HBA dans {state['cluster']} "
             "si le socket est accessible, ou créer un cluster privé TLS sur ce poste ?")
-    transport, network = probe(root, state, private_cluster)
+    transport, network = probe(root, state, private_cluster, images)
     print(f"{system}, Docker {'Desktop' if desktop else 'Engine'}, transport {transport}.")
     state.update(transport=transport, **network)
     if transport == "tcp":

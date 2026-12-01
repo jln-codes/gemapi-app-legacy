@@ -235,3 +235,7 @@ La distribution générale est `gemapi-dev` et le backend est distribué sous le
 ### GEMAPI-RENAME-02 — Stabilisation de la distribution
 
 Le produit GEMAPI est préparé pour le dépôt `gemapi-app`. L’extension QGIS autonome doit prendre le nom de dépôt `gemapi-qgis`. La distribution Python principale devient `gemapi-app` et s’importe par `gemapi`. Les images de distribution sont `gemapi-app` et `gemapi-basemap`. Le domaine `gemapi.dev`, les identités d’installation et les formats persistants du navigateur sont conservés. [Nomenclature et procédure de mise à jour](GEMAPI-NOMENCLATURE.md)
+
+## GHCR-01 — Images de démonstration
+
+Le workflow Images GEMAPI qualifie la paire amd64 sur development et réserve la publication à main. Le pilote de démonstration accepte la paire GHCR du commit installé avec `--ghcr`. La première promotion et le passage des packages en visibilité publique relèvent du responsable de publication. [Installation et publication](GEMAPI-DEPLOY.md#images-précompilées)

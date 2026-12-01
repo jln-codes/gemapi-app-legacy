@@ -1,4 +1,8 @@
-node_modules
-.cache
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!*.mjs
+!start.sh
 *.test.mjs
 lidar-http-fixture.mjs
