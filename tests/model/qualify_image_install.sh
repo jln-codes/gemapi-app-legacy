@@ -7,7 +7,7 @@ app="$registry/gemapi-app:sha-$revision"
 database=gemapi_demo_montagny
 installer() {
     # Le registre éphémère remplace uniquement le nom d’hôte du registre.
-    python3 -c 'import sys; sys.path.insert(0,"scripts"); import demo_images,install_demo
+    PATH="${kit_path:-$PATH}" python3 -c 'import sys; sys.path.insert(0,"scripts"); import demo_images,install_demo
 demo_images.REGISTRY=sys.argv.pop(1)
 install_demo.main()' "$registry" "$@"
 }
@@ -32,48 +32,69 @@ if [ "$configuration" = resume ]; then
     project=$(python3 -c 'import json;print(json.load(open(".gemapi-demo/local.json"))["project"])')
     prior=$(db_snapshot; media_snapshot)
 fi
-# Les deux Dockerfiles deviennent inutilisables pour toute construction locale.
-# Ils ne sont jamais consommés par le parcours distribué.
-mv Dockerfile "$scratch/app.Dockerfile"
-mv services/plan-ign-raster/Dockerfile "$scratch/basemap.Dockerfile"
-installer --ghcr --cluster 16/business --approve-local --web-port "$webport"
+if [ "$configuration" = kit ]; then
+    source tests/model/qualify_kit.sh
+    prepare_kit
+    installer --cluster 16/business --approve-local --web-port "$webport" --recover-env "$clone/.env"
+    test -s .gemapi-demo/source.env.backup
+    cmp .gemapi-demo/source.env.backup "$clone/.env"
+else
+    # Les Dockerfiles sont indisponibles pendant le parcours distribué.
+    mv Dockerfile "$scratch/app.Dockerfile"
+    mv services/plan-ign-raster/Dockerfile "$scratch/basemap.Dockerfile"
+    installer --ghcr --cluster 16/business --approve-local --web-port "$webport"
+fi
 project=$(python3 -c 'import json;print(json.load(open(".gemapi-demo/local.json"))["project"])')
 if [ "$configuration" = resume ]; then
     [ "$prior" = "$(db_snapshot; media_snapshot)" ]
 fi
 test "$before" = "$(snapshot)"
 test -e .gemapi-demo/installed
-docker compose exec -T basemap node -e "fetch('http://127.0.0.1:8788/health').then(r=>process.exit(r.ok?0:1))"
+docker compose exec -T basemap node --input-type=module -e '
+import {setTimeout} from "node:timers/promises";
+for (let attempt = 0; attempt < 45; attempt++) {
+    try {
+        const response = await fetch("http://127.0.0.1:8788/health", {signal: AbortSignal.timeout(1000)});
+        if (response.ok) process.exit(0);
+    } catch {}
+    await setTimeout(1000);
+}
+throw new Error("Le moteur cartographique ne répond pas sur /health après son démarrage.");
+'
 (cd "${GEMAPI_BROWSER_CHECKOUT:?}" && GEMAPI_E2E_URL="http://127.0.0.1:$webport" GEMAPI_TEST_DISTRIBUTION=1 \
     node_modules/.bin/playwright test gemapi-distribution.spec.js --reporter=line)
 "${psqlq[@]}" -d "$database" -c "UPDATE gemapi.systemes SET designation='Qualification GHCR'"
 docker compose exec -T app sh -c 'echo temoin > "$MEDIA_ROOT/qualification.txt"'
 prior=$(db_snapshot; media_snapshot)
-# Une seconde révision compatible (commit vide du clone jetable) teste un
-# véritable changement des deux digests ainsi que le retour arrière.
-git -c user.name=Qualification -c user.email=ci@example.invalid commit -q --allow-empty -m 'Qualification update'
-next=$(git rev-parse HEAD)
-for service in app basemap; do
-    repo="$registry/gemapi-$service"
-    printf 'FROM %s\nLABEL org.opencontainers.image.revision=%s\n' "$repo:sha-$revision" "$next" |
-        docker build -t "$repo:sha-$next" -
-    docker push "$repo:sha-$next"
-    if [ "$service" = app ]; then
-        cp .gemapi-demo/images.json "$scratch/before-partial.json"
-        if installer --ghcr --start-local; then exit 1; fi
-        cmp "$scratch/before-partial.json" .gemapi-demo/images.json
-        test "$prior" = "$(db_snapshot; media_snapshot)"
-    fi
-done
-for target in "$next" "$revision"; do
-    git switch --detach "$target"
-    installer --ghcr --start-local
+if [ "$configuration" = kit ]; then
+    qualify_kit_update
+else
+    # Une seconde révision compatible (commit vide du clone jetable) teste un
+    # véritable changement des deux digests ainsi que le retour arrière.
+    git -c user.name=Qualification -c user.email=ci@example.invalid commit -q --allow-empty -m 'Qualification update'
+    next=$(git rev-parse HEAD)
     for service in app basemap; do
-        container=$(docker compose ps -q "$service")
-        test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$container")" = "$target"
+        repo="$registry/gemapi-$service"
+        printf 'FROM %s\nLABEL org.opencontainers.image.revision=%s\n' "$repo:sha-$revision" "$next" |
+            docker build -t "$repo:sha-$next" -
+        docker push "$repo:sha-$next"
+        if [ "$service" = app ]; then
+            cp .gemapi-demo/images.json "$scratch/before-partial.json"
+            if installer --ghcr --start-local; then exit 1; fi
+            cmp "$scratch/before-partial.json" .gemapi-demo/images.json
+            test "$prior" = "$(db_snapshot; media_snapshot)"
+        fi
     done
-    test "$prior" = "$(db_snapshot; media_snapshot)"
-done
+    for target in "$next" "$revision"; do
+        git switch --detach "$target"
+        installer --ghcr --start-local
+        for service in app basemap; do
+            container=$(docker compose ps -q "$service")
+            test "$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$container")" = "$target"
+        done
+        test "$prior" = "$(db_snapshot; media_snapshot)"
+    done
+fi
 installer --reset-demo <<<"$database"
 test "$("${psqlq[@]}" -d "$database" -c "SELECT count(*) FROM gemapi.systemes WHERE designation='Qualification GHCR'")" = 0
 docker compose exec -T app sh -c 'test ! -e "$MEDIA_ROOT/qualification.txt"'
