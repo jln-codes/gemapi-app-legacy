@@ -50,3 +50,10 @@ for tag in "sha-$GITHUB_SHA" ${VERSION:+"$VERSION"} latest; do
         test "$(jq -r '.config.digest' <<<"$manifest")" = "$(docker image inspect --format '{{.Id}}' "$image")"
     done
 done
+
+for service in app basemap; do
+    ref="ghcr.io/jln-codes/gemapi-$service"
+    digest=$(docker buildx imagetools inspect "$ref:sha-$GITHUB_SHA" --format '{{json .Manifest}}' | jq -er .digest)
+    [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+    echo "$service=$ref@$digest" >> "$GITHUB_OUTPUT"
+done

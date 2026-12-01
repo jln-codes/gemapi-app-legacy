@@ -17,8 +17,10 @@ import sys
 from tempfile import NamedTemporaryFile
 from uuid import UUID, uuid4
 
+import demo_distribution
 import demo_env
 import demo_images
+import demo_update
 import local_postgres as local_pg
 from demo_runtime import photo_files, verify_http
 
@@ -511,6 +513,8 @@ def reset_demo(args, local, images=None):
 
 
 def dispatch(options):
+    if (PRIVATE / "kit-update.json").exists():
+        raise ValueError("Mise à jour interrompue. Relancer la commande --update-kit depuis le kit de destination.")
     args = argparse.Namespace(**{name: getattr(options, name) for name in (
         "database", "maintenance_db", "db_host", "db_port", "ca", "web_port", "env_file"
     )})
@@ -608,6 +612,8 @@ def main():
     cli.add_argument("--prepare-env-only", action="store_true",
                      help="Avec --recover-env, préparer uniquement le nouveau .env puis quitter avant l’installation")
     mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--update-kit", type=Path, metavar="INSTALLATION",
+                      help="Appliquer ce kit à un répertoire d’installation autonome existant")
     mode.add_argument("--reset-demo", dest="mode", action="store_const", const="reset",
                       help="Restaurer le jeu de données et les médias de cette démonstration, après confirmation")
     mode.add_argument("--prepared", dest="mode", action="store_const", const="prepared", help="Serveur préparé par le DBA (DEPLOY-01)")
@@ -619,12 +625,19 @@ def main():
     cli.add_argument("--approve-local", action="store_true", help="Autorisation explicite de l’administrateur local")
     args = cli.parse_args()
     try:
-        PRIVATE.mkdir(mode=0o700, exist_ok=True)
-        if PRIVATE.is_symlink() or PRIVATE.stat().st_mode & 0o077:
+        target = args.update_kit.resolve(strict=True) if args.update_kit else ROOT
+        private = target / ".gemapi-demo"
+        if args.update_kit and not (target / demo_distribution.MANIFEST).is_file():
+            raise ValueError("Le répertoire cible doit contenir une distribution autonome.")
+        private.mkdir(mode=0o700, exist_ok=True)
+        if private.is_symlink() or private.stat().st_mode & 0o077:
             raise ValueError("Le répertoire .gemapi-demo doit être privé (0700).")
-        with (PRIVATE / "lock").open("a") as lock:
+        with (private / "lock").open("a") as lock:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            dispatch(args)
+            if args.update_kit:
+                demo_update.update(ROOT, target, private)
+            else:
+                dispatch(args)
     except subprocess.CalledProcessError as exc:
         sys.exit(f"Installation interrompue. {exc.cmd[0]} a échoué (code {exc.returncode}).")
     except BlockingIOError:

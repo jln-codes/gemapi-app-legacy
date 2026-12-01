@@ -9,16 +9,9 @@ Les commandes d’installation, de diagnostic météo et de capture des formulai
 
 ## Démarrer sur la machine locale
 
-### Démonstration avec les images distribuées
+### Installer la distribution
 
-Sur Ubuntu ou WSL2 amd64, préparer Docker Compose, Git, Python 3 et PostgreSQL/PostGIS selon le guide. Une fois les deux packages GHCR publiés, utiliser dans le clone le SHA complet d’une paire qualifiée sur `main`.
-
-```bash
-git switch --detach "$REVISION"
-bash scripts/install-demo.sh --ghcr
-```
-
-Le poste télécharge les images GEMAPI et le proxy Caddy. Les dépendances applicatives APT, Python et npm sont déjà dans les images. Pour reprendre une installation interrompue au build de basemap, exécuter cette même commande dans le répertoire installé après le passage au SHA compatible. [Installation, exploitation et publication](docs/GEMAPI-DEPLOY.md#images-précompilées)
+Télécharger l’archive et son empreinte depuis GitHub Releases. Vérifier l’empreinte, décompresser dans un répertoire permanent et lancer `bash scripts/install-demo.sh` depuis ce répertoire. Docker Compose, Python 3.11+ et PostgreSQL/PostGIS doivent être disponibles sur le poste Ubuntu ou WSL2 amd64. [Versions distribuées](https://github.com/jln-codes/gemapi-app/releases) · [Guide utilisateur](docs/GEMAPI-DISTRIBUTION.md)
 
 ### Développement depuis les sources
 
@@ -57,6 +50,10 @@ auront chacune leur origine, leur configuration et leurs volumes.
 Le volume `media` est privé et distinct du volume de cache cartographique.
 `GET /api/health` mesure la vivacité HTTP. Les conditions et résultats de
 qualification propres à chaque poste figurent dans son répertoire local `audits/`, exclu de Git.
+
+## Administrer une installation de production
+
+La DSI configure le service et l’accès à une seule destination PostgreSQL/PostGIS. Le DBA installe le modèle commun et gère les comptes et les concessions. [Contrat d’exploitation](docs/GEMAPI-AUTH.md) · [Modèle et permissions](model/README.md)
 
 ## Modèle, démonstration et QGIS
 
