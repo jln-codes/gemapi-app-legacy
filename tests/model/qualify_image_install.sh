@@ -50,7 +50,17 @@ if [ "$configuration" = resume ]; then
 fi
 test "$before" = "$(snapshot)"
 test -e .gemapi-demo/installed
-docker compose exec -T basemap node -e "fetch('http://127.0.0.1:8788/health').then(r=>process.exit(r.ok?0:1))"
+docker compose exec -T basemap node --input-type=module -e '
+import {setTimeout} from "node:timers/promises";
+for (let attempt = 0; attempt < 45; attempt++) {
+    try {
+        const response = await fetch("http://127.0.0.1:8788/health", {signal: AbortSignal.timeout(1000)});
+        if (response.ok) process.exit(0);
+    } catch {}
+    await setTimeout(1000);
+}
+throw new Error("Le moteur cartographique ne répond pas sur /health après son démarrage.");
+'
 (cd "${GEMAPI_BROWSER_CHECKOUT:?}" && GEMAPI_E2E_URL="http://127.0.0.1:$webport" GEMAPI_TEST_DISTRIBUTION=1 \
     node_modules/.bin/playwright test gemapi-distribution.spec.js --reporter=line)
 "${psqlq[@]}" -d "$database" -c "UPDATE gemapi.systemes SET designation='Qualification GHCR'"
