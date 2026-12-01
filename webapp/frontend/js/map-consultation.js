@@ -295,7 +295,7 @@
     const territoryRequests = new Map();
     const {TERRITORY_MASK, TERRITORY_FILL, TERRITORY_OUTLINE, TERRITORY_ADMIN_OUTLINE} = LeafletLayerOrder.PANES;
     const territoryStyles = {
-      masque:{sources:["bassin", "administratif"], opacity:65},
+      masque:{sources:["bassin", "administratif"], opacity:100},
       administratif:{sources:["administratif"], color:"#c52222", outlinePane:TERRITORY_ADMIN_OUTLINE.name, opacity:0},
       bassin:{sources:["bassin", "administratif"], color:"#000", outlinePane:TERRITORY_OUTLINE.name, opacity:0},
     };
@@ -406,7 +406,7 @@
     }
     function loadTerritoryPreferences() {
       for (const [key, entry] of Object.entries(territoryLayers)) {
-        entry.checkbox.checked = preference("territoire."+key) ?? false;
+        entry.checkbox.checked = preference("territoire."+key) ?? true;
         entry.range.value = preference("territoire."+key+".opacite",undefined,"number") ?? entry.opacity;
         setTerritoryOpacity(entry);
       }
