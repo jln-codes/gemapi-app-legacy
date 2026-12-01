@@ -46,6 +46,24 @@ class DemoInstallTests(unittest.TestCase):
                          env_file=None, ca=None, maintenance_db=None, cluster=None,
                          mode=mode, approve_local=True, recover_env=None, prepare_env_only=False)
 
+    def test_public_origin_is_recorded_and_protects_the_generated_configuration(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            private = root / ".gemapi-demo"
+            private.mkdir()
+            shutil.copy(ROOT / ".env.example", root)
+            local = {"project": "test-public", "transport": "socket", "socket": "/run/postgresql"}
+            options = self.options()
+            options.public_origin = "https://gemapi.dev"
+            with patch.object(installer, "ROOT", root), patch.object(installer, "PRIVATE", private):
+                settings = installer.load_settings(options)
+                self.assertEqual(installer.load_settings(self.options()), settings)
+                config = installer.runtime_config(settings, "reader", "demo", local)
+                self.assertEqual(config["AUTH_ORIGIN"], options.public_origin)
+                self.assertIn("docker/compose.demo-public.yaml", config["COMPOSE_FILE"].split(":"))
+                self.assertIn("docker/compose.demo-socket.yaml", config["COMPOSE_FILE"].split(":"))
+                self.assertEqual(config["COMPOSE_PROJECT_NAME"], local["project"])
+
     def test_incompatible_configuration_is_refused_before_local_preparation(self):
         for text in ("existing-private-settings", "DATABASE_URL=private-production-dsn",
                      "AUTH_DEPLOYMENT=production", "COMPOSE_FILE=elsewhere.yaml",

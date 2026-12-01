@@ -62,7 +62,13 @@ jobs:
         run: bash tests/model/qualify_local_deploy.sh socket resume
       - name: Kit autonome, installation, mise à jour et retour arrière
         if: "!cancelled() && steps.registry.outcome == 'success'"
+        env:
+          GEMAPI_TEST_PUBLIC_KITS: ${{ runner.temp }}/public-kits
         run: bash tests/model/qualify_local_deploy.sh socket kit
+      - name: Démonstration HTTPS, mise à jour, retour arrière et reboot Ubuntu en VM
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils ovmf ubuntu-cloudimage-keyring
+          bash tests/model/qualify_public_vm.sh
       - name: Transmettre exactement les images qualifiées
         if: github.ref == 'refs/heads/main'
         run: docker save "gemapi-app:sha-$GITHUB_SHA" "gemapi-basemap:sha-$GITHUB_SHA" | gzip -1 > "$RUNNER_TEMP/images.tar.gz"
