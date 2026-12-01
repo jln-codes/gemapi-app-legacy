@@ -56,7 +56,7 @@ CONF
         docker run -d --name apt-relay \
             -v "$RUNNER_TEMP/apt-relay.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine
         relay=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' apt-relay)
-        trap 'docker stop apt-relay >/dev/null' EXIT
+        echo "GEMAPI_TEST_APT_RELAY=$relay" >> "$GITHUB_ENV"
         curl --retry 5 --retry-connrefused --noproxy "*" -fsS --resolve "archive.ubuntu.com:80:$relay" \
             http://archive.ubuntu.com/ubuntu/dists/noble/InRelease -o /dev/null
         network_args=(--add-host "archive.ubuntu.com:$relay" --add-host "security.ubuntu.com:$relay")
