@@ -55,7 +55,7 @@ qualify_kit_update() {
     for service in app basemap; do
         repo="$registry/gemapi-$service"
         printf 'FROM %s\nLABEL org.opencontainers.image.revision=%s\n' "$repo:sha-$revision" "$next" |
-            docker build -t "$repo:sha-$next" -
+            docker build --provenance=false -t "$repo:sha-$next" -
         docker push "$repo:sha-$next"
     done
     mkdir "$scratch/update" "$scratch/previous"

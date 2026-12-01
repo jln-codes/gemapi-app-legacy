@@ -82,7 +82,7 @@ esac
 # Un port propre à la recette permet de qualifier plusieurs configurations en parallèle.
 webport=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 # La copie de recette source utilise le même réseau de build que le runner.
-if [ -n "${GEMAPI_TEST_APT_RELAY:-}" ] && [ "$configuration" != ghcr ]; then
+if [ -n "${GEMAPI_TEST_APT_RELAY:-}" ] && [[ "$configuration" != ghcr && "$configuration" != kit ]]; then
     python3 - "$GEMAPI_TEST_APT_RELAY" <<'PYTHON'
 import ipaddress, sys
 from pathlib import Path
