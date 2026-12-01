@@ -85,7 +85,8 @@ def check_container(marker, patrimoine, *, seed):
 
 
 def verify_http(origin, credentials, sample_id):
-    opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
+    cookies = CookieJar()
+    opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(cookies))
     headers = {"Origin": origin, "X-Gemapi-CSRF": "1"}
 
     def request(path, body=None):
@@ -94,7 +95,8 @@ def verify_http(origin, credentials, sample_id):
             origin + path, data=data, headers={**headers, "Content-Type": "application/json"}
         ), timeout=10)
 
-    deadline = time.monotonic() + 45
+    https = origin.startswith("https://")
+    deadline = time.monotonic() + (240 if https else 45)
     while True:
         try:
             with request("/api/health") as response:
@@ -113,6 +115,13 @@ def verify_http(origin, credentials, sample_id):
         with request("/api/auth/login", credentials) as response:
             identity = json.load(response)
         context = identity["context"]
+        if https and not any(
+            cookie.name == "__Host-gemapi_session" and cookie.secure and cookie.path == "/"
+            and not cookie.domain_specified and cookie.has_nonstandard_attr("HttpOnly")
+            and cookie.get_nonstandard_attr("SameSite", "").lower() == "strict"
+            for cookie in cookies
+        ):
+            raise ValueError("Le cookie de session HTTPS ne présente pas les protections attendues.")
         if identity["login"] != credentials["login"]:
             raise ValueError("L’identité de la session web est inattendue.")
         headers["X-Gemapi-Context"] = context

@@ -17,3 +17,42 @@ Ouvrir l’adresse indiquée à la fin de l’installation. Depuis le répertoir
 Le remplacement préserve le fichier opérateur, les données, les volumes, les comptes et les identifiants. Il vérifie la compatibilité des fichiers SQL et du jeu de référence. En cas d’interruption du remplacement, relancer la même commande depuis le même kit. Pour revenir à une révision compatible, utiliser son archive avec la même procédure.
 
 `bash scripts/install-demo.sh --reset-demo` restaure le jeu de référence après confirmation et efface les données et médias ajoutés. [Guide complet](https://github.com/jln-codes/gemapi-app/blob/main/docs/GEMAPI-DEPLOY.md)
+
+## VPS dédié à gemapi.dev
+
+Après publication de la révision qualifiée pour HTTPS, utiliser son SHA complet dans la commande suivante. Sur le VPS Ubuntu amd64 préparé, travailler comme propriétaire de `/opt/gemapi-app/.env`, avec accès à Docker et sudo. Le kit s’extrait aux côtés du fichier privé déjà préparé en mode 0600. Les deux images applicatives sont téléchargées par digest.
+
+```bash
+(
+  set -eu
+  read -rp "SHA complet de la publication HTTPS validée : " revision
+  [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+  cd "$(mktemp -d)"
+  archive="gemapi-demo-$revision.tar.gz"
+  url="https://github.com/jln-codes/gemapi-app/releases/download/dist-$revision"
+  curl -fSLO "$url/$archive"
+  curl -fSLO "$url/$archive.sha256"
+  sha256sum -c "$archive.sha256"
+  test -f /opt/gemapi-app/.env
+  test ! -e /opt/gemapi-app/gemapi-distribution.json
+  tar --keep-old-files -xzf "$archive" --strip-components=1 -C /opt/gemapi-app
+)
+```
+
+Vérifier que le domaine nu pointe vers le VPS, que tout enregistrement AAAA publié le rejoint aussi et que TCP 80/443 sont disponibles pour Caddy. Le cluster natif doit écouter sur socket Unix ou boucle locale. Identifier son nom avec `pg_lsclusters`. Pour le cluster Ubuntu standard `16/main`, ordonner le démarrage de Docker après PostgreSQL afin que la vérification SCRAM du compte public réussisse dès le lancement de la webapp.
+
+```bash
+sudo install -d /etc/systemd/system/docker.service.d
+printf '[Unit]\nWants=postgresql@16-main.service\nAfter=postgresql@16-main.service\n' |
+  sudo tee /etc/systemd/system/docker.service.d/gemapi-postgres.conf >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl enable --now docker postgresql
+cd /opt/gemapi-app
+bash scripts/install-demo.sh --cluster 16/main --public-origin https://gemapi.dev
+```
+
+Confirmer la préparation du cluster affiché. L’installateur crée la démo, vérifie le certificat, la connexion, la lecture Carte et un JPEG protégé. Ouvrir https://gemapi.dev et se connecter avec le compte prérempli. Caddy est le seul service publié. Il gère le certificat du seul domaine configuré et redirige son HTTP vers HTTPS. Son état réside dans les volumes nommés du projet `caddy-data` et `caddy-config`. [HTTPS automatique de Caddy](https://caddyserver.com/docs/automatic-https/)
+
+Après un redémarrage du VPS, vérifier `systemctl is-active postgresql@16-main docker`, `docker compose ps` depuis le répertoire permanent et `curl -fsS https://gemapi.dev/api/health`. Les trois services ont la politique `unless-stopped`. Un arrêt volontaire de la pile demande une relance explicite.
+
+Pour mettre à jour ou revenir à un kit **compatible avec le mode public**, suivre la procédure de mise à jour ci-dessus sur le même chemin. Le kit antérieur à DEPLOY-PUBLIC-01 prend en charge les installations locales uniquement. Conserver ensemble la sauvegarde PostgreSQL, les médias, le fichier privé, le répertoire `.gemapi-demo` et les volumes TLS du projet. Les options de remise à zéro de la démo et de retrait des droits PostgreSQL ont des effets distincts du retour à une version applicative.

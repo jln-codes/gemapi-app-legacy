@@ -114,7 +114,7 @@ def select_web_port(root, project, requested, images=None):
     raise ValueError("Docker ne peut pas publier le port HTTP demandé. Choisir --web-port.")
 
 
-def probe(root, state, private_cluster, images=None):
+def probe(root, state, private_cluster, images=None, *, socket_only=False):
     command = probe_command(root, state["project"], images)
     env = docker_environment(root) | (images or {})
     if not images:
@@ -138,6 +138,8 @@ def probe(root, state, private_cluster, images=None):
                                                  "-c", code, target], env=env, stderr=subprocess.PIPE)
             if result.returncode == 0:
                 return "socket", {}
+    if socket_only:
+        raise ValueError("Le socket PostgreSQL du cluster doit être accessible au conteneur app.")
     print("Qualification du trajet TCP vers le cluster privé.", flush=True)
     # La connexion courte identifie les deux adresses réellement utilisées par Docker.
     with closing(socket.socket()) as listener:
@@ -324,10 +326,12 @@ def configure_hba(private, state, database, marker, rollback=False):
         raise
 
 
-def prepare(root, private, selection, approved, private_cluster, images=None):
+def prepare(root, private, selection, approved, private_cluster, images=None, *, socket_only=False):
     path = private / "local.json"
     if path.exists():
         state = json.loads(path.read_text())
+        if socket_only and state["transport"] != "socket":
+            raise ValueError("Le mode public exige le socket du cluster Ubuntu.")
         if private_cluster and state["transport"] != "tcp":
             raise ValueError("L’installation existante utilise le cluster sur socket.")
         if selection and selection != state["cluster"]:
@@ -337,7 +341,7 @@ def prepare(root, private, selection, approved, private_cluster, images=None):
     desktop = "docker desktop" in output(["docker", "info", "--format", "{{.OperatingSystem}}"]).lower()
     system = "WSL2" if "microsoft" in platform.release().lower() else "Linux"
     state = dict(project="gemapi-demo-" + uuid4().hex[:12], desktop=desktop)
-    if private_cluster or (not selection and not any(row["running"] and int(row["version"]) >= 16 for row in rows)):
+    if private_cluster or (not socket_only and not selection and not any(row["running"] and int(row["version"]) >= 16 for row in rows)):
         if selection:
             raise ValueError("Choisir soit le cluster partagé, soit --private-cluster.")
         versions = [int(path.name) for path in Path("/usr/lib/postgresql").iterdir()
@@ -352,10 +356,14 @@ def prepare(root, private, selection, approved, private_cluster, images=None):
         owner = pwd.getpwuid(row["owneruid"]).pw_name
         state.update(version=row["version"], cluster=f"{row['version']}/{row['cluster']}", socket=row["socketdir"],
                      owner=owner, admin=owner, port=int(row["port"]))
-    confirm(approved, "Préparer un cluster PostgreSQL natif privé pour la démonstration GEMAPI ?"
+    if socket_only:
+        message = f"Préparer la démonstration HTTPS et ses règles HBA sur le socket de {state['cluster']} ?"
+    else:
+        message = ("Préparer un cluster PostgreSQL natif privé pour la démonstration GEMAPI ?"
             if private_cluster else f"Préparer le compte public de démonstration et ses règles HBA dans {state['cluster']} "
             "si le socket est accessible, ou créer un cluster privé TLS sur ce poste ?")
-    transport, network = probe(root, state, private_cluster, images)
+    confirm(approved, message)
+    transport, network = probe(root, state, private_cluster, images, socket_only=socket_only)
     print(f"{system}, Docker {'Desktop' if desktop else 'Engine'}, transport {transport}.")
     state.update(transport=transport, **network)
     if transport == "tcp":

@@ -61,6 +61,11 @@ qualify_kit_update() {
     mkdir "$scratch/update" "$scratch/previous"
     generate_kit "$next" "$scratch/update"
     generate_kit "$revision" "$scratch/previous"
+    if [ -n "${GEMAPI_TEST_PUBLIC_KITS:-}" ]; then
+        mkdir -p "$GEMAPI_TEST_PUBLIC_KITS"
+        cp "$scratch/previous/gemapi-demo-$revision.tar.gz" "$GEMAPI_TEST_PUBLIC_KITS/first.tar.gz"
+        cp "$scratch/update/gemapi-demo-$next.tar.gz" "$GEMAPI_TEST_PUBLIC_KITS/next.tar.gz"
+    fi
     # Interruption après copie d’un fichier et retrait d’un fichier obsolète.
     export GEMAPI_TEST_NEXT_KIT="$scratch/update/gemapi-demo-$next"
     python3 - <<'PYTEST'

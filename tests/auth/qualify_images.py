@@ -126,7 +126,7 @@ class Fixture:
         self.web_cert = None
         if web_tls:
             self.web_cert = certificates(folder, "127.0.0.1", name="web", kind="IP")
-            config = caddyfile.read_text().replace(":8080 {", "https://127.0.0.1:8443 {\n\ttls /tls/web.crt /tls/web.key")
+            config = caddyfile.read_text().replace("{$GEMAPI_CADDY_SITE::8080} {", "https://127.0.0.1:8443 {\n\ttls /tls/web.crt /tls/web.key")
             caddyfile = folder / "Caddyfile"
             caddyfile.write_text("{\n default_sni 127.0.0.1\n}\n" + config)
             mounts = ["-v", f"{self.web_cert}:/tls/web.crt:ro", "-v", f"{folder}/web.key:/tls/web.key:ro"]
