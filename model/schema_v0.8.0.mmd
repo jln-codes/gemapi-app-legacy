@@ -1,4 +1,4 @@
-%% GEMAPI-MODEL-07 - Modèle v0.7.0, schéma applicatif unique gemapi
+%% GEMAPI-MODEL-07 - Modèle v0.8.0, schéma applicatif unique gemapi
 %% Base v0.6 : feabcb8926bdc91e4d71fb90ebd3710b07b09d3e
 %% Source digues-app/development : eecec0a44f25a908484b76f838a7e2be0c8cfee5
 erDiagram
@@ -244,6 +244,9 @@ erDiagram
     }
 
     public__desordres["gemapi.desordres"] {
+        uuid ouvrage_particulier_id FK "NULL"
+        uuid ouvrage_hydraulique_id FK "NULL"
+        uuid equipement_mesure_id FK "NULL"
         uuid troncon_id FK "NULL"
         uuid digue_id FK "NULL"
         uuid ah_ouvrage_id FK "NULL"
@@ -374,20 +377,8 @@ erDiagram
         timestamptz date_modification "NULL; clock_timestamp derniere ecriture"
     }
 
-    public__equipements_mesure__desordres["gemapi.equipements_mesure__desordres"] {
-        uuid equipement_mesure_id PK, FK "NOT NULL"
-        uuid desordre_id PK, FK "NOT NULL"
-    }
 
-    public__ouvrages_hydrauliques__desordres["gemapi.ouvrages_hydrauliques__desordres"] {
-        uuid ouvrage_hydraulique_id PK, FK "NOT NULL"
-        uuid desordre_id PK, FK "NOT NULL"
-    }
 
-    public__ouvrages_particuliers__desordres["gemapi.ouvrages_particuliers__desordres"] {
-        uuid ouvrage_particulier_id PK, FK "NOT NULL"
-        uuid desordre_id PK, FK "NOT NULL"
-    }
 
     public__ouvrages_hydrauliques__objets_lies["gemapi.ouvrages_hydrauliques__objets_lies"] {
         uuid id PK "NOT NULL"
@@ -613,8 +604,6 @@ erDiagram
     AH_OUVRAGE |o--o{ PRESTATIONS : "ah_ouvrage_id"
     AH_SECTIONS |o--o{ PRESTATIONS : "ah_section_id"
     SITES_TERRESTRES |o--o{ PRESTATIONS : "site_terrestre_id"
-    public__ouvrages_hydrauliques ||..o{ public__ouvrages_hydrauliques__desordres : "ouvrage_hydraulique_id"
-    public__desordres ||..o{ public__ouvrages_hydrauliques__desordres : "desordre_id"
     public__ouvrages_hydrauliques ||..o{ public__ouvrages_hydrauliques__objets_lies : "ouvrage_hydraulique_id"
     public__ouvrages_hydrauliques |o..o{ public__ouvrages_hydrauliques__objets_lies : "autre_ouvrage_hydraulique_id"
     public__ouvrages_particuliers |o..o{ public__ouvrages_hydrauliques__objets_lies : "ouvrage_particulier_id"
@@ -622,13 +611,11 @@ erDiagram
     referentiel__categories_desordre |o..o{ public__desordres : "categorie_desordre_id"
     referentiel__cotes |o..o{ public__desordres : "cote_id"
     public__desordres |o..o{ public__observations : "desordre_id"
-    public__desordres ||..o{ public__ouvrages_particuliers__desordres : "desordre_id"
     DIGUES ||..o{ public__troncons : "digue_id"
     public__equipements_mesure |o..o{ public__observations : "equipement_mesure_id"
     public__observations ||..o{ public__photos : "observation_id"
     public__ouvrages_hydrauliques |o..o{ public__observations : "ouvrage_hydraulique_id"
     public__ouvrages_particuliers |o..o{ public__observations : "ouvrage_particulier_id"
-    public__ouvrages_particuliers ||..o{ public__ouvrages_particuliers__desordres : "ouvrage_particulier_id"
     referentiel__positions |o..o{ public__desordres : "position_id"
     referentiel__sources_information |o..o{ public__desordres : "source_id"
     referentiel__suites_apporter |o..o{ public__observations : "suite_apporter_id"
@@ -643,8 +630,6 @@ erDiagram
     referentiel__typologies_troncon |o..o{ public__troncons : "typologie_troncon_id"
     referentiel__urgences |o..o{ public__observations : "urgence_id"
     referentiel__categories_desordre |o..o{ referentiel__types_desordre : "categorie_id"
-    public__equipements_mesure ||..o{ public__equipements_mesure__desordres : "equipement_mesure_id"
-    public__desordres ||..o{ public__equipements_mesure__desordres : "desordre_id"
     referentiel__types_ouvrage_particulier |o..o{ public__ouvrages_particuliers : "type_id"
     referentiel__cotes |o..o{ public__equipements_mesure : "cote_id"
     referentiel__positions |o..o{ public__equipements_mesure : "position_id"
@@ -705,12 +690,15 @@ erDiagram
     AH_SECTIONS |o..o{ public__observations : "ah_section_id"
     SITES_TERRESTRES |o..o{ public__observations : "site_terrestre_id"
     DIGUES |o..o{ public__ouvrages_hydrauliques__objets_lies : "digue_id"
-    %% RULE {"title": "Périmètre", "body": "Les 49 tables forment une projection structurellement autonome. Le schéma SQL installe ces 49 tables dans une base neuve PostgreSQL/PostGIS. Le présent contrat couvre les données et les règles de la base."}
+    public__equipements_mesure |o..o{ public__desordres : "equipement_mesure_id"
+    public__ouvrages_hydrauliques |o..o{ public__desordres : "ouvrage_hydraulique_id"
+    public__ouvrages_particuliers |o..o{ public__desordres : "ouvrage_particulier_id"
+    %% RULE {"title": "Périmètre", "body": "Les 46 tables forment une projection structurellement autonome. Le schéma SQL installe ces 46 tables dans une base neuve PostgreSQL/PostGIS. Le présent contrat couvre les données et les règles de la base."}
     %% RULE {"title": "Traçabilité commune", "body": "Toutes les tables métier : cree_le TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), immuable après insertion ; modifie_par TEXT et date_modification TIMESTAMPTZ. Référence : gemapi.stamp_modification(), session_user et clock_timestamp(). Fournir la création côté serveur, refuser en BEFORE UPDATE toute différence de cree_le, pas de réécriture silencieuse. Ne pas modifier les dates métier. Attribution historique informatique non reprise comme auteur courant ; auteur d’import réel seulement. Les associations et référentiels gardent leurs colonnes techniques existantes."}
     %% RULE {"title": "Observation datée et cible unique", "body": "date_observation NOT NULL. ck_cible_unique CHECK(num_nonnulls(desordre_id,troncon_id,ah_ouvrage_id,ah_stockage_id,ah_section_id,site_terrestre_id,mobilier_id,cheminement_id,vegetation_id,ouvrage_hydraulique_id,ouvrage_particulier_id,equipement_mesure_id)=1). Chaque FK reste individuellement facultative, chaque cible reçoit 0..N constats. Aucun parent digue, système ou AH global. Un site avec ou sans enfants est admissible. Un constat ordinaire ne crée pas de désordre. Conserver urgence, evolution, suite, suite_apporter_id et nombre_desordres ; aucune nouvelle restriction de ces champs aux seuls désordres."}
     %% RULE {"title": "Convergence des cibles tronçons", "body": "Une seule FK simple vers gemapi.troncons(id), tous types physiques admis. La reprise des trois anciens pointeurs collecte leurs UUID distincts après résolution explicite des identités : un seul UUID permet la conversion ; plusieurs UUID distincts bloquent la conversion. Aucun objet tronçon fusionné."}
     %% RULE {"title": "Parent obligatoire des ouvrages hydrauliques", "body": "CONSTRAINT ck_ouvrage_parent_unique CHECK (num_nonnulls(troncon_id, ah_ouvrage_id, ah_stockage_id) = 1). Les trois FK visent respectivement gemapi.troncons(id), gemapi.ah_ouvrage(id) et gemapi.ah_stockage(id), chacune avec ON DELETE RESTRICT. Chaque parent peut recevoir 0..N ouvrages. Réaffecter explicitement tout ouvrage avant suppression de son parent. À la reprise, absence de parent identifiable et conflit de plusieurs candidats sont deux motifs distincts de blocage."}
-    %% RULE {"title": "Désordre persistant", "body": "Identité UUID conservée. date_fin IS NULL : actif ; date_fin IS NOT NULL : archivé. Aucun statut supplémentaire. Archivage sans suppression des observations ou photographies ; urgence qualifie le constat, pas le cycle du désordre. Au plus une cible directe parmi troncon_id,digue_id,ah_ouvrage_id,ah_section_id,ah_stockage_id,site_terrestre_id,mobilier_id,cheminement_id,vegetation_id. Les associations techniques conservées restent distinctes de la cible directe."}
+    %% RULE {"title": "Désordre persistant", "body": "Identité UUID conservée. date_fin IS NULL : actif ; date_fin IS NOT NULL : archivé. Aucun statut supplémentaire. Archivage sans suppression des observations ou photographies ; urgence qualifie le constat, pas le cycle du désordre. Exactement une cible directe parmi les douze FK patrimoniales (ck_desordre_cible_directe)."}
     %% RULE {"title": "Photos documentaires", "body": "Une photo a une observation obligatoire, qui est datée, et aucune géométrie ni localisation propre. La localisation suit la cible de l’observation ; si cette cible est un désordre sans géométrie, indiquer localisation indisponible, sans inventer de point. Conserver date_photo, designation, commentaire, storage_key (unique si renseignée), valid et version. photographe et observateur sont des mentions textuelles métier facultatives obtenues seulement d’une attribution source explicite ; pas de FK contacts ni de technicien imposé. Les photos de prestations restent photo_1/photo_2 et leurs commentaires, sans observation intermédiaire."}
     %% RULE {"title": "Prestations : dix cibles", "body": "CHECK immédiat num_nonnulls(cours_eau_id,digue_id,troncon_id,ah_stockage_id,ah_ouvrage_id,ah_section_id,site_terrestre_id,mobilier_id,cheminement_id,vegetation_id)<=1 ; contrôle différé =1. assert_prestation_relations contrôle la complétude en fin de transaction via prestation_relations_parent. Les cinq cibles suivantes exigent une géométrie propre : cours d’eau, digue, tronçon, section AH et site ; Multi* pour le site. Pour les trois familles nouvelles, géométrie propre prioritaire, sinon celle de l’enfant, sans remonter au parent. Mesures stockées et non recalculées dans les vues ; origine Prestation ou Patrimoine de rattachement. Les quantités déclarées restent indépendantes. Position/rive inchangées ; pas de N:N supplémentaire."}
     %% RULE {"title": "Repérage par géométrie", "body": "geometry décrit l’objet ; geometry_reperage est un axe LineString facultatif, non copie automatique de la forme métier. Son orientation doit être connue ; une fraction f dans [0,1] donne ST_LineInterpolatePoint(axe,f), une abscisse métrique d donne f=d/ST_Length(axe). ST_LineLocatePoint calcule la fraction d’un XY validé ; contrôler écart à l’axe et tolérance métier avant projection. Pas de borne intermédiaire ni table SIRS de repérage importée. Une position relative seule sans axe, origine, sens et unité fiables reste non convertible ; diagnostic et aucune géométrie fabriquée. Conserver digues_reperes et les références hydrographiques des sections AH."}
@@ -718,7 +706,7 @@ erDiagram
     %% RULE {"title": "Géométrie et contraintes de tronçons", "body": "digue_id NOT NULL vers gemapi.digues(id). ck_troncons_type conserve les sept codes de gemapi.types_troncon. ck_troncons_geometry_b4 impose une geometry LINESTRING ou POLYGON valide et non vide pour RISBERME et FRANC_BORD quand valid est vrai. ck_troncons_axe_reperage accepte un axe NULL ou valide, non vide, de longueur positive. ck_troncons_crete_fields CHECK (type_troncon_id <> 'CRETE' OR num_nonnulls(cote_id, position_id, fonction_haut_id, fonction_bas_id, nature_haut_id, nature_bas_id, materiau_haut_id, materiau_bas_id) = 0). Contrôler le SRID source avant transformation. Le tracé est propre au tronçon."}
     %% RULE {"title": "Classe historique hors projection", "body": "StructureAmenagementHydraulique est une classe source non projetée. Inventorier documents, références, observations et fichiers photo. Un constat dont cette structure était la seule cible reste non convertible jusqu’à une décision explicite. Conserver les sources intactes."}
     %% RULE {"title": "Objets liés : périmètre interne", "body": "Retirer les liens vers voirie, réseaux hydrauliques, télécom-énergie et réseaux techniques, familles non projetées. Le lien digue_id vise désormais gemapi.digues, avec correspondance d’UUID explicite à l’import. ck_cible_ouvrage_hydraulique_liee : num_nonnulls(cheminement_id,autre_ouvrage_hydraulique_id,ouvrage_particulier_id,equipement_mesure_id,berge_id,digue_id)=1. Ne pas garder de ligne associative vide après suppression d’une cible. fk_ouvrage_lie_berge (berge_id, berge_id_type) référence gemapi.troncons(id, type_troncon_id), DEFERRABLE INITIALLY DEFERRED. berge_id_type est généré avec la constante BERGE. uq_troncons_type UNIQUE (id, type_troncon_id) garantit la clé référencée."}
-    %% RULE {"title": "Validité et version", "body": "valid et version restent partout où v0.4 les porte. version commence à 1 par défaut et avance à chaque UPDATE, dans la borne 1..9007199254740991. Une écriture sur une des trois associations techniques de désordre avance aussi la version des désordres concernés. Les colonnes valid obligatoires ont false pour défaut. Les autres restent nullables, sans valeur par défaut. valid conditionne notamment ck_troncons_geometry_b4 et les états éditables source. Il ne signifie pas archivé. Ne pas importer de journal ou authentification ni reprendre les triggers d’attribution contacts ; le stamp commun les remplace pour les écritures informatiques."}
+    %% RULE {"title": "Validité et version", "body": "valid et version restent partout où v0.4 les porte. version commence à 1 par défaut et avance à chaque UPDATE, dans la borne 1..9007199254740991. Les colonnes valid obligatoires ont false pour défaut. Les autres restent nullables, sans valeur par défaut. valid conditionne notamment ck_troncons_geometry_b4 et les états éditables source. Il ne signifie pas archivé. Ne pas importer de journal ou authentification ni reprendre les triggers d’attribution contacts ; le stamp commun les remplace pour les écritures informatiques."}
     %% RULE {"title": "Nouvelles familles conservées", "body": "Mobilier, cheminements et végétation gardent exactement un parent parmi site terrestre, tronçon, ouvrage AH, stockage AH et section AH. CHECK (num_nonnulls(site_terrestre_id, troncon_id, ah_ouvrage_id, ah_stockage_id, ah_section_id) = 1). Les cinq FK sont facultatives individuellement et portent ON DELETE RESTRICT. Géométries propres obligatoires 3950 2D valides non vides, Point/LineString/Polygon et Multi*. Désignation et type obligatoires, dates facultatives cohérentes. Les valeurs de référentiels v0.4 sont préservées ; pas de nouvelles spécialisations SIRS ni de nouveaux types voirie. Libelle métier redondant reste supprimé ; nom et intitule historiques conservés."}
     %% VALUE {"table": "referentiel__types_mobilier", "id": "MRE", "code": "mobilier_recreatif", "abrege": "MRE", "libelle": "Mobilier récréatif"}
     %% VALUE {"table": "referentiel__types_mobilier", "id": "PAN", "code": "panneau", "abrege": "PAN", "libelle": "Panneau"}

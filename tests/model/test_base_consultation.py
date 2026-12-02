@@ -1,4 +1,4 @@
-"""Qualification des restitutions HTTP de Base sur une installation v0.7.0 jetable."""
+"""Qualification des restitutions HTTP de Base sur une installation v0.8.0 jetable."""
 import csv
 import io
 import sqlite3
@@ -145,12 +145,11 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
             after = client.post("/api/data/view-query", json=joined).json()["rows"][0]
             self.assertEqual(after["id"], str(digue))
             self.assertNotIn(str(trunk), after["values"][1] or "")
-            # Une association N:N réelle atteint le désordre, puis son observation et sa photo.
+            # La relation directe atteint aussi les observations et photos.
             source, disorder, observation, photo = self.admin.execute("""
-                SELECT l.equipement_mesure_id, d.id, o.id, p.id FROM equipements_mesure__desordres l
-                JOIN desordres d ON d.id=l.desordre_id JOIN observations o ON o.desordre_id=d.id
-                JOIN photos p ON p.observation_id=o.id LIMIT 1""").fetchone()
-            scope = {"heritage_exclusions": {"equipements_mesure": [str(source)]}}
+                SELECT d.troncon_id, d.id, o.id, p.id FROM desordres d JOIN observations o ON o.desordre_id=d.id
+                JOIN photos p ON p.observation_id=o.id WHERE d.troncon_id IS NOT NULL LIMIT 1""").fetchone()
+            scope = {"heritage_exclusions": {"troncons": [str(source)]}}
             for key, identifier in (("desordres", disorder), ("observations", observation), ("photos", photo)):
                 definition = payload(key, (key, "id"), selected_ids=[str(identifier)])
                 self.assertEqual(client.post("/api/data/view-query", json=definition).json()["total"], 1)
@@ -252,8 +251,8 @@ class BaseConsultationTest(DisposableDemo, unittest.TestCase):
             GROUP BY systeme_endiguement_id HAVING count(*)>1 LIMIT 1""").fetchone()
         unrelated = uuid4()
         self.admin.execute("""
-            INSERT INTO desordres(id,designation,geometry)
-            SELECT %s,'Intersection sans relation',ST_PointOnSurface(coalesce(geometry_reperage,geometry))
+            INSERT INTO desordres(id,site_terrestre_id,designation,geometry)
+            SELECT %s,(SELECT id FROM sites_terrestres LIMIT 1),'Intersection sans relation',ST_PointOnSurface(coalesce(geometry_reperage,geometry))
             FROM troncons WHERE digue_id=ANY(%s) AND coalesce(geometry_reperage,geometry) IS NOT NULL LIMIT 1""", (unrelated,digues))
         self.addCleanup(self.admin.execute,"DELETE FROM desordres WHERE id=%s",(unrelated,))
         self.assertTrue(self.admin.execute("SELECT geometry IS NOT NULL FROM desordres WHERE id=%s",(unrelated,)).fetchone()[0])

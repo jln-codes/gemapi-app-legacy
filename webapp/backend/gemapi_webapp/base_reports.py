@@ -5,7 +5,7 @@ from gemapi.reports.disorder_sheet import DisorderMapContext, DisorderPhoto, bui
 from gemapi.reports.map import render_map_image
 from gemapi.reports.pdf import render_disorder_sheet_pdf
 
-from .map_reads import FAMILIES, LINKS, PARENTS, fail
+from .map_reads import FAMILIES, PARENTS, fail
 from .map_routes import photo_content
 
 SCOPES = {"systemes": ("systemes-endiguement", "systeme_id"), "digues": ("digues", "digue_id"),
@@ -31,9 +31,6 @@ def catalog(db, family, identifier):
         if parent in subjects:
             reason = "Rattachement direct" if parent == family else "Rattachement par un descendant"
             predicates.append(f"SELECT id, '{reason}' AS lien FROM {db.schema}.desordres WHERE {fk} IN (SELECT id FROM s_{parent})")
-    for table, fk, obj, other, target in LINKS:
-        if target == "desordres" and obj in subjects:
-            predicates.append(f"SELECT {other} AS id, 'Association explicite' AS lien FROM {db.schema}.{table} WHERE {fk} IN (SELECT id FROM s_{obj})")
     ctes = ", ".join(f"s_{key} AS ({query})" for key, query in subjects.items())
     items = db.rows(f"""WITH {ctes}, links AS ({' UNION ALL '.join(predicates)})
         SELECT d.id,d.designation,array_agg(DISTINCT lien ORDER BY lien) AS chemins

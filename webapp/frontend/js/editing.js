@@ -1,4 +1,4 @@
-/* Adaptateur des formulaires v0.7.0. La session et les contrôles SQL restent au serveur. */
+/* Adaptateur des formulaires v0.8.0. La session et les contrôles SQL restent au serveur. */
 (() => {
   "use strict";
   let identity, lifetime, owner;

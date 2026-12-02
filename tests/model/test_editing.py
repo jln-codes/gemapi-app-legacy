@@ -147,22 +147,12 @@ class EditingTest(DisposableDemo, unittest.TestCase):
                         result = self.save(c, key, fields)
                         self.assertEqual(result["champs"][col], fields[col])
                 self.save(c, key, values, expect=422)
-            state = self.save(
-                c,
-                "desordres",
-                {"designation": "Sans géométrie"},
-                associations={
-                    k: [self.identifier(k)]
-                    for k in ("equipements_mesure", "ouvrages_hydrauliques", "ouvrages_particuliers")
-                },
-            )
+            self.save(c, "desordres", {"designation": "Sans parent"}, expect=422)
+            state = self.save(c, "desordres", {"equipement_mesure_id": self.identifier("equipements_mesure")})
             self.assertIsNone(state["champs"]["geometry"])
-            self.assertEqual(sum(map(len, state["associations"].values())), 3)
-            state = self.save(
-                c, "desordres", {"date_fin": "2026-10-01"}, state, associations={"ouvrages_particuliers": []}
-            )
-            self.assertEqual(state["champs"]["date_fin"], "2026-10-01")
-            self.assertEqual(len(state["associations"]["ouvrages_particuliers"]), 0)
+            target = self.identifier("ouvrages_particuliers")
+            state = self.save(c, "desordres", {"equipement_mesure_id": None, "ouvrage_particulier_id": target}, state)
+            self.assertEqual(state["champs"]["ouvrage_particulier_id"], target)
             self.save(
                 c,
                 "digues",

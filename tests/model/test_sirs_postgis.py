@@ -45,7 +45,7 @@ MULTI = "SRID=3950;MULTIPOINT((1 1),(2 2))"
 
 
 def projection():
-    text = (MODEL / "schema_v0.7.0.mmd").read_text()
+    text = (MODEL / "schema_v0.8.0.mmd").read_text()
     aliases = dict(re.findall(r'(\w+)\["([\w.]+)"\]', text))
     columns = {}
     for alias, body in re.findall(r'(\w+)\["[\w.]+"\] \{(.*?)\n    }', text, re.S):
@@ -109,7 +109,7 @@ def fixtures(c):
     ids["ouvrage_particulier_id"] = insert(c, "gemapi.ouvrages_particuliers", troncon_id=ids["troncon_id"])
     c.execute("SELECT id FROM gemapi.types_equipement_mesure ORDER BY id LIMIT 1")
     ids["equipement_mesure_id"] = insert(c, "gemapi.equipements_mesure", type_id=c.fetchone()[0])
-    ids["desordre_id"] = insert(c, "gemapi.desordres", designation="Fissure")
+    ids["desordre_id"] = insert(c, "gemapi.desordres", designation="Fissure", troncon_id=ids["troncon_id"])
     return ids
 
 
@@ -222,13 +222,13 @@ class Qualification:
                                  "AND tablename='digues' AND indexdef LIKE '%(systeme_endiguement_id)')"))
 
     def test_catalogue(self):
-        self.assertEqual(hashlib.sha256((MODEL / "schema_v0.7.0.mmd").read_bytes()).hexdigest(),
-                         "0505002166c7f889f2d66ad9e5b7c7d42fc5aeddcea089b6b5e22c1289b3c3ab")
+        self.assertEqual(hashlib.sha256((MODEL / "schema_v0.8.0.mmd").read_bytes()).hexdigest(),
+                         "006a733a74cc416363eef5c6709e2c2d6589e7b9c785f69027fe21c87451a867")
         tables, cols, fks, seeds = projection()
         self.assertEqual((len(tables), len(cols), len(fks), len(seeds), sum(map(len, seeds.values()))),
-                         (49, 444, 110, 22, 298))
+                         (46, 441, 107, 22, 298))
         associations = {t for t in tables if "__" in t}
-        self.assertEqual((len(associations), len(tables - seeds.keys() - associations)), (4, 23))
+        self.assertEqual((len(associations), len(tables - seeds.keys() - associations)), (1, 23))
         self.assertEqual(self.one("""SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
               WHERE n.nspname IN ('public','milieux','referentiel') AND c.relname=ANY(%s)""",
               ([t.split(".")[1] for t in tables],)), 0)
@@ -281,7 +281,7 @@ class Qualification:
             WHERE n.nspname||'.'||t.relname=ANY(%s) AND co.contype IN ('p','u','f')""", (list(tables),))
         got = {(t,tuple(cs),p,tuple(ps)) for t,k,cs,p,ps,*_ in constraints if k=="f"}
         self.assertEqual(got, fks)
-        self.assertEqual(sum(row[1]=="f" for row in constraints),110)
+        self.assertEqual(sum(row[1]=="f" for row in constraints),107)
         self.assertEqual({(t,tuple(cs)) for t,k,cs,*_ in constraints if k=="p"},
                          {(t,tuple(cs)) for t,cs in pk.items()})
         uk.update({("gemapi.troncons", ("id","type_troncon_id")),
@@ -336,7 +336,7 @@ class Qualification:
         self.c.execute("SET ROLE test_consultation")
         self.c.execute(MODEL_STRUCTURE, (other,))
         fingerprint, readable = self.c.fetchone()
-        print("Structure v0.7.0", fingerprint, flush=True)
+        print("Structure v0.8.0", fingerprint, flush=True)
         self.assertTrue(readable)
         prepare_model(self.c, other)
         self.assertEqual(self.one("SELECT count(*) FROM sites_terrestres"), 1)
@@ -444,10 +444,10 @@ class Qualification:
                    geometry_reperage="SRID=3950;LINESTRING EMPTY")
 
     def test_desordres_observations_photos(self):
-        direct = ["digue_id", *PARENTS, *FAMILIES]
+        direct = ["digue_id", "equipement_mesure_id", "ouvrage_hydraulique_id", "ouvrage_particulier_id", *PARENTS, *FAMILIES]
         obs = ["desordre_id", "equipement_mesure_id", "ouvrage_particulier_id", "ouvrage_hydraulique_id",
                *PARENTS, *FAMILIES]
-        self.assertEqual((len(direct), len(obs)), (9, 12))
+        self.assertEqual((len(direct), len(obs)), (12, 12))
         for target in direct:
             insert(self.c, "gemapi.desordres", **{target:self.ids[target]})
         for a,b in itertools.combinations(direct, 2):
@@ -468,13 +468,10 @@ class Qualification:
         self.c.execute("UPDATE gemapi.desordres SET date_fin='2026-03-01' WHERE id=%s",(disorder,))
         self.assertEqual(self.one("""SELECT p.id FROM gemapi.photos p JOIN gemapi.observations o ON o.id=p.observation_id
               JOIN gemapi.desordres d ON d.id=o.desordre_id WHERE d.id=%s AND d.date_fin IS NOT NULL""",(disorder,)),photo)
-        other = insert(self.c,"gemapi.desordres",designation="Actif")
+        with self.rejected("23514", "ck_desordre_cible_directe"):
+            insert(self.c,"gemapi.desordres",designation="Sans parent")
+        other = insert(self.c,"gemapi.desordres",designation="Actif",equipement_mesure_id=self.ids["equipement_mesure_id"])
         self.assertTrue(self.one("SELECT date_fin IS NULL FROM gemapi.desordres WHERE id=%s",(other,)))
-        self.c.execute("INSERT INTO gemapi.equipements_mesure__desordres VALUES (%s,%s)",
-                       (self.ids["equipement_mesure_id"],disorder))
-        self.c.execute("UPDATE gemapi.equipements_mesure__desordres SET desordre_id=%s WHERE desordre_id=%s",(other,disorder))
-        self.assertEqual(self.one("SELECT version FROM gemapi.desordres WHERE id=%s",(disorder,)),4)
-        self.assertEqual(self.one("SELECT version FROM gemapi.desordres WHERE id=%s",(other,)),2)
         with self.rejected("23514"):
             insert(self.c,"gemapi.desordres",version=9007199254740992)
         with self.rejected("23514"):

@@ -78,9 +78,6 @@ def prepare(db, family, identifier):
             if field["reference"]:
                 key = field["name"]
                 prepare_options(key, [state["champs"].get(key)] if name == family else ())
-        if name == "desordres":
-            for target in editing.DISORDER_LINKS:
-                prepare_options("liens_" + target, state["associations"].get(target, ()))
         if name == "ouvrages_hydrauliques":
             for field in editing.OBJECT_LINKS:
                 prepare_options(
@@ -127,9 +124,6 @@ def check_references(db, family, body):
             expected[field["name"]] = (field["reference"], [str(target)])
     if body.repere:
         expected["repere.riviere_id"] = ("cours_eau", [str(body.repere.riviere_id)])
-    for kind, ids in (body.associations or {}).items():
-        if family == "desordres" and kind in editing.DISORDER_LINKS and ids:
-            expected["liens_" + kind] = (kind, [str(x) for x in ids])
     for change in body.liens or ():
         if (
             family == "ouvrages_hydrauliques"

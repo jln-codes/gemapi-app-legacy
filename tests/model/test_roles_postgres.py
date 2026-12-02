@@ -11,7 +11,6 @@ PROFILES = {'roles_reader': 'milieux_consultation',
 PATRIMONY = {'systemes', 'ah', 'ah_stockage', 'ah_ouvrage', 'ah_sections', 'cours_eau',
              'digues', 'digues_reperes', 'sites_terrestres', 'troncons', 'mobilier', 'cheminements', 'vegetation',
              'ouvrages_particuliers', 'equipements_mesure', 'ouvrages_hydrauliques', 'desordres', 'observations', 'photos',
-             'equipements_mesure__desordres', 'ouvrages_hydrauliques__desordres', 'ouvrages_particuliers__desordres',
              'ouvrages_hydrauliques__objets_lies'}
 
 
@@ -57,7 +56,7 @@ def main():
                 return psycopg2.connect(host='127.0.0.1', port=port, dbname=database, user=user)
             with connect() as db, db.cursor() as c:
                 c.execute(f'CREATE SCHEMA IF NOT EXISTS {extension}; CREATE EXTENSION postgis WITH SCHEMA {extension}')
-                c.execute((ROOT/'model/schema_v0.7.0.sql').read_text())
+                c.execute((ROOT/'model/schema_v0.8.0.sql').read_text())
                 c.execute((ROOT/'model/roles.sql').read_text())
                 c.execute((ROOT/'model/roles.sql').read_text())
                 for login, group in PROFILES.items():

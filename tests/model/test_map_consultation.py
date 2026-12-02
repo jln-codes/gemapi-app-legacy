@@ -417,7 +417,7 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
     def test_recent_urgency_and_archives(self):
         id = uuid4()
         self.admin.execute(
-            "INSERT INTO desordres(id,designation,geometry,date_fin) VALUES (%s,'Témoin',ST_SetSRID(ST_MakePoint(810000,6400000),2154),current_date)",
+            "INSERT INTO desordres(id,digue_id,designation,geometry,date_fin) VALUES (%s,(SELECT id FROM digues LIMIT 1),'Témoin',ST_SetSRID(ST_MakePoint(810000,6400000),2154),current_date)",
             (id,),
         )
         try:

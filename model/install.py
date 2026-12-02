@@ -1,4 +1,4 @@
-"""Maintenance explicite de la livraison v0.7.0. Python standard et psql 16+."""
+"""Maintenance explicite de la livraison v0.8.0. Python standard et psql 16+."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -10,8 +10,8 @@ MODEL = Path(__file__).resolve().parent
 sys.path.insert(0, str(MODEL.parent))
 from gemapi.crs import qualified_business_crs
 
-DDL = MODEL / "schema_v0.7.0.sql"
-DDL_HASH = "199439b3916a3a64e0ff44358b16fa0c22df11d2788c3c4c7bbfc2729c9f1079"
+DDL = MODEL / "schema_v0.8.0.sql"
+DDL_HASH = "6342e2f6fc57cba262332153b7f1fdaa28b8b1525f7300dcc7cd37129f1911e1"
 PROFILES = ("milieux_consultation", "milieux_prestations", "milieux_patrimoine")
 # Lexèmes de la livraison figée. Les corps de fonctions sont parcourus séparément.
 TOKEN = re.compile(r"""--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|"(?:""|[^"])*"|(?P<tag>\$(?:[A-Za-z_]\w*)?\$)(?P<body>.*?)(?P=tag)|[A-Za-z_]\w*""", re.S)
@@ -76,7 +76,7 @@ def install(schema, srid=2154):
     srid = qualified_business_crs(srid).srid
     original = DDL.read_bytes()
     if hashlib.sha256(original).hexdigest() != DDL_HASH:
-        raise ValueError("La source v0.7.0 a changé, vérifier la transformation")
+        raise ValueError("La source v0.8.0 a changé, vérifier la transformation")
     # Le préambule donneur gère la base entière. Il est remplacé par les contrôles
     # circonscrits à la destination. Les deux search_path proviennent du même contrôle.
     body = original.decode().split("CREATE TABLE ", 1)[1].removesuffix("COMMIT;\n")

@@ -89,13 +89,14 @@ def verify_http(db, srid, controls, folder):
         assert api.get("/api/base-summary").json()["crs"]["srid"] == srid
         owner = api.get("/api/terrain/identite").json()
         assert owner["srid"] == srid
+        parent = str(db.execute("INSERT INTO ouvrages_particuliers(designation) VALUES ('Parent de recette') RETURNING id").fetchone()[0])
         expected_xy = {}
         for control in controls:
             lon, lat = control["lonlat"]
             x, y = control["xy"]
             body = {
                 "champs": {
-                    "designation": "Contrôle analytique",
+                    "designation": "Contrôle analytique", "ouvrage_particulier_id": parent,
                     "geometry": {"type": "Point", "coordinates": [lon, lat]},
                 }
             }
@@ -149,7 +150,7 @@ def verify_http(db, srid, controls, folder):
         if srid == 3950:
             components.append(2154)
         incompatible = hashlib.sha256(json.dumps(components).encode()).hexdigest()
-        body = {"creation_id": str(uuid4()), "champs": {"designation": "Replay"}}
+        body = {"creation_id": str(uuid4()), "champs": {"designation": "Replay", "ouvrage_particulier_id": parent}}
         refused = api.post("/api/desordres", json=body, headers={"X-Gemapi-Terrain": incompatible})
         assert refused.status_code == 409
         assert (
@@ -236,14 +237,14 @@ def verify_sql(db, srid):
     ]:
         assert (
             db.execute(
-                "INSERT INTO desordres(geometry) VALUES (ST_GeomFromText(%s,%s)) "
+                "INSERT INTO desordres(geometry,ah_section_id) SELECT ST_GeomFromText(%s,%s),id FROM ah_sections LIMIT 1 "
                 "RETURNING ST_Area(geometry)",
                 (wkt, srid),
             ).fetchone()[0]
             == area
         )
     try:
-        db.execute("INSERT INTO desordres(geometry) VALUES ('SRID=4326;POINT(3 47)')")
+        db.execute("INSERT INTO desordres(geometry,ah_section_id) SELECT 'SRID=4326;POINT(3 47)',id FROM ah_sections LIMIT 1")
     except psycopg.DataError:
         pass
     except psycopg.InternalError as exc:

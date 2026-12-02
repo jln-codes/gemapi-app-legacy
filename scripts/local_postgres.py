@@ -84,7 +84,7 @@ def persist(path, data, *, mode=0o600, staging=None):
 
 def docker_environment(root):
     managed = set(re.findall(r"(?m)^([A-Z][A-Z_0-9]+)=", (root / ".env.example").read_text()))
-    return {k: v for k, v in os.environ.items() if k not in managed
+    return {k: v for k, v in os.environ.items() if k not in managed and k != "GEMAPI_TLS_PROJECT"
             and not k.startswith(("COMPOSE_", "PG", "AUTH_", "DATABASE_", "GEMAPI_PG_", "GEMAPI_DISTRIBUTION_"))}
 
 

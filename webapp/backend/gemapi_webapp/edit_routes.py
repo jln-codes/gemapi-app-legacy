@@ -40,7 +40,6 @@ class FirstReference(BaseModel):
 class Changes(BaseModel):
     model_config = ConfigDict(extra="forbid")
     champs: dict = Field(max_length=64)
-    associations: dict[str, list[UUID]] | None = None
     liens: list[LinkChange] | None = Field(default=None, max_length=200)
     repere: FirstReference | None = None
     creation_id: UUID | None = None
@@ -191,15 +190,12 @@ def register_edit_routes(app, auth):
                 if not river and identifier:
                     river = editing.snapshot(db, key, identifier, lock=True)["champs"][column]
                 editing.verify_river(db, river, body.signature)
-            if body.associations and any(len(items) > 500 for items in body.associations.values()):
-                fail(422, "Sélection d’associations trop grande.")
             return editing.save(
                 db,
                 key,
                 identifier,
                 body.champs,
                 request.headers.get("if-match"),
-                associations=body.associations,
                 repere=body.repere.model_dump() if body.repere else None,
                 liens=body.liens,
                 creation_id=body.creation_id,

@@ -35,7 +35,7 @@ def main(live=False):
         else:
             raise RuntimeError('PostGIS jetable indisponible')
         sql(container, 'CREATE EXTENSION IF NOT EXISTS postgis;')
-        sql(container, (ROOT / 'model/schema_v0.7.0.sql').read_text(encoding='utf-8'))
+        sql(container, (ROOT / 'model/schema_v0.8.0.sql').read_text(encoding='utf-8'))
         print('Schéma canonique installé dans PostGIS jetable', flush=True)
         sql(container, f"""
 INSERT INTO gemapi.prestataires(id,nom) VALUES ('{uid(2)}','Veolia');

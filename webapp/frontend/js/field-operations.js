@@ -1,4 +1,4 @@
-/* Adaptation au registre v0.7.0 du cycle préparation, intention, revendication et confirmation. */
+/* Adaptation au registre v0.8.0 du cycle préparation, intention, revendication et confirmation. */
 (() => {
   "use strict";
   const entity = (family, id) => family + "/" + id;
@@ -87,8 +87,6 @@
         data.forms.digues_reperes,
         "riviere_id",
       );
-    for (const [family, values] of Object.entries(extra.associations || {}))
-      for (const id of values) reference("liens_" + family, family, id);
     for (const link of extra.liens || [])
       if (link.action === "ajouter") reference("lien_" + link.champ, null, link.cible);
     const ids = new Set();
@@ -111,7 +109,6 @@
       id,
       revision: localRevision(op.op),
       champs: { ...old?.champs, ...fields },
-      associations: { ...old?.associations, ...extra.associations },
       objets_lies: [...(old?.objets_lies || [])],
     };
     for (const change of extra.liens || []) {

@@ -9,7 +9,7 @@ from tempfile import NamedTemporaryFile
 # Valeurs neutres acceptées avant la première installation. Une destination,
 # une identité ou un secret déjà attribués ne sont jamais repris d'un autre site.
 INITIAL = {
-    "COMPOSE_FILE": "", "COMPOSE_PROJECT_NAME": "", "GEMAPI_PG_SOCKET": "",
+    "COMPOSE_FILE": "", "COMPOSE_PROJECT_NAME": "", "GEMAPI_PG_SOCKET": "", "GEMAPI_TLS_PROJECT": "",
     "GEMAPI_PORT": "8080", "AUTH_ORIGIN": "", "DATABASE_URL": "",
     "DATABASE_SCHEMA": "gemapi", "AUTH_READER_GROUP": "milieux_consultation",
     "AUTH_DEPLOYMENT": "", "AUTH_DEMO_PREFILL": "0", "AUTH_DEMO_LOGIN": "",

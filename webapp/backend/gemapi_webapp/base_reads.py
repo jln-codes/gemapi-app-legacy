@@ -1,4 +1,4 @@
-"""Constructeur de Vues v0.7.0. Une identité SQL par ligne, même en présence de N:N."""
+"""Constructeur de Vues v0.8.0. Une identité SQL par ligne, même en présence de N:N."""
 
 from collections import defaultdict
 from typing import Literal
@@ -253,11 +253,4 @@ def trunk_paths(db, root, identifier, depth=0):
         if paths:
             edges.append(f"SELECT path.id FROM {db.schema}.{root} {alias} CROSS JOIN LATERAL (" +
                          " UNION ALL ".join(paths) + f") path WHERE {alias}.id={identifier}")
-    if root == "desordres":
-        for relation, fk, parent, other, target in LINKS:
-            if target != root:
-                continue
-            edges.append(f"SELECT obj.troncon_id AS id FROM {db.schema}.{relation} link "
-                         f"JOIN {db.schema}.{parent} obj ON obj.id=link.{fk} "
-                         f"WHERE link.{other}={identifier} AND obj.troncon_id IS NOT NULL")
     return edges

@@ -284,11 +284,12 @@ test("GPS de terrain simulé, réauthentification et reprise sur un écran étro
   });
   await login(page, "gestion");
   await expect(page.locator("#toggle-create-menu")).toBeEnabled();
-  const base = await page.evaluate(() =>
+  const base = await page.evaluate(async () =>
     GemapiEditing.mutation(
       "desordres",
       null,
-      { designation: "Désordre initial GPS" },
+      { designation: "Désordre initial GPS", ouvrage_particulier_id:
+        (await GemapiEditing.send("/api/edition/desordres/options/ouvrage_particulier_id")).items[0].id },
       { creation_id: crypto.randomUUID() },
     ),
   );
