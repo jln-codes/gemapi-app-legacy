@@ -1061,6 +1061,7 @@ button.header-action:focus-visible {
 }
 
 .legend-external-group {
+  gap: 0;
   border-top: 1px solid var(--app-separator);
   padding-top: 0.55rem;
 }
@@ -1069,8 +1070,16 @@ button.header-action:focus-visible {
   display: none;
 }
 
-.legend-live-external-group { display: grid; gap: 0.45rem; }
+.legend-live-external-group { display: grid; }
 .legend-live-external-group[hidden] { display: none; }
+
+.legend-external-group label:has(> input[type="checkbox"]) {
+  display: grid;
+  grid-template-columns: auto 1.4rem 1fr;
+}
+.legend-external-group label > i { justify-self: center; }
+.legend-external-group [role="status"] { margin: 0; }
+.legend-external-group [role="status"]:empty { display: none; }
 
 .legend input {
   margin: 0;

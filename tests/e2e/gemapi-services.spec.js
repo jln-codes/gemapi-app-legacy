@@ -42,6 +42,18 @@ test("services sur demande, changement d’échéance, popup et effacement à la
   await expect(page.locator("#toggle-heritage")).toBeEnabled({timeout:30000});
   await page.locator("#toggle-map-legend").click();
   const rain=page.locator('[data-layer-toggle="precipitations"]'), hydro=page.locator('[data-layer-toggle="vigicrues"]');
+  await expect(rain).toHaveAccessibleName("Prévisions Météo-France");
+  await expect(hydro).toHaveAccessibleName("Stations Hub'Eau");
+  await expect(page.locator("#lidar-toggle")).toHaveAccessibleName("LiDAR HD 2026");
+  await expect(page.locator('.legend-external-group [role="status"]:empty:visible')).toHaveCount(0);
+  const spacing = await page.evaluate(() => {
+    const top = selector => document.querySelector(selector).getBoundingClientRect().top;
+    const hydro = top('[data-layer-toggle="vigicrues"]'), rain = top('[data-layer-toggle="precipitations"]');
+    return [rain-hydro, top("#lidar-toggle")-rain,
+      top('[data-map-layer="equipements_mesure"]')-top('[data-map-layer="ouvrages_particuliers"]')];
+  });
+  expect(spacing[2]).toBeGreaterThan(0);
+  for (const step of spacing.slice(0,2)) expect(Math.abs(step-spacing[2])).toBeLessThan(2);
   await expect(rain).toBeVisible();
   expect(calls).toEqual([]);
   await rain.check();
