@@ -208,3 +208,13 @@ dialog.interface-settings::backdrop { background: rgb(13 20 16 / 35%); }
 .interface-preferences { display: grid; gap: .65rem; }
 .interface-preferences label { display: flex; align-items: center; gap: .5rem; }
 .interface-preferences [role="status"]:empty { display: none; }
+
+#map-settings-host .pwa-settings-form { gap: .65rem; padding-block: .25rem; }
+#map-settings-host section {
+  grid-template-columns: minmax(0, 1fr) 5rem;
+  align-items: center;
+  gap: .45rem .75rem;
+}
+#map-settings-host :is(h2, .pwa-settings-checkbox) { grid-column: 1 / -1; }
+#map-settings-host input[type="number"] { box-sizing: border-box; text-align: right; }
+#pwa-settings-message:empty { display: none; }

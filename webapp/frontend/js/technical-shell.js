@@ -121,7 +121,7 @@
         },
       }));
       applyPositionSettings();
-      message.textContent = "Paramètres enregistrés sur cet appareil.";
+      form.closest("dialog").close();
     } catch { message.textContent = "Enregistrement local impossible."; }
   });
   form.querySelector("#reset-pwa-settings").addEventListener("click", () => {

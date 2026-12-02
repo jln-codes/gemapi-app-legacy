@@ -161,6 +161,7 @@ ${technical ? "" : `
             </select>
           </label>
           <span id="url-content-status" role="status"></span>
+          ${interfaceType === "map" ? '<div class="editor-actions"><button type="button" id="save-map-preferences">Enregistrer</button></div>' : ''}
         </div>
         ${interfaceType === "map" ? '<div id="map-settings-host"></div>' : ''}
       </dialog>`;
@@ -191,6 +192,14 @@ ${technical ? "" : `
     sync.addEventListener("change", () => {
       HeritageSelectionSync.writePreference(sync.checked);
       onSelectionChange(sync.checked);
+    });
+    document.querySelector("#save-map-preferences")?.addEventListener("click", () => {
+      try {
+        localStorage.setItem(HeritageSelectionSync.PREFERENCE_KEY, String(sync.checked));
+        localStorage.setItem(tabKey, String(newTab.checked));
+        if (urlKey()) localStorage.setItem(urlKey(), urlMode.value);
+        document.querySelector("#interface-settings").close();
+      } catch { status.textContent = "Stockage local indisponible."; }
     });
     newTab.addEventListener("change", () => save(tabKey, String(newTab.checked)));
     urlMode.addEventListener("change", () => { save(urlKey(),urlMode.value); onUrlChange(); });
@@ -421,8 +430,12 @@ ${technical ? "" : `
         brand.title = "gemapi.app";
       }
       interInterfacePreferences.forEach((item) => {
-        item.hidden = !current.canUseInterInterfacePreferences;
+        item.hidden = interfaceType === "map" ? standalone : !current.canUseInterInterfacePreferences;
       });
+      if (interfaceType === "map") {
+        dialog.querySelector(".interface-preferences").hidden = standalone;
+        dialog.querySelector("#map-settings-host").hidden = !standalone;
+      }
       desktopTools.forEach((item) => { item.hidden = !current.canUseDesktopMapTools; });
       externalMapLayers.forEach((item) => { item.hidden = !current.canShowExternalMapLayers; });
       fieldTools.forEach((item) => { item.hidden = !current.canUseFieldMapTools; });
