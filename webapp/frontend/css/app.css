@@ -4804,7 +4804,6 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 #map-results:empty { display: none; }
 #legend-business-layers details { display: block; }
 :is(#legend-business-layers, #legend-territories) summary { cursor: pointer; font-weight: 650; }
-#legend-business-layers .prestation-status-key { display: block; padding-left: 1.3rem; }
 
 #legend-territories [data-terr-layer] { margin: 0.4rem 0; }
 
