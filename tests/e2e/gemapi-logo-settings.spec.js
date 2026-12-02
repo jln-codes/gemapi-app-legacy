@@ -29,14 +29,16 @@ async function header(page) {
         const b=rect(s); return [b.x,b.y,b.width,b.height];
       }), width:document.documentElement.clientWidth, pageWidth:document.documentElement.scrollWidth};
   });
-  expect(metrics.frame[1] - metrics.frame[0]).toBe(metrics.height);
-  expect(metrics.textButtons.length).toBeGreaterThan(0);
+  if (metrics.logo[0]) {
+    expect(metrics.frame[1] - metrics.frame[0]).toBe(metrics.height);
   for (const edges of metrics.textButtons) expect(edges).toEqual(metrics.frame);
   for (let i=0;i<2;i++) expect(Math.abs(metrics.frame[i] - metrics.ink[i])).toBeLessThan(.02);
   expect(metrics.logo[0]/metrics.logo[1]).toBeCloseTo(3,2);
   expect(Math.abs(metrics.logoTop-metrics.gearTop)).toBeLessThan(1);
+  }
+  expect(metrics.textButtons.length).toBeGreaterThan(0);
   for (const [,y,w,h] of metrics.actions) {
-    expect(y).toBe(metrics.gearTop); expect(w).toBe(metrics.height); expect(h).toBe(metrics.height);
+    expect(y).toBe(metrics.gearTop); expect(w).toBe(await page.evaluate(() => matchMedia("(pointer:coarse)").matches ? 44 : 36)); expect(h).toBe(metrics.height);
   }
   expect(metrics.actions[0][0]).toBeLessThan(metrics.actions[1][0]);
   expect(metrics.actions[1][0]).toBeLessThan(metrics.actions[2][0]);
@@ -102,7 +104,7 @@ test("logo, alignement, modales et persistance entre Carte et Base", async ({pag
   await expect(brand).toHaveAttribute("href","/base");
 });
 
-test("PWA terrain, préférences GPS et Waze, logo visible et inactif", async ({page,context}) => {
+test("PWA terrain, préférences GPS et Waze, cartouche masqué", async ({page,context}) => {
   await page.setViewportSize({width:390,height:844});
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({latitude:45.6,longitude:4.7,accuracy:8});
@@ -118,8 +120,7 @@ test("PWA terrain, préférences GPS et Waze, logo visible et inactif", async ({
   await enterSession(page);
   await header(page);
   const brand=page.locator(".app-brand");
-  await expect(brand).toBeVisible();await expect(brand).toHaveAttribute("aria-disabled","true");
-  await brand.click({force:true});expect(context.pages()).toHaveLength(1);
+  await expect(brand).toBeHidden();
   await expect(page).toHaveURL(/\/carte$/);
   const gear=page.locator("#open-interface-settings");
   await gear.click();
