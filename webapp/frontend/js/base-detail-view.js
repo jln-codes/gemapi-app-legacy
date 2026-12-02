@@ -2,10 +2,11 @@
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
   const api = factory(common ? require("./base-detail-registry.js") : root.BaseDetailRegistry,
-    common ? require("./base-detail-repository.js") : root.BaseDetailRepository);
+    common ? require("./base-detail-repository.js") : root.BaseDetailRepository,
+    common ? require("./display-date.js") : root.DisplayDate);
   if (common) module.exports = api;
   root.BaseDetailView = api;
-})(globalThis, function (Registry, Repository) {
+})(globalThis, function (Registry, Repository, DisplayDate) {
   "use strict";
   const states = { notLoaded: "Non chargé", unset: "Non renseigné", empty: "Vide", unresolved: "Valeur non résolue", error: "Indisponible" };
   const longText = /^(commentaire|description|evolution|suite|photo_[12]_commentaire)$/;
@@ -28,7 +29,7 @@
     if (result.state !== "value") return states[result.state] || "Non renseigné";
     let value = result.value;
     if (spec.format === "boolean") value = value ? "Oui" : "Non";
-    else if (spec.format === "date" && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) value = String(value).split("-").reverse().join("/");
+    else if (spec.format === "date" || DisplayDate.isField(spec.key)) value = DisplayDate.format(value);
     else if (spec.format === "number" && /^[+-]?\d+(\.\d+)?$/.test(String(value))) {
       // Format decimal strings without an IEEE-754 round trip (PR/numeric).
       const [integer, decimal] = String(value).split(".");
@@ -80,8 +81,8 @@
     followupActions.append(observationsToggle, createObservation); followup.append(followupTitle, followupActions, observationList);
     scroll.append(grid, extensions, followup);
     const editorHost = node("div", "base-detail__editor-host"); editorHost.hidden = true;
+    const object = inlineEditing ? node("div", "base-detail__object") : null;
     if (inlineEditing) {
-      const object = node("div", "base-detail__object");
       object.append(primary, editorHost, extensions);
       context.classList.add("base-detail__children");
       grid.classList.add("base-detail__object-layout");
@@ -90,7 +91,7 @@
       panel.replaceChildren(header, status, error, scroll);
     } else panel.replaceChildren(header, status, error, scroll, editorHost);
     const slots = new Map(), properties = new Map();
-    let contextualSubtitle = "Consultation";
+    let contextualSubtitle = "Consultation", childEditor = false;
     function section(key, titleText, parent = extensions, collapsed = false) {
       const element = node(collapsed ? "details" : "section", "base-detail__section");
       element.dataset.section = key; element.dataset.tronconSection = key === "technical" ? "diagnostics" : key;
@@ -122,8 +123,9 @@
     }
     function render(detail) {
       primary.replaceChildren(); context.replaceChildren(); extensions.replaceChildren();
-      if (inlineEditing) context.hidden = !(detail.definition.hasChildren ?? (detail.definition.observationParent ||
-        detail.resource === "observations" || detail.links?.items.some(row => row.liens.includes("Enfant direct"))));
+      if (inlineEditing) context.hidden = detail.resource !== "photos" && !(detail.definition.hasChildren ??
+        (detail.definition.observationParent || detail.resource === "observations" ||
+          detail.links?.items.some(row => row.liens.includes("Enfant direct"))));
       slots.clear(); properties.clear();
       const fields = detail.fields || Registry.fields(detail.resource, detail.values);
       for (const group of detail.definition.sections) {
@@ -156,11 +158,21 @@
       if (!slots.has(key)) slots.set(key, section(key, titleText, parent || extensions, collapsed));
       return slots.get(key);
     }
-    function sync({ loading = false, editing = false, pending = false, canEdit = false, canCreate = false, canMap = false } = {}) {
+    function sync({ loading = false, editing = false, pending = false, canEdit = false, canCreate = false, canMap = false,
+      hasDetail = false, parentContext = null } = {}) {
+      const creatingChild = inlineEditing && editing && parentContext !== null;
+      if (creatingChild !== childEditor) {
+        childEditor = creatingChild;
+        if (creatingChild) scroll.append(editorHost);
+        else object.insertBefore(editorHost, extensions);
+        grid.hidden = creatingChild || !hasDetail;
+      }
       panel.setAttribute("aria-busy", String(loading || pending));
       panel.dataset.mode = editing ? "edit" : "read";
       header.hidden = editing && !inlineEditing;
-      subtitle.textContent = loading ? "Chargement…" : editing ? "Édition" : contextualSubtitle;
+      actions.hidden = creatingChild;
+      subtitle.textContent = creatingChild ? ["Contexte parental", parentContext].filter(Boolean).join(" · ")
+        : loading ? "Chargement…" : editing ? "Édition" : contextualSubtitle;
       back.disabled = close.disabled = pending; map.disabled = pending || loading || editing;
       map.hidden = !canMap; edit.hidden = !canEdit || editing && !inlineEditing; edit.disabled = loading || pending || editing;
       createObservation.hidden = !canCreate;

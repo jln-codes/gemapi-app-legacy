@@ -26,7 +26,7 @@
   }
 
   function dirty(current) {
-    return current.observation && current.controls &&
+    return can("business.update") && current.observation && current.controls &&
       (current.conflict || Object.keys(root.ObservationForm.changes(current.controls, current.observation)).length > 0);
   }
 
@@ -46,17 +46,25 @@
       [f[0],await root.ReferenceData.load(f[4],current.fetchJson)])));
     if (!sameContext(current) || current.sequence !== sequence || dirty(current)) return false;
     const descriptor=root.ObservationForm.composition(observation); descriptor.children=["photos"];
+    const editable = can("business.update");
+    if (!editable) {
+      const date = Object.values(descriptor.fields).flat().find(field => field.name === "date");
+      date.kind = "output";
+      if (Object.hasOwn(observation, "valid")) descriptor.fields.technical = [
+        {name:"valid",label:"Validée",kind:"output",value:root.EntityFormView.validationValue(observation.valid)},
+      ];
+    }
     formView=root.EntityFormView.create({root,document,descriptor,id:"observation-modal",
       onSubmit:submit,onCancel:close,onClose:close});
     current.observation=observation; current.controls=new Map(); current.conflict=false;
     for(const [key,label,kind,,catalog,labelKey] of fields) {
       const control=formView.controls.get(key);
       if(kind==="select") root.ReferenceData.fillSelect(control,catalogs.get(key),observation[key],`Sans ${label.toLowerCase()}`,observation[labelKey]);
-      else control.value=observation[key]??"";
+      else control.value=(!editable && kind==="date" ? root.DisplayDate.format(observation[key]) : observation[key])??"";
       current.controls.set(key,control);
     }
     formView.controls.get("parent_label").value=root.ObservationForm.parentText(observation);
-    formView.sync({mode:can("business.update")?"edit":"read",objectId:current.id});
+    formView.sync({mode:editable?"edit":"read",objectId:current.id});
     formView.setSubject({ objectName: observation.designation });
     formView.children.get("photos").dataset.photos="";
     root.PhotoMedia.renderGallery(formView.children.get("photos"),observation);

@@ -10,12 +10,13 @@
     const key = [owner, surface, snapshot.key, snapshot.creationId || snapshot.id].join(":");
     drafts.set(key, { owner, surface, snapshot });
   }
-  function recover(owner, surface, key, id) {
+  function recover(owner, surface, key, id, matches = () => true) {
     for (const entry of drafts.values()) {
       if (
         entry.owner === owner &&
         entry.surface === surface &&
-        (!key || (entry.snapshot.key === key && entry.snapshot.id === id))
+        (!key || (entry.snapshot.key === key && entry.snapshot.id === id)) &&
+        matches(entry.snapshot)
       )
         return entry.snapshot;
     }

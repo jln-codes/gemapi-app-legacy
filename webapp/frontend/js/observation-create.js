@@ -62,18 +62,24 @@
   function renderResult(observation) {
     context.textContent = `${labels[observation.parent.resource]} — ${observation.parent.designation}`;
     result.replaceChildren();
-    const fields = [
-      ["Identifiant", observation.id], ["Désignation", observation.designation],
-      ["Date", observation.date], ["Évolution", observation.evolution],
-      ["Suite à apporter", observation.suite_apporter_libelle], ["Complément", observation.suite],
-      ["Urgence", observation.urgence_libelle], ["Nombre de désordres", observation.nombre_desordres],
-      ["Validité", observation.valid ? "Valide" : "Invalide"],
-    ];
-    for (const [label, value] of fields) {
+    const fields = document.createElement("dl");
+    const append = (container, label, value) => {
       const row = document.createElement("div"), term = document.createElement("dt"), detail = document.createElement("dd");
       term.textContent = label; detail.textContent = value == null || value === "" ? "—" : String(value);
-      row.append(term, detail); result.append(row);
-    }
+      row.append(term, detail); container.append(row);
+    };
+    for (const [label, value] of [
+      ["Identifiant", observation.id], ["Désignation", observation.designation],
+      ["Date", root.DisplayDate.format(observation.date)], ["Évolution", observation.evolution],
+      ["Suite à apporter", observation.suite_apporter_libelle], ["Complément", observation.suite],
+      ["Urgence", observation.urgence_libelle], ["Nombre de désordres", observation.nombre_desordres],
+    ]) append(fields, label, value);
+    const technical = document.createElement("details"), heading = document.createElement("summary");
+    const validation = document.createElement("dl");
+    heading.textContent = "Informations techniques";
+    append(validation, "Validée", root.EntityFormView.validationValue(observation.valid));
+    technical.append(heading, validation);
+    result.append(fields, technical);
     root.PhotoMedia?.renderGallery(dialog.querySelector("#observation-created-photos"), observation);
     dialog.querySelector("#observation-created-photos").hidden = false;
     formView.setSubject({ objectName: observation.designation });

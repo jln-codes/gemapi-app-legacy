@@ -153,8 +153,8 @@ for (const width of [1280, 390]) test.describe(width + " px", () => {
     expect(retainedId).not.toBe(id);
     await remaining.click();
     const children = base.locator("#data-entity-detail .base-detail__children");
-    await children.getByRole("button", {name:"Photographies", exact:true}).click();
-    await expect(children.locator(".base-followup__navigation [aria-live]")).toHaveText(/^(?:1 \/ \d+|Aucune photographie\.)$/);
+    await children.getByRole("button", {name:"Carrousel", exact:true}).click();
+    await expect(children.locator(".base-followup__carousel")).toContainText(/Date de (?:la photographie|l’observation)|Aucune photographie\./);
     await base.locator("#data-entity-detail-back").click();
     await expect(remaining).toHaveAttribute("data-entity-id", retainedId);
     await expect(base.locator(`#data-view-result-body button[data-entity-id="${id}"]`)).toHaveCount(0);

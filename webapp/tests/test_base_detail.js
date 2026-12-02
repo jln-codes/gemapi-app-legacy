@@ -104,7 +104,8 @@ function harness({read,can=()=>true}={}) {
   const panel=new Port();panel.hidden=true;panel.ownerDocument={activeElement:{isConnected:true,focus(){this.restored=true}}};
   const eventTarget=new Port(),closed=[],ready=[];
   const view={};for(const key of ['title','scroll','grid','extensions','followup','followupActions','observationList','status','error','back','edit','editorHost'])view[key]=new Port();
-  view.render=detail=>{view.rendered=detail};view.sync=state=>{view.state=state};view.button=()=>new Port();
+  view.slots=new Map();
+  view.render=detail=>{view.rendered=detail;view.slots.set('technical',{open:false})};view.sync=state=>{view.state=state};view.button=()=>new Port();
   const editor={state:{},blocked:false,dirty:false,allowed:true,close(){return !this.blocked&&(!this.dirty||this.allowed)},getState(){return this.state},hasDraft(){return this.dirty},isBlocked(){return this.blocked},async open(){this.state={editing:true};return true},async invalidate(){this.state.stale=true}};
   const controller=Controller.createController({panel,eventTarget,rootElement:{querySelector:()=>null},createView:()=>view,createEditor:()=>editor,
     repository:{read:read|| (async(resource,key)=>Repository.normalize(resource,payload(key)))},
@@ -114,10 +115,12 @@ function harness({read,can=()=>true}={}) {
 test('Retour A→B→C→B→A conserve origine et scroll ; Fermer ignore la pile et rend le focus source',async()=>{
   const {controller:c,view,closed,panel}=harness();const focus=panel.ownerDocument.activeElement;
   await c.open('systemes',id(1),'views');view.scroll.scrollTop=71;
+  view.slots.get('technical').open=true;
   await c.navigate('digues',id(2));view.scroll.scrollTop=123;
   await c.navigate('troncons',id(3));
   await c.back();assert.equal(c.getState().id,id(2));assert.equal(view.scroll.scrollTop,123);
   await c.back();assert.equal(c.getState().id,id(1));assert.equal(view.scroll.scrollTop,71);
+  assert.equal(view.slots.get('technical').open,true);
   await c.navigate('digues',id(2));assert.equal(c.close(),true);
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(closed,[{source:'views'}]);assert.equal(focus.restored,true);
