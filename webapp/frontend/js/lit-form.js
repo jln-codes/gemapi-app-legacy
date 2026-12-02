@@ -134,7 +134,7 @@
       const item = document.createElement("li"), button = document.createElement("button");
       const label = TYPES.find(([type]) => type === row.type_morphologie)?.[1] || row.type_morphologie;
       button.type = "button";
-      button.textContent = [label, row.designation || row.libelle || row.id, row.valid === false ? "Non valide" : ""].filter(Boolean).join(" · ");
+      button.textContent = [label, row.designation || row.libelle || row.id].filter(Boolean).join(" · ");
       button.addEventListener("click", () => { void onOpen(row.id); });
       item.append(button); list.append(item);
     }

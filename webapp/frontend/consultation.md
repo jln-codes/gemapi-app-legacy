@@ -4,6 +4,10 @@ Statistiques présente les effectifs de l’instance. Ouvrez Vues pour choisir u
 
 Cliquez sur une désignation pour ouvrir la fiche. Retour retrouve la ligne du tableau. La commande Carte ouvre la localisation de l’objet ou de ses descendants. Pour un objet sans géométrie, les liens de rattachement donnent accès à ses parents.
 
+Dans **Suivi**, **Observations** présente les observations avec leurs photos. **Carrousel** permet de parcourir les photos de l’objet par date. Le bouton **Fiche** ouvre les caractéristiques d’une photo. Les droits d’édition permettent de la modifier depuis sa fiche individuelle. Les statuts **Validé** et **Validée** figurent dans **Informations techniques**.
+
+Les dates de consultation apparaissent au format jour/mois/année. Les heures affichées suivent le fuseau horaire du navigateur. Les exports structurés conservent les valeurs d’origine.
+
 Dans Patrimoine, les cases définissent le périmètre affiché. Au départ, tous les objets sont inclus. Décochez une branche pour en retirer l’objet et ses descendants. Une case mixte indique une branche partiellement incluse. Une section ou un repère présent sous deux parents conserve le même état aux deux endroits.
 
 Carte combine ce périmètre avec les couches activées dans Légende. Base l’applique aux effectifs des Statistiques, aux lignes des Vues et aux exports CSV et GeoPackage. Les interventions et le suivi utilisent leurs rattachements métier, y compris les associations explicites. Un désordre lié à un équipement écarté sort du périmètre avec ses observations et leurs photos. Les enregistrements sans rattachement restent disponibles. La préférence **Synchroniser les sélections patrimoine** permet de partager le périmètre entre les deux interfaces.

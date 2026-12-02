@@ -244,11 +244,11 @@ const {controller,elements}=createEnvironment(fetchJson);
 })();
 '''
         result = run_controller_scenario(module, scenario)
-        self.assertEqual(result["before"]["Date de début"], "2025-01-02")
-        self.assertEqual(result["before"]["Date de fin"], "2025-03-04")
-        self.assertEqual(result["before"]["Objet valide"], "Oui")
-        self.assertEqual(result["after"]["Date de début"], "2025-01-02")
-        self.assertEqual(result["after"]["Date de fin"], "2025-03-04")
+        self.assertEqual(result["before"]["Date de début"], "02/01/2025")
+        self.assertEqual(result["before"]["Date de fin"], "04/03/2025")
+        self.assertEqual(result["before"]["Validé"], "Oui")
+        self.assertEqual(result["after"]["Date de début"], "02/01/2025")
+        self.assertEqual(result["after"]["Date de fin"], "04/03/2025")
         self.assertTrue(result["stored"]["properties"]["valid"])
 
     def test_confirmed_save_publishes_before_a_secondary_refresh_failure(self):

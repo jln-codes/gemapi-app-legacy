@@ -2,10 +2,12 @@
 (function (root, factory) {
   const common = typeof module === "object" && module.exports;
   const api = factory(common ? require("./reference-data.js") : root.ReferenceData,
-    common ? require("./resource-concurrency.js") : root.ResourceConcurrency);
+    common ? require("./resource-concurrency.js") : root.ResourceConcurrency,
+    common ? require("./display-date.js") : root.DisplayDate,
+    common ? require("./entity-form-view.js") : root.EntityFormView);
   if (common) module.exports = api;
   else root.LitCharacteristics = api;
-})(typeof globalThis !== "undefined" ? globalThis : this, function (ReferenceData, Concurrency) {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (ReferenceData, Concurrency, DisplayDate, EntityFormView) {
   "use strict";
 
   const FAMILIES = Object.freeze({
@@ -149,7 +151,6 @@
         if (row[field.name] != null) parts.push(`${field.label} : ${row[`${field.name}_libelle`] ?? row[field.name]}`);
       }
       if (row.pr_debut != null || row.pr_fin != null) parts.push(`PR ${row.pr_debut ?? "—"} → ${row.pr_fin ?? "—"}`);
-      if (row.valid === false) parts.push("Non valide");
       return parts.filter(Boolean).join(" · ") || "Occurrence sans valeur renseignée";
     }
     function paintRows() {
@@ -165,11 +166,16 @@
           details.append(element("summary", "Détails de la caractéristique"));
           for (const field of fields(name)) {
             const value = row[field.name];
-            if (value == null) continue;
-            values.append(element("dt", field.label), element("dd", typeof value === "boolean"
-              ? (value ? "Oui" : "Non") : String(value)));
+            if (value == null || EntityFormView.validationLabel(field.name, name)) continue;
+            values.append(element("dt", field.label), element("dd", field.kind === "date" ? DisplayDate.format(value) : value));
           }
           details.append(values);
+          if (Object.hasOwn(row, "valid")) {
+            const technical = element("details"), fields = element("dl");
+            fields.append(element("dt", "Validée"), element("dd", EntityFormView.validationValue(row.valid)));
+            technical.append(element("summary", "Informations techniques"), fields);
+            details.append(technical);
+          }
           const retained = retainedDetails(row);
           if (retained) details.append(retained);
           item.append(details);
@@ -206,7 +212,7 @@
       for (const [name, label] of RETAINED_FIELDS) {
         if (row?.[name] == null) continue;
         values.append(element("dt", label), element("dd", typeof row[name] === "boolean"
-          ? (row[name] ? "Oui" : "Non") : String(row[name])));
+          ? (row[name] ? "Oui" : "Non") : DisplayDate.isField(name) ? DisplayDate.format(row[name]) : row[name]));
       }
       if (!values.children.length) return null;
       details.append(values);

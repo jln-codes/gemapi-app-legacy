@@ -44,18 +44,19 @@
       localisation:"Localisation",id:"Identifiant",urgence_recente:"Urgence récente",origine_mesures:"Origine des mesures"};
     const legacy = BaseDetailRegistry.definitions[key]?.fields || [];
     for (const [name,value] of Object.entries(values)) {
-      if (value == null || value === "" || /^photo_[12]_presente$/.test(name) || ["id_cible", "famille_cible"].includes(name) ||
+      const validation = EntityFormView.validationLabel(name,key);
+      if ((!validation && value == null) || value === "" || /^photo_[12]_presente$/.test(name) || ["id_cible", "famille_cible"].includes(name) ||
           (value === data.libelle && ["designation","intitule","nom","libelle","digue_nom","etat_reference"].includes(name)) ||
           (name === "dernier_niveau_urgence_id" && values.urgence_recente) ||
           (name === "derniere_observation_id" && def.observationParent) ||
           (name.endsWith("_id") && links.items.some(link => link.id === value)) ||
           (name.endsWith("_id") && values[name.slice(0,-3)] != null)) continue;
       const known = legacy.find(f => f.key === name);
-      const section = ["version","cree_le","modifie_par","date_modification","id"].includes(name) ? "technical"
+      const section = validation || ["version","cree_le","modifie_par","date_modification","id"].includes(name) ? "technical"
         : name === "localisation" ? "geometry" : ["designation","intitule","nom","libelle"].includes(name)
         ? "identification" : "characteristics";
-      fields.push({key:name,section,label:BaseDetailView.fieldLabel(name,captions[name] || def.labels?.[name] || known?.label),
-        format:typeof value === "boolean" ? "boolean" : name.startsWith("date_") ? "date" :
+      fields.push({key:name,section,label:validation || BaseDetailView.fieldLabel(name,captions[name] || def.labels?.[name] || known?.label),
+        format:validation || typeof value === "boolean" ? "boolean" : DisplayDate.isField(name) ? "date" :
           typeof value === "number" ? "number" : "text", reference:name.endsWith("_id")});
     }
     return {resource:key,id, definition:def,payload:data,values,fields,links,relations:{},errors:[],
@@ -64,9 +65,7 @@
   function extensions(view,item,navigate,isCurrent,createRelated) {
     const {resource:key,id} = item;
     followup.open({view,item,navigate,isCurrent,createRelated,
-      canCreate:key => Boolean(GemapiEditing.capabilities.get(key)?.creation),
-      canEdit:key => Boolean(GemapiEditing.capabilities.get(key)?.edition),
-      editRelated:async (key,id) => { if (await navigate(key,id)) await detail.startEditing(); }});
+      canCreate:key => Boolean(GemapiEditing.capabilities.get(key)?.creation)});
     function append(page) {
       for (const row of page.items) {
         if ((item.definition.observationParent && row.famille === "observations" && row.liens.includes("Enfant direct")) ||
@@ -90,7 +89,12 @@
           try {
             const next = await json(`/api/consultation/${key}/${id}/relations?offset=${page.suite}`);
             if (isCurrent()) { button.remove(); append(next); }
-          } catch (e) { if (isCurrent()) { view.error.textContent=e.message; button.disabled=false; } }
+          } catch (e) {
+            if (isCurrent()) {
+              if (!detail.getState().creatingChild) view.error.textContent=e.message;
+              button.disabled=false;
+            }
+          }
         });
         (item.definition.hasChildren ? view.children : view.extensions).append(button);
       }
@@ -100,8 +104,10 @@
     append(item.links);
     if (key === "desordres") {
       const block = view.slot("reports","Documents"), button = view.button("Fiche PDF",() => {});
-      block.append(button);
-      DisorderReports.createDisorderPdfController({button,status:view.status,getDisorderId:() => id,fetchImpl:request});
+      const status = view.node("p","base-detail__editor-status"); status.setAttribute("role","status");
+      block.append(button,status);
+      DisorderReports.createDisorderPdfController({button,status,
+        getDisorderId:() => isCurrent() && !detail.getState().creatingChild ? id : null,fetchImpl:request});
     }
   }
   function setMode(mode) {
@@ -161,7 +167,8 @@
   },onChange:(state,mode) => {main.dataset.layout=mode; main.classList.toggle("heritage-open",state.heritage);}});
   new ResizeObserver(() => navigation.setLayout(workspace.clientWidth,innerHeight)).observe(workspace);
   DisorderReports.createCatalogueController({button:$('[data-tool-action=disorder-catalogue]'),status,
-    getScope:() => selected ? {resource:selected.key,item:selected} : scope, getContext:() => account?.context,fetchImpl:request,onInvoke:() => navigation.close("tools")});
+    getScope:() => detail.getState().creatingChild ? null : selected ? {resource:selected.key,item:selected} : scope,
+    getContext:() => account?.context,fetchImpl:request,onInvoke:() => navigation.close("tools")});
   function openMode(mode) { if (central === "detail" && !detail.close()) return; setMode(mode); }
   statsButton.onclick = () => openMode("statistics");
   viewsButton.onclick = () => openMode(central === "views" ? "statistics" : "views");
@@ -252,7 +259,7 @@
     bus?.subscribe("edition-validee",item=>{
       const related = ["observations","photos"].includes(item?.famille) &&
         (definitions[selected?.key]?.observationParent || selected?.key === "observations");
-      if (selected && !detail.getState().editing && (item?.terrain || selected.id===item?.id || related)) void detail.reloadCurrent();
+      if (selected && (item?.terrain || selected.id===item?.id || related)) void detail.reloadCurrent();
       if (central==="views") void builder.refresh();
       void heritage.invalidate();
       void refreshStatistics();
@@ -270,7 +277,7 @@
     const draft=GemapiEditing.recover(GemapiEditing.owner(),"base");
     if (draft?.parent && definitions[draft.parent.key] && GemapiEditing.capabilities.get(draft.key)?.creation) {
       await detail.open(draft.parent.key,draft.parent.id);
-      if (account === identity) await detail.createRelated(draft.key,draft.fixed);
+      if (account === identity) await detail.createRelated(draft.key,draft.fixed,draft.contextLabel);
     } else if(draft && definitions[draft.key] && GemapiEditing.capabilities.get(draft.key)?.edition) {
       await detail.open(draft.key,draft.id);
       if(account===identity) await detail.startEditing();

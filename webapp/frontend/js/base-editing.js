@@ -18,14 +18,17 @@
     addEventListener("beforeunload", event => {
       if (state?.dirty || state?.pending) event.preventDefault();
     });
-    async function open(key, id, {fixed = {}, parent} = {}) {
+    async function open(key, id, {fixed = {}, parent, contextLabel} = {}) {
       if (!api.capabilities.get(key)?.[id ? "edition" : "creation"]) return false;
       const token = ++seq;
       const spec = await api.loadForm(key,id);
       if (token !== seq) return false;
       const owner = api.owner();
-      const draft = api.recover(owner,"base",key,id);
-      const held = draft && (!parent || (draft.parent?.key === parent.key && draft.parent.id === parent.id)) ? draft : null;
+      const held = api.recover(owner,"base",key,id,draft => {
+        if (draft.parent?.key !== parent?.key || draft.parent?.id !== parent?.id) return false;
+        const links = Object.entries(draft.fixed || {});
+        return links.length === Object.keys(fixed).length && links.every(([name,value]) => fixed[name] === value);
+      });
       let record = held ? held.original : spec.objet;
       const creationId = id ? null : held?.creationId || crypto.randomUUID();
       const current = {dirty:false,pending:false,committed:Boolean(held?.committed)};
@@ -110,7 +113,7 @@
       host.replaceChildren(form);
       current.hold = () => {
         if (current.dirty || current.pending) api.preserve(owner,"base",{
-          key,id,creationId,parent,fixed,original:record,committed:current.committed,
+          key,id,creationId,parent,contextLabel,fixed,original:record,committed:current.committed,
           uncertain:current.pending || current.uncertain, file:fileInput?.files[0],
           values:[...controls].map(([name,input]) => [name,input.value,input.selectedOptions?.[0]?.textContent]),
         });
