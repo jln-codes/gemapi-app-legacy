@@ -1,3 +1,4 @@
+const {expectLoginOnly, enterSession} = require("./fixtures/session-login");
 const {test, expect} = require("@playwright/test");
 const path = require("node:path");
 const {closeTestSession} = require("./fixtures/close-test-session");
@@ -61,6 +62,8 @@ test("logo, alignement, modales et persistance entre Carte et Base", async ({pag
   }
   finally { release(); }
   await page.waitForLoadState("load");
+  await expectLoginOnly(page);
+  await enterSession(page);
   await expect(gear).toBeEnabled();
   const actions=await header(page);
   await expect(brand).toHaveAttribute("title","Ouvrir Base de données");
@@ -68,7 +71,7 @@ test("logo, alignement, modales et persistance entre Carte et Base", async ({pag
   await gear.click();
   const dialog=page.getByRole("dialog",{name:"Paramètres de Carte"});
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator("#url-content-mode")).toBeDisabled();
+  await expect(dialog.locator("#url-content-mode")).toBeEnabled();
   await dialog.locator("#pwa-distance-meters").fill("12.5");
   await dialog.getByRole("button",{name:"Enregistrer"}).click();
   await expect(dialog.locator("#pwa-settings-message")).toContainText("enregistrés");
@@ -112,6 +115,7 @@ test("PWA terrain, préférences GPS et Waze, logo visible et inactif", async ({
     };
   });
   await page.goto("/base");await expect(page).toHaveURL(/\/carte$/);
+  await enterSession(page);
   await header(page);
   const brand=page.locator(".app-brand");
   await expect(brand).toBeVisible();await expect(brand).toHaveAttribute("aria-disabled","true");
@@ -166,4 +170,15 @@ test("le logo respecte les modifications de Carte non enregistrées",async ({pag
   await Promise.all([decision,page.locator(".app-brand").click({noWaitAfter:true})]);
   await expect(field).toHaveValue("Saisie à conserver");
   expect(new URL(page.url()).pathname).toBe("/carte");
+  const account = page.locator("#session-account");
+  let logouts = 0;
+  page.on("request", r => { if (new URL(r.url()).pathname === "/api/auth/logout") logouts++; });
+  page.once("dialog", dialog => dialog.dismiss());
+  await account.click();
+  await expect(field).toHaveValue("Saisie à conserver");
+  expect(logouts).toBe(0);
+  page.once("dialog", dialog => dialog.accept());
+  await account.click();
+  await expectLoginOnly(page);
+  expect(logouts).toBe(1);
 });

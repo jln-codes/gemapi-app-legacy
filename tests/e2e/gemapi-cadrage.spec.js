@@ -1,3 +1,4 @@
+const {expectLoginOnly} = require("./fixtures/session-login");
 const {test, expect} = require("@playwright/test");
 const path = require("node:path");
 const {closeTestSession} = require("./fixtures/close-test-session");
@@ -125,7 +126,7 @@ test("priorité administrative, masque multipartie et focus hors des contours", 
   await page.reload({waitUntil:"domcontentloaded"});
   await expect(page.getByRole("button",{name:"Légende",exact:true})).toBeEnabled({timeout:45000});
   await expect(mask).toBeAttached({timeout:45000});
-  await page.getByRole("button",{name:"Déconnexion",exact:true}).click();
+  await page.getByRole("button",{name:/Se déconnecter$/}).click();
   await expect(mask).toHaveCount(0);
 });
 
@@ -133,8 +134,7 @@ test("adresse explicite conservée à la connexion, focus d'objet et lien invali
   test.setTimeout(240000);
   const address = "/carte?lat=44.123&lon=-2.456&zoom=9";
   await page.goto(address,{waitUntil:"domcontentloaded"});
-  await expectCenter(page,44.123,-2.456);
-  await page.getByRole("button",{name:"Connexion",exact:true}).click();
+  await expectLoginOnly(page);
   await connect(page, null);
   await expectCenter(page,44.123,-2.456);
   await expect(page.locator("#map")).toHaveAttribute("aria-busy","false",{timeout:45000});
