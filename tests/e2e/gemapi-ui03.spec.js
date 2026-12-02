@@ -24,6 +24,8 @@ async function checkLayout(page, panel, width, height, touch) {
   expect(legend.width).toBeGreaterThanOrEqual(touch ? 44 : 24);
   expect(heritage.y).toBeGreaterThanOrEqual(legend.y + legend.height);
   expect(heritage.y + heritage.height).toBeLessThanOrEqual(height);
+  const map = await page.locator("#map").boundingBox();
+  expect(map.x + map.width - controls.x - controls.width).toBe(controls.y - map.y);
   expect(controls.x).toBeGreaterThanOrEqual(legend.x + legend.width);
   expect(controls.x + controls.width).toBeLessThanOrEqual(width);
   if (box) {
@@ -114,6 +116,8 @@ for (const [width,height,touch] of [[1280,844,false],[820,1024,true],[390,844,tr
         await legendTab.click();
         const right = await editor.boundingBox(), left = await legend.boundingBox();
         expect(left.x+left.width).toBeLessThan(right.x);
+        const zoom = await page.locator(".leaflet-control-zoom").boundingBox();
+        expect(zoom.x + zoom.width).toBeLessThan(right.x);
         await legend.locator("#close-map-legend").click();
         await expect(legendTab).toBeFocused();
       }
@@ -157,4 +161,18 @@ test("connexion seule au démarrage, légende hors ligne et panneau commun de Ba
   await expect(page.locator("#toggle-map-legend")).toHaveCount(0);
   await expect(page.locator("#heritage-panel.navigation-panel .navigation-panel-title h2")).toHaveText("Patrimoine");
 });
+});
+
+test.describe("Zoom tactile de la PWA", () => {
+  test.use({hasTouch:true, viewport:{width:390,height:844}});
+  test("les boutons de zoom sont masqués dans les deux orientations", async ({page}) => {
+    await page.addInitScript(() => Object.defineProperty(navigator,"standalone",{value:true}));
+    await page.goto("/carte");
+    await enterSession(page);
+    for (const viewport of [{width:390,height:844},{width:844,height:390}]) {
+      await page.setViewportSize(viewport);
+      await expect(page.locator(".app-header")).toHaveAttribute("data-runtime","standalone");
+      await expect(page.locator(".leaflet-control-zoom")).toBeHidden();
+    }
+  });
 });
