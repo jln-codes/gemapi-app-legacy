@@ -1032,10 +1032,6 @@ button.header-action:focus-visible {
   text-shadow: 0 1px 0 rgb(0 0 0 / 18%);
 }
 
-.leaflet-top {
-  top: 0;
-}
-
 #status.error {
   color: #8b1d1d;
 }
@@ -1867,7 +1863,11 @@ button.header-action:focus-visible {
 .map-page .navigation-panel .navigation-panel-row:where(:not(.tree-row)) { padding-inline-end: var(--navigation-tab-width); }
 .map-page .navigation-panel .beside-navigation-tabs:where(:not(.tree-row)) { padding-inline: var(--navigation-tab-width) 0; }
 .map-page .heritage-tab { width: var(--navigation-tab-width); }
-.map-page #map .leaflet-top.leaflet-left { left: max(var(--navigation-tab-width), var(--heritage-shift)); }
+@media (pointer: coarse) {
+  .map-page main:has(.app-header[data-runtime="standalone"]) #map .leaflet-control-zoom {
+    display: none;
+  }
+}
 @media (pointer: coarse) {
   .map-page main { --navigation-tab-width: 44px; }
 }
