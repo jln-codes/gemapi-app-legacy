@@ -166,8 +166,8 @@
     }
     function draw(key, feature, selected = false) {
       const type = feature.geometry.type.replace("Multi", "");
-      const pane = selected ? "gemapi-selection" : type === "Point" ? "markerPane" :
-        key === "communes" ? LeafletLayerOrder.PANES.TERRITORY_COMMUNES.name :
+      const pane = key === "communes" ? LeafletLayerOrder.PANES.TERRITORY_COMMUNES.name :
+        selected ? "gemapi-selection" : type === "Point" ? "markerPane" :
         type === "Polygon" ? "gemapi-surfaces" : "overlayPane";
       const options = selected ? {color:"#ffab00", fillColor:"#ffcd52", weight:7, fillOpacity:0.3} : style(key,feature);
       return L.geoJSON(feature, {pane, interactive:!selected, style:options,
@@ -306,6 +306,15 @@
       administratif:{sources:["administratif"], color:"#c52222", outlinePane:TERRITORY_ADMIN_OUTLINE.name, opacity:0},
       bassin:{sources:["bassin", "administratif"], color:"#000", outlinePane:TERRITORY_OUTLINE.name, opacity:0},
     };
+    // L’inversion utilise la fenêtre SVG projetée, y compris au-delà de l’antiméridien.
+    const ExteriorRenderer = L.SVG.extend({
+      _updatePoly(layer, closed) {
+        L.SVG.prototype._updatePoly.call(this,layer,closed);
+        const {min,max} = this._bounds;
+        const path = layer.getElement();
+        path.setAttribute("d", `M${min.x},${min.y}H${max.x}V${max.y}H${min.x}Z ${path.getAttribute("d")}`);
+      },
+    });
     let maskRenderer;
     const territoryLayers = Object.fromEntries(Object.entries(territoryStyles).map(([key, style]) => {
       const control = $(`[data-terr-layer="${key}"]`);
@@ -323,23 +332,18 @@
       }
       return territoryRequests.get(key);
     }
-    function exteriorGeometry(features) {
-      const polygons = features.flatMap(({geometry}) => {
+    function exteriorLayer(features, style) {
+      // Un seul chemin en parité paire-impaire conserve les îlots et les trous.
+      const coordinates = features.flatMap(({geometry}) => {
         if (geometry?.type === "MultiPolygon") return geometry.coordinates;
         return geometry?.type === "Polygon" ? [geometry.coordinates] : [];
-      }).filter(polygon => polygon[0]?.length >= 4);
-      if (!polygons.length) return null;
-      // Inverser les anneaux extérieurs et recouvrir les trous dans le même chemin SVG.
-      const world = [[-180,-90],[180,-90],[180,90],[-180,90],[-180,-90]];
-      return {type:"MultiPolygon", coordinates:[[world, ...polygons.map(([outer]) => outer)],
-        ...polygons.flatMap(polygon => polygon.slice(1).map(hole => [hole]))]};
-    }
-    function exteriorLayer(geometry, style) {
-      maskRenderer ||= L.svg({pane:TERRITORY_MASK.name, padding:1.1});
+      });
+      const geometry = {type:"MultiPolygon",coordinates};
+      maskRenderer ||= new ExteriorRenderer({pane:TERRITORY_MASK.name,padding:1.1});
       return L.geoJSON(geometry, {pane:TERRITORY_MASK.name, renderer:maskRenderer, interactive:false, style});
     }
-    function clipTerritoryFill(key, entry, boundaryExterior) {
-      const exterior = exteriorLayer(boundaryExterior, {stroke:false, fillRule:"evenodd"});
+    function clipTerritoryFill(key, entry, boundary) {
+      const exterior = exteriorLayer(boundary, {stroke:false, fillRule:"evenodd"});
       const clip = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
       clip.id = `territoire-decoupe-${key}-${L.stamp(map)}`;
       entry.layer.on("add", () => {
@@ -358,9 +362,39 @@
         clip.remove();
       });
     }
+    // Leaflet ouvre aussi les marqueurs au clavier, sans passer par le hit-test SVG du pointeur.
+    function coveredContextElement(element) {
+      const pane = element?.closest(".leaflet-pane");
+      if (!pane?.style.zIndex || Number(pane.style.zIndex) >= TERRITORY_MASK.zIndex) return false;
+      const rect = element.getBoundingClientRect();
+      return document.elementsFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+        .some(node => node.matches(".territoire-masque, .territoire-aplat-bassin, .territoire-aplat-administratif"));
+    }
+    function guardContextActivation(event) {
+      if ((event.key === "Enter" || event.key === " " || (event.type === "click" && event.detail === 0)) &&
+          coveredContextElement(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    for (const type of ["keypress", "keydown", "click"])
+      map.getContainer().addEventListener(type,guardContextActivation,true);
+
+    let popupSource;
+    map.on("popupopen", ({popup}) => {
+      map.eachLayer(layer => {
+        if (layer.getPopup?.() === popup && layer.getElement) popupSource = layer;
+      });
+    });
+    map.on("popupclose", () => { popupSource = null; });
     function setTerritoryOpacity(entry) {
       entry.output.value = entry.range.value + " %";
       entry.filled?.setStyle({fillOpacity:Number(entry.range.value) / 100});
+      entry.filled?.eachLayer(layer => {
+        const path = layer.getElement();
+        if (path) path.style.pointerEvents = Number(entry.range.value) === 100 ? "fill" : "none";
+      });
+      if (popupSource && coveredContextElement(popupSource.getElement())) popupSource.closePopup();
     }
     async function showTerritoryLayer(key) {
       const entry = territoryLayers[key];
@@ -368,36 +402,44 @@
         entry.layer?.remove();
         return null;
       }
-      const requests = entry.sources.map(territoryGeometry);
-      const [{features}, boundary] = await Promise.all(requests);
-      if (!entry.checkbox.checked || entry.sources.some((source, index) => territoryRequests.get(source) !== requests[index])) return null;
+      const activeSources = () => entry.sources.filter(source => key !== "masque" || territoryLayers[source].checkbox.checked);
+      const sources = activeSources(), selection = sources.join(",");
+      const requests = sources.map(territoryGeometry);
+      const dataSets = await Promise.all(requests);
+      if (!entry.checkbox.checked || activeSources().join(",") !== selection ||
+          sources.some((source, i) => territoryRequests.get(source) !== requests[i])) return null;
+      if (key === "masque" && entry.selection !== selection) {
+        entry.layer?.remove();
+        entry.layer = entry.filled = null;
+        entry.selection = selection;
+      }
       if (!entry.layer) {
+        const features = dataSets[0]?.features ?? [];
         const data = {type:"FeatureCollection",features};
         const fillStyle = {className:"territoire-aplat-"+key, stroke:false, fillColor:"#fff", fillRule:"evenodd"};
-        const administrativeExterior = boundary && exteriorGeometry(boundary.features);
+        const boundary = dataSets[1]?.features;
         if (key === "masque") {
-          // Masquer uniquement l'intersection des deux extérieurs.
-          const basinExterior = exteriorGeometry(features);
-          const geometry = basinExterior || administrativeExterior;
-          if (!geometry) return null;
-          entry.layer = entry.filled = exteriorLayer(geometry, {...fillStyle,className:"territoire-masque"});
-          if (basinExterior && administrativeExterior) clipTerritoryFill(key, entry, administrativeExterior);
+          // L’extérieur d’une union est l’intersection des extérieurs. Sans contour, il couvre le monde.
+          entry.layer = entry.filled = exteriorLayer(features, {...fillStyle,className:"territoire-masque"});
+          if (boundary?.length) clipTerritoryFill(key, entry, boundary);
         } else {
           if (!features.length) return null;
           entry.filled = L.geoJSON(data, {pane:TERRITORY_FILL.name, interactive:false, style:fillStyle});
           const outline = L.geoJSON(data, {pane:entry.outlinePane, interactive:false,
             style:{className:"territoire-trait-"+key, color:entry.color, weight:3, fill:false, opacity:1}});
           entry.layer = L.featureGroup([entry.filled,outline]);
-          if (administrativeExterior) clipTerritoryFill(key, entry, administrativeExterior);
+          if (boundary?.length) clipTerritoryFill(key, entry, boundary);
         }
       }
+      entry.layer.addTo(map);
       setTerritoryOpacity(entry);
-      return entry.layer.addTo(map);
+      return entry.layer;
     }
     for (const [key, entry] of Object.entries(territoryLayers)) {
       entry.checkbox.onchange = () => {
         preference("territoire."+key,entry.checkbox.checked);
         perform(showTerritoryLayer(key));
+        if (key !== "masque") perform(showTerritoryLayer("masque"));
         updateImportControls();
       };
       entry.range.oninput = () => setTerritoryOpacity(entry);
@@ -464,13 +506,13 @@
         if (contour) {
           contour.checkbox.checked = true;
           preference("territoire."+key,true);
-          layer = await showTerritoryLayer(key);
+          [layer] = await Promise.all([showTerritoryLayer(key), showTerritoryLayer("masque")]);
         } else {
           const data = await read("/api/territoires/"+key+"?geometrie=true",begin("affichage-territoire"));
           if (generation !== territoryGeneration) return;
           hideOverlay(key);
           layer = L.geoJSON({type:"FeatureCollection",features:data.features},
-            {interactive:false, style:{color:"#686868", fillOpacity:0.09}});
+            {pane:LeafletLayerOrder.PANES.TERRITORY_COMMUNES.name, interactive:false, style:{color:"#686868", fillOpacity:0.09}});
           overlays.set(key,layer.addTo(map));
         }
         if (generation !== territoryGeneration || !layer?.getBounds().isValid()) return;

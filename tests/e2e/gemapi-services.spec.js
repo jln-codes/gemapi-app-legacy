@@ -1,10 +1,12 @@
 const {test,expect} = require("@playwright/test");
+const {servePublicBasemaps} = require("./fixtures/public-basemaps");
 const {closeTestSession} = require("./fixtures/close-test-session");
 test.skip(!process.env.GEMAPI_TEST_PASSWORD,"Session de qualification sur un cluster jetable.");
 test.use({timezoneId:"Europe/Paris"});
 test.afterEach(closeTestSession);
 
 test("services sur demande, changement d’échéance, popup et effacement à la déconnexion", async ({page,context,baseURL}) => {
+  await servePublicBasemaps(page,context,baseURL);
   const errors=[], calls=[];
   const day="2026-11-30T18:00:00Z", tomorrow="2026-12-01T18:00:00Z";
   page.on("pageerror", e=>errors.push(e.message));
@@ -28,12 +30,12 @@ test("services sur demande, changement d’échéance, popup et effacement à la
       body={source:"Vigicrues",series:[{unit:"m",points:[{forecast_time:tomorrow,value:1.5}]}]};
     } else if(path==="/api/ai/chat"){
       body={answer:"Deux digues fictives.",topics:["digues"],executed_queries:["SELECT count(*) FROM digues"]};
-    } else return route.continue();
+    } else return route.fallback();
     expect(route.request().headers()["x-gemapi-context"]).toBeTruthy();
     calls.push(path);
     return route.fulfill({json:body});
   });
-  await page.goto("/");
+  await page.goto("/carte?lat=45.62&lon=4.74&zoom=13");
   await page.getByLabel("Identifiant PostgreSQL").fill("lecteur");
   await page.getByLabel("Mot de passe").fill(process.env.GEMAPI_TEST_PASSWORD);
   await page.getByRole("button",{name:"Se connecter"}).click();
@@ -50,12 +52,32 @@ test("services sur demande, changement d’échéance, popup et effacement à la
   await expect(page.locator(".vigicrues-station-marker")).toHaveCount(1);
   await expect.poll(()=>calls.includes("/api/hydrometrie/mesures")).toBe(true);
   await page.locator("#toggle-map-legend").click();
-  await page.locator(".vigicrues-station-marker").click();
+  const station = page.locator(".vigicrues-station-marker");
+  async function toggleTerritory(name, checked) {
+    await page.locator("#toggle-map-legend").click();
+    await page.locator(`[data-terr-layer="${name}"] [data-terr-visible]`).setChecked(checked);
+    await page.locator("#toggle-map-legend").click();
+  }
+  const before = [...calls];
+  await toggleTerritory("bassin",false);
+  await toggleTerritory("administratif",false);
+  const position = await station.boundingBox();
+  const x = position.x + position.width / 2, y = position.y + position.height / 2;
+  await expect.poll(() => page.evaluate(([x,y]) =>
+    document.elementFromPoint(x,y)?.matches(".territoire-masque"),[x,y])).toBe(true);
+  await page.mouse.click(x,y);
+  await station.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".leaflet-popup-content")).toHaveCount(0);
+  await toggleTerritory("masque",false);
+  expect(calls).toEqual(before);
+  await station.click();
   const popup = page.locator(".leaflet-popup-content");
   await expect(popup).toContainText("30/11/2026 à 19:00");
   await popup.getByRole("button",{name:"Prévisions Vigicrues"}).click();
   await expect(popup).toContainText("01/12/2026 à 19:00 · 1.5 · m");
-  await page.locator(".leaflet-popup-close-button").click();
+  await toggleTerritory("masque",true);
+  await expect(popup).toHaveCount(0);
   await page.locator("#toggle-map-legend").click();
   await expect(page.locator("#lidar-toggle")).toBeVisible();
   const decoder = page.locator('script[src="/static/vendor/geotiff/geotiff.js"]');
