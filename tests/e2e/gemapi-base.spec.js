@@ -1,8 +1,11 @@
+const {closeTestSession} = require("./fixtures/close-test-session");
+const {expectLoginOnly} = require("./fixtures/session-login");
 const {test,expect} = require("@playwright/test");
 const path = require("node:path");
 const password=process.env.GEMAPI_TEST_PASSWORD;
 test.skip(!password,"Recette avec le cluster SCRAM jetable.");
 test.use({trace:"off",timezoneId:"Europe/Paris"});
+test.afterEach(closeTestSession);
 test.beforeEach(async ({context,baseURL}) => {
   await context.route("**/*",route=>new URL(route.request().url()).origin===new URL(baseURL).origin ? route.continue() : route.abort());
 });
@@ -88,7 +91,7 @@ test("statistiques, racines, filtres, sélection, exports, fiche et retour à la
   await page.locator("#data-entity-detail-back").click();
   await expect(page.locator("#view-filters [name=search]")).toHaveValue(searchText);
   await expect(rows.first().getByRole("button",{name:"Fiche",exact:true})).toBeFocused();
-  await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
+  await page.getByRole("button", {name:/Se déconnecter$/}).click();
   expect(errors).toEqual([]);
 });
 test("arbre, catalogue, accès autonome au suivi et changement de compte",async({page,context})=>{
@@ -130,8 +133,8 @@ test("arbre, catalogue, accès autonome au suivi et changement de compte",async(
   const other=await context.newPage(); await openBase(other,"prestataire");
   await expect(page.locator(".base-photo-preview")).toHaveCount(0);
   await expect(page.locator("#data-view-result-body")).toBeEmpty();
-  await other.getByRole("button", {name:"Déconnexion",exact:true}).click();
-  await expect(page.getByText("Connectez-vous pour consulter le patrimoine.", {exact:true})).toBeVisible();
+  await other.getByRole("button", {name:/Se déconnecter$/}).click();
+  await expectLoginOnly(page);
 });
 
 const ficheId = suffix => `00000000-0000-4000-8000-000000000${suffix}`;
@@ -280,7 +283,7 @@ test("Fiches de Base, suivi chronologique, médias différés et trois profils",
   expect(checks.cache).toContain("no-store");
   await directFiche(page,"systemes",checks.id);
   await expect(page.locator("[data-section=suivi]")).toHaveCount(0);
-  await page.getByRole("button",{name:"Déconnexion",exact:true}).click();
+  await page.getByRole("button",{name:/Se déconnecter$/}).click();
   await openBase(page,"prestataire");
   await directFiche(page,"sites_terrestres",ficheId(813));
   await expect(page.getByText("Observation directe du site")).toBeVisible();

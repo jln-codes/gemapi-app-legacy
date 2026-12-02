@@ -20,6 +20,8 @@ const SHELL_URLS = [
   "/branding/logo-seul.png",
   "/branding/site.webmanifest",
   "/static/css/app.css",
+  "/static/css/login.css",
+  "/static/js/login.js",
   "/static/css/entity-forms.css",
   "/static/css/modal.css",
   "/static/css/map-disorder-legend.css",

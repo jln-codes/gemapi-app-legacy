@@ -22,8 +22,9 @@
     <link rel="stylesheet" href="/static/css/entity-forms.css">
     <link rel="stylesheet" href="/static/css/map-disorder-legend.css">
     <link rel="stylesheet" href="/static/css/business-session.css">
+    <link rel="stylesheet" href="/static/css/login.css">
   </head>
-  <body class="map-page" data-interface="map">
+  <body data-session-screen="checking" class="map-page" data-interface="map">
     <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false"><symbol id="gps-location-icon" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M12 18l-2 -4l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5l-2.901 8.034" /><path d="M21.121 20.121a3 3 0 1 0 -4.242 0c.418 .419 1.125 1.045 2.121 1.879c1.051 -.89 1.759 -1.516 2.121 -1.879" /><path d="M19 18v.01" /></symbol></svg>
     <main data-technical-shell>
       <header class="app-header" data-interface="map"></header>
@@ -534,6 +535,7 @@
         <button id="pwa-update-button" type="button">Mettre à jour</button>
       </div>
     </main>
+    <section id="session-login" class="session-login" aria-label="Connexion" hidden></section>
     <script src="/static/vendor/leaflet/leaflet.js"></script>
     <script src="/static/vendor/leaflet-editable/Leaflet.Editable.js"></script>
     <script src="/static/vendor/marked/marked.umd.js"></script>
@@ -622,6 +624,7 @@
     <script type="application/x-business-script" data-business-src="/static/js/zone-stockage-editor.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/prestation-editor.js"></script>
     <script src="/static/js/pwa.js"></script>
+    <script src="/static/js/login.js"></script>
     <script src="/static/js/shell-session.js"></script>
     <script src="/static/js/editing.js"></script>
     <script src="/static/js/map-editing.js"></script>

@@ -1,8 +1,11 @@
+const {closeTestSession} = require("./fixtures/close-test-session");
+const {expectLoginOnly} = require("./fixtures/session-login");
 const { test, expect } = require("@playwright/test");
 const path = require("node:path");
 
 test.skip(!process.env.GEMAPI_TEST_PASSWORD, "Recette sur base PostgreSQL jetable.");
 test.use({ trace: "off" });
+test.afterEach(closeTestSession);
 test.beforeEach(async ({ context, baseURL }) => {
   await context.route("**/*", route => new URL(route.request().url()).origin === new URL(baseURL).origin
     ? route.continue() : route.abort());
@@ -11,12 +14,12 @@ async function credentials(page, login) {
   await page.getByLabel("Identifiant PostgreSQL").fill(login);
   await page.getByLabel("Mot de passe").fill(process.env.GEMAPI_TEST_PASSWORD);
   await page.getByRole("button", {name:"Se connecter"}).click();
-  await expect(page.locator("#session-account")).toHaveAttribute("aria-label","Déconnexion", {timeout:30000});
+  await expect(page.locator("#session-account")).toHaveAttribute("aria-label",/Se déconnecter$/, {timeout:30000});
 }
 async function alignment(page) {
   const account = page.locator("#session-account");
-  await expect(account.locator("svg")).toBeVisible();
-  await expect(account).toHaveAttribute("title",await account.getAttribute("aria-label"));
+  await expect(account.locator("svg:not([hidden])")).toBeVisible();
+  await expect(account).toHaveAttribute("title","Se déconnecter");
   const measured = await page.evaluate(() => ["#session-account","#network-status"].map(id => {
     const element = document.querySelector(id);
     const {y,width,height} = element.getBoundingClientRect();
@@ -34,9 +37,7 @@ test("vérification retardée, retour interne et alignement de l’icône",async
   test.setTimeout(300000);
   const account = page.locator("#session-account");
   await page.goto("/carte");
-  await expect(account).toHaveAttribute("aria-label","Connexion");
-  await alignment(page);
-  await account.click();
+  await expectLoginOnly(page);
   await credentials(page,"lecteur");
   expect(new URL(page.url()).pathname).toBe("/carte");
   await alignment(page);
@@ -53,6 +54,8 @@ test("vérification retardée, retour interne et alignement de l’icône",async
   });
   await page.goto("/base",{waitUntil:"domcontentloaded"});
   await expect(account).toBeDisabled();
+  await expect(page.locator(".app-header")).toBeHidden();
+  await expect(page.locator(".navigation-tabs")).toBeHidden();
   await expect(page.locator(".technical-access-status")).toBeHidden();
   await expect(page.locator("#app-workspace")).toBeHidden();
   await page.evaluate(() => window.finishVerification());
@@ -62,18 +65,15 @@ test("vérification retardée, retour interne et alignement de l’icône",async
   await capture(page,browserName,"base-parametres");
   await page.keyboard.press("Escape");
   await account.click();
-  await expect(account).toHaveAttribute("aria-label","Connexion");
-  await expect(page.locator(".technical-access-status")).toBeVisible();
-  await alignment(page);
-  await account.click();
+  await expectLoginOnly(page);
   await page.getByLabel("Identifiant PostgreSQL").fill("lecteur");
   await page.getByLabel("Mot de passe").fill(process.env.GEMAPI_TEST_PASSWORD);
   await page.getByRole("button",{name:"Se connecter"}).click();
   await page.waitForURL(url => url.pathname === "/base");
   await page.evaluate(() => window.finishVerification());
-  await expect(account).toHaveAttribute("aria-label","Déconnexion");
+  await expect(account).toHaveAttribute("aria-label",/Se déconnecter$/);
   await account.click();
-  await expect(account).toHaveAttribute("aria-label","Connexion");
+  await expectLoginOnly(page);
   await page.goto("/?retour=%2F%2Fexample.invalid");await credentials(page,"lecteur");
   expect(new URL(page.url()).pathname).toBe("/carte");
   await page.locator("#session-account").click();
@@ -121,8 +121,9 @@ test("familles de création, outils de présentation et dossier hors ligne",asyn
         await page.locator("#toggle-map-legend").click();await capture(page,browserName,"carte-"+width);
       }
     }
-    await page.locator("#session-account").click();await expect(page.locator("#session-account")).toHaveAttribute("aria-label","Connexion");
+    await page.locator("#session-account").click();await expectLoginOnly(page);
   }
+  await credentials(page,"lecteur");
   await context.setOffline(true);await page.locator("#toggle-tools-menu").click();
   await page.getByRole("menuitem",{name:"Dossier terrain…"}).click();
   await expect(page.locator("#field-unlock")).toBeVisible();

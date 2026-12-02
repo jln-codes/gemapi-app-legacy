@@ -13,8 +13,9 @@
     <link rel="stylesheet" href="/static/css/app.css">
     <link rel="stylesheet" href="/static/css/entity-forms.css">
     <link rel="stylesheet" href="/static/css/business-session.css">
+    <link rel="stylesheet" href="/static/css/login.css">
   </head>
-  <body class="data-page" data-interface="data">
+  <body data-session-screen="checking" class="data-page" data-interface="data">
     <main data-technical-shell>
       <header class="app-header" data-interface="data"></header>
       <script src="/static/js/app-header.js"></script>
@@ -202,6 +203,7 @@
         <button id="pwa-update-button" type="button">Mettre à jour</button>
       </div>
     </main>
+    <section id="session-login" class="session-login" aria-label="Connexion" hidden></section>
     <script src="/static/vendor/marked/marked.umd.js"></script>
     <div id="offline-consultation-modal" class="territoire-modal" role="dialog" aria-modal="true"
       aria-labelledby="offline-consultation-modal-title" hidden>
@@ -288,6 +290,7 @@
     <script src="/static/js/base-editing.js"></script>
     <script src="/static/js/data-view.js"></script>
     <script src="/static/js/pwa.js"></script>
+    <script src="/static/js/login.js"></script>
     <script src="/static/js/shell-session.js"></script>
     <script src="/static/js/technical-shell.js"></script>
   </body>
