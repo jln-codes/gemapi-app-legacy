@@ -46,7 +46,7 @@
     const rows = [
       ".navigation-panel-title", ".heritage-selection-summary", "#heritage-loading",
       ".heritage-branch h3", ".tree-row", ".tree-consultation", "summary",
-      "label", ".prestation-status-key", ".legend-disorder-urgencies", ".basemap-selector-status",
+      "label", ".legend-disorder-urgencies", ".basemap-selector-status",
       "#weather-status", "#hydro-status", ".weather-legend-row", "#lidar-status", "#lidar-range",
     ].join(",");
     let observer;
@@ -189,21 +189,28 @@
     }
     map.createPane("gemapi-surfaces").style.zIndex = "390";
     map.createPane("gemapi-selection").style.cssText = "z-index:610;pointer-events:none";
+    function matchesLegend(item, feature) {
+      return !item?.choices || item.choices.get(item.choiceKey(feature))?.checked;
+    }
     function paintSelection() {
       highlight.clearLayers();
-      const inScope = (family, id) => !scopeBody || layers.get(family)?.features.some(f => f.id === id)
-        && layers.get(family).toggle.checked;
-      if (selectionGeometry && inScope(active.famille, active.id)) draw(active.famille,selectionGeometry,true).addTo(highlight);
+      const visible = (family, id, feature) => {
+        const item = layers.get(family);
+        const loaded = item?.features.find(f => f.id === id);
+        if (scopeBody && (!item?.toggle.checked || !loaded)) return false;
+        return !item?.choices || (item.toggle.checked && matchesLegend(item, loaded || feature));
+      };
+      if (selectionGeometry && visible(active.famille, active.id, selectionGeometry))
+        draw(active.famille,selectionGeometry,true).addTo(highlight);
       for (const child of descendants)
-        if (inScope(child.properties.famille, child.id)) draw(child.properties.famille,child,true).addTo(highlight);
+        if (visible(child.properties.famille, child.id, child)) draw(child.properties.famille,child,true).addTo(highlight);
     }
     function paint(key) {
       const item = layers.get(key);
       if (!item) return;
       item.group.clearLayers();
       for (const f of item.features) {
-        const shape = f.geometry.type.replace("Multi","");
-        if (item.formes && !item.formes.get(shape)?.checked) continue;
+        if (!matchesLegend(item, f)) continue;
         draw(key,f).addTo(item.group);
       }
       paintSelection();
@@ -701,17 +708,20 @@
           layers.set(key,{group,toggle,features:[]});
           if (key === "prestations") {
             const detail = document.createElement("details"), summary = document.createElement("summary");
-            summary.textContent = "Formes et statuts"; detail.append(summary); section.append(detail);
-            const choices = new Map(); layers.get(key).formes = choices;
-            for (const [type,title] of [["Point","Ponctuelles"],["LineString","Linéaires"],["Polygon","Surfaciques"]]) {
+            summary.textContent = "Statuts des prestations"; detail.append(summary); section.append(detail);
+            const statuses = ["Planifié", "En cours", "Terminé", "Annulé"];
+            const choices = new Map();
+            const item = layers.get(key);
+            item.choices = choices;
+            item.choiceKey = feature => statuses.includes(feature.properties.statut) ? feature.properties.statut : "autre";
+            for (const status of [...statuses,"autre"]) {
               const label = document.createElement("label"), choice = document.createElement("input");
-              choice.type = "checkbox"; choice.checked = false;
-              choice.onchange = () => { preference(key+"."+type,choice.checked); paint(key); };
-              label.append(choice,title); detail.append(label); choices.set(type,choice);
+              choice.type = "checkbox";
+              choice.onchange = () => { preference(key+"."+status,choice.checked); paint(key); };
+              label.append(choice,status === "autre" ? "Statut absent ou inconnu" : status);
+              detail.append(label);
+              choices.set(status,choice);
             }
-            const scale = document.createElement("small");
-            scale.textContent = "Planifié · En cours · Terminé · Annulé";
-            scale.className = "prestation-status-key"; detail.append(scale);
           }
         }
       }
@@ -724,7 +734,7 @@
         item.toggle.disabled = !item.spec;
         item.toggle.checked = Boolean(item.spec && (preference(key) ?? item.spec.initial));
         if (item.toggle.checked) item.group.addTo(map);
-        for (const [type,choice] of item.formes || []) {
+        for (const [type,choice] of item.choices || []) {
           choice.disabled = !item.spec;
           choice.checked = Boolean(item.spec && (preference(key+"."+type) ?? true));
         }
@@ -787,7 +797,7 @@
       dispatchEvent(new CustomEvent("gemapi:selection-assistant", {detail:{family:key,id}}));
       active = data; selectedObject = {resource:key,item:{id,libelle:data.libelle}}; syncUrl();
       if (status) status.textContent = "";
-      selectionGeometry = data.geometry && {type:"Feature", geometry:data.geometry,properties:{}};
+      selectionGeometry = data.geometry && {type:"Feature", geometry:data.geometry,properties:data.champs};
       const values = {identite:data.id,...data.champs, geometry:({aucune:"Sans géométrie",propre:"Géométrie propre",
         rattachement:"Géométrie du rattachement",référence:"Géométrie de référence"})[data.origine]};
       const fields = {};
@@ -910,6 +920,14 @@
         const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(location.origin + "/" + account.login));
         if (signal.aborted) return;
         preferenceKey = "gemapi:carte:couches:" + [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2,"0")).join("");
+        try {
+          const prefs = JSON.parse(localStorage.getItem(preferenceKey) || "{}");
+          const obsolete = ["prestations.Point","prestations.LineString","prestations.Polygon"].filter(k => Object.hasOwn(prefs,k));
+          if (obsolete.length) {
+            for (const key of obsolete) delete prefs[key];
+            localStorage.setItem(preferenceKey,JSON.stringify(prefs));
+          }
+        } catch { /* Stockage facultatif. */ }
       }
       const items = await read("/api/consultation/catalogue-carte",signal);
       for (const spec of items) {
