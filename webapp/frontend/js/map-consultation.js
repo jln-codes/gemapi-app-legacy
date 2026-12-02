@@ -215,7 +215,7 @@
       }
       paintSelection();
     }
-    let communes = new Map(), pendingCommunes, communeOffset;
+    let communes = new Map(), pendingCommunes = new Map();
     const territory = $("#territoire-modal"), choices = $("#territoire-choices");
     function setSearchOpen(open, restoreFocus = false) {
       form.hidden = !open;
@@ -229,27 +229,46 @@
         setSearchOpen(false);
       }
     });
+    const searchCommunes = new Map();
+    const searchPicker = $("#search-communes");
+    function searchCount() {
+      $("#search-commune-count").textContent = searchCommunes.size ? searchCommunes.size+" commune(s)" : "Toutes les communes";
+    }
     function territoryCount() {
       $("#territoire-current-state").textContent = pendingCommunes.size ? pendingCommunes.size+" commune(s) sélectionnée(s)" : "Toutes les communes";
     }
-    async function communePage(offset) {
-      const signal = begin("recherche-territoriale");
-      if (!offset) choices.replaceChildren();
-      const params = new URLSearchParams({q:$("#territoire-query").value.trim(),offset});
-      const rows = await read("/api/territoire-administratif?"+params,signal);
-      for (const row of rows) {
-        const label = document.createElement("label"), choice = document.createElement("input");
-        choice.type = "checkbox"; choice.value = row.insee; choice.checked = pendingCommunes.has(row.insee);
-        choice.onchange = () => {
-          if (choice.checked) pendingCommunes.set(row.insee,row.nom);
-          else pendingCommunes.delete(row.insee);
-          territoryCount();
-        };
-        label.append(choice,row.nom+" ("+row.insee+")"); choices.append(label);
+    function communeSelector(prefix, selected, count) {
+      const query = $(prefix+"-query"), list = $(prefix+"-choices"), next = $(prefix+"-next");
+      let offset = 0;
+      async function page(start = 0) {
+        const signal = begin(prefix);
+        next.hidden = true;
+        if (!start) list.replaceChildren();
+        const params = new URLSearchParams({q:query.value.trim(), offset:start});
+        const rows = await read("/api/territoire-administratif?"+params,signal);
+        if (signal.aborted) return;
+        for (const row of rows) {
+          const label = document.createElement("label"), choice = document.createElement("input");
+          choice.type = "checkbox"; choice.value = row.insee; choice.checked = selected().has(row.insee);
+          choice.onchange = () => {
+            if (choice.checked) selected().set(row.insee,row.nom);
+            else selected().delete(row.insee);
+            count();
+          };
+          label.append(choice,row.nom+" ("+row.insee+")"); list.append(label);
+        }
+        offset = start + rows.length;
+        next.hidden = rows.length < 100;
       }
-      communeOffset = offset + rows.length;
-      $("#territoire-next").hidden = rows.length < 100;
+      query.oninput = () => perform(page());
+      next.onclick = () => perform(page(offset));
+      return page;
     }
+    const communePage = communeSelector("#territoire", () => pendingCommunes, territoryCount);
+    const searchCommunePage = communeSelector("#search-commune", () => searchCommunes, searchCount);
+    searchPicker.ontoggle = () => {
+      if (searchPicker.open && !searchPicker.hidden) perform(searchCommunePage());
+    };
     // Conserver le menu Outils et ses points d’entrée historiques.
     const toolsMenu = $(".tools-menu");
     const toolsToggle = toolsMenu.querySelector("#toggle-tools-menu");
@@ -539,7 +558,7 @@
         territoryState=result;
         bilan.textContent=result.couche+" • "+result.effectif+" entité(s) installée(s), "+result.precedent+" auparavant.";
         if (key === "communes") {
-          communes.clear(); pendingCommunes.clear(); $("#open-map-territory").textContent="Toutes les communes";
+          communes.clear(); pendingCommunes.clear(); searchCommunes.clear(); searchCount();
           territoireRefresh();
         }
         file.value="";
@@ -573,12 +592,9 @@
     }
     function closeTerritory() {
       territoryGeneration++; territoryState=null; file.value=""; bilan.textContent="";
-      cancel("etat-territoire"); cancel("affichage-territoire"); cancel("recherche-territoriale"); territory.hidden = true; choices.replaceChildren(); $("#territoire-current-state").textContent = "";
+      cancel("etat-territoire"); cancel("affichage-territoire"); cancel("#territoire"); territory.hidden = true; choices.replaceChildren(); $("#territoire-current-state").textContent = "";
     }
-    $("#open-map-territory").onclick = openTerritory;
     $("#close-territoire-modal").onclick = $("#cancel-territoire-modal").onclick = closeTerritory;
-    $("#territoire-query").oninput = () => perform(communePage(0));
-    $("#territoire-next").onclick = () => perform(communePage(communeOffset));
     $("#clear-territoire").onclick = () => {
       pendingCommunes.clear(); choices.querySelectorAll("input").forEach(input => { input.checked = false; }); territoryCount();
     };
@@ -587,13 +603,11 @@
       if (ensemble.value !== "communes" || event.submitter !== $("#submit-territoire")) return;
       if (pendingCommunes.size > 100) { $("#territoire-current-state").textContent = "Sélectionnez au plus 100 communes."; return; }
       communes = pendingCommunes;
-      $("#open-map-territory").textContent = communes.size ? [...communes.values()].join(", ") : "Toutes les communes";
-      closeTerritory(); refresh(); perform(search());
+      closeTerritory(); refresh();
     };
-    function filters() {
+    function filters(selection) {
       const params = new URLSearchParams();
-      for (const code of communes.keys()) params.append("commune",code);
-      if (form.elements.archives.checked) params.set("archives","true");
+      for (const code of selection.keys()) params.append("commune",code);
       return params;
     }
     async function loadLayer(key) {
@@ -602,7 +616,7 @@
       if (!ready || !item?.toggle.checked) return;
       const b = map.getBounds();
       const box = [Math.max(-180,b.getWest()),Math.max(-89,b.getSouth()),Math.min(180,b.getEast()),Math.min(89,b.getNorth())];
-      const params = filters();
+      const params = filters(communes);
       const data = [];
       try {
         if (box[0] < box[2] && box[1] < box[3]) {
@@ -927,7 +941,9 @@
       return true;
     }
     async function search(offset = 0) {
-      const params = filters(); params.set("q",form.elements.q.value.trim()); params.set("offset",offset);
+      const params = searchPicker.hidden ? new URLSearchParams() : filters(searchCommunes);
+      if (!form.elements.archives.disabled && form.elements.archives.checked) params.set("archives","true");
+      params.set("q",form.elements.q.value.trim()); params.set("offset",offset);
       if (form.elements.family.value) params.set("famille",form.elements.family.value);
       if (!offset) results.replaceChildren();
       const page = await read("/api/consultation/recherche?"+params,begin("recherche"));
@@ -943,7 +959,16 @@
       }
     }
     form.onsubmit = event => { event.preventDefault(); perform(search()); };
-    form.elements.archives.onchange = () => { refresh(); perform(search()); };
+    function updateSearchFields() {
+      const family = form.elements.family.value;
+      searchPicker.hidden = family === "communes";
+      if (searchPicker.hidden) searchPicker.open = false;
+      const archives = form.elements.archives;
+      archives.disabled = Boolean(family && family !== "desordres");
+      archives.closest("label").hidden = archives.disabled;
+    }
+    form.elements.family.onchange = updateSearchFields;
+    form.addEventListener("input", () => { cancel("recherche"); results.replaceChildren(); });
     function reset() {
       dispatchEvent(new CustomEvent("gemapi:selection-assistant", {detail:null}));
       selectedObject = null; BaseAccess.reset(null);
@@ -960,7 +985,8 @@
       resetTerritories();
       catalogue.clear(); syncLegend(); loadTerritoryPreferences(); results.replaceChildren(); form.reset();
       form.elements.family.options.length = 1; communes.clear(); pendingCommunes?.clear(); closeTerritory();
-      $("#territoire-query").value = ""; $("#open-map-territory").textContent = "Toutes les communes";
+      $("#territoire-query").value = ""; searchCommunes.clear(); searchCount(); searchPicker.open = false;
+      $("#search-commune-choices").replaceChildren(); updateSearchFields();
       if (status) status.textContent = "";
     }
     async function start(account) {

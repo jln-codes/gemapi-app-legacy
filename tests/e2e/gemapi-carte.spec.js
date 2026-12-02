@@ -141,8 +141,25 @@ test("filtre communal, repères, aménagements et archives depuis les outils hé
   await filtered;
   const form = page.locator("#map-search");
   await page.getByRole("button",{name:"Rechercher sur la carte"}).click();
-  await form.locator("#open-map-territory").click();
-  await page.locator("#clear-territoire").click(); await page.locator("#submit-territoire").click();
+  await form.locator("#search-communes summary").click();
+  await expect(page.locator("#territoire-modal")).toBeHidden();
+  await expect(form.locator('input[type=file]')).toHaveCount(0);
+  const local = form.locator("#search-commune-choices input");
+  await local.first().check(); await local.nth(1).check();
+  await form.locator("#search-commune-query").fill(code);
+  await expect(local).toHaveCount(1); await expect(local.first()).toBeChecked();
+  const request = page.waitForRequest(r => new URL(r.url()).pathname === "/api/consultation/recherche");
+  await form.getByRole("button",{name:"Rechercher",exact:true}).click();
+  expect(new URL((await request).url()).searchParams.getAll("commune")).toHaveLength(2);
+  await form.locator("[name=family]").selectOption("communes");
+  await expect(form.locator("#search-communes")).toBeHidden();
+  await expect(form.locator("[name=archives]")).toBeHidden();
+  await form.locator("[name=family]").selectOption("");
+  await form.locator("#search-communes summary").click();
+  await form.locator("#search-commune-query").fill("");
+  await expect(local).toHaveCount(64);
+  for (const choice of await local.all()) if (await choice.isChecked()) await choice.uncheck();
+  await form.locator("#search-communes summary").click();
   await form.locator("[name=family]").selectOption("digues_reperes");
   await form.getByRole("button",{name:"Rechercher",exact:true}).click();
   await page.locator("#map-results button").filter({hasText:"Repères de digues"}).first().click();
@@ -162,7 +179,8 @@ test("filtre communal, repères, aménagements et archives depuis les outils hé
   if (!await form.isVisible()) await page.locator("#toggle-map-search").click();
   await form.locator("[name=family]").selectOption("desordres");
   const archived = page.waitForResponse(r => r.url().includes("/api/consultation/recherche?") && r.url().includes("archives=true"));
-  await form.locator("[name=archives]").check(); expect((await archived).status()).toBe(200);
+  await form.locator("[name=archives]").check();
+  await form.getByRole("button",{name:"Rechercher",exact:true}).click(); expect((await archived).status()).toBe(200);
   await page.getByRole("button", {name:/Se déconnecter$/}).click();
 });
 
