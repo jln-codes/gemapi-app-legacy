@@ -29,6 +29,18 @@ test("session dans une PWA Chromium installée, portrait puis paysage hors ligne
     const account = app.locator("#session-account");
     const config = await (await app.request.get("/api/config")).json();
     await expect.poll(() => app.evaluate(() => new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get("v"))).toBe(config.build_id);
+    await app.locator("#toggle-map-legend").tap();
+    const territory = app.locator("#legend-territories");
+    for (const key of ["bassin","administratif"])
+      await territory.locator(`[data-terr-layer="${key}"] [data-terr-visible]`).uncheck();
+    const mask = app.locator("path.territoire-masque");
+    await expect(mask).toHaveCSS("pointer-events","fill");
+    const outside = territory.getByRole("checkbox",{name:"Masque extérieur",exact:true});
+    await outside.uncheck();
+    await expect(mask).toHaveCount(0);
+    await outside.check();
+    await expect(mask).toHaveAttribute("fill-opacity","1");
+    await app.locator("#toggle-map-legend").tap();
     await context.setOffline(true);
     await app.setViewportSize({width:844,height:390});
     await expect(account.locator('[data-session-icon="database-off"]')).toBeVisible();
