@@ -247,6 +247,25 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
             ).fetchall()
             self.assertCountEqual([f["id"] for f in result], [row[0] for row in truth])
             self.assertTrue(result)
+            matches = c.get("/api/consultation/recherche", params={
+                "famille": "prestations", "commune": values, "limite": 100,
+            }).json()["items"]
+            self.assertCountEqual([row["id"] for row in matches], [row[0] for row in truth])
+            self.assertEqual({f["geometry"]["type"].removeprefix("Multi") for f in result},
+                             {"Point", "LineString", "Polygon"})
+            self.assertIn("rattachement", {f["properties"]["origine"] for f in result})
+            parent, code = self.admin.execute(
+                "SELECT s.id,c.insee FROM sites_terrestres s JOIN communes c ON ST_Intersects(s.geom,c.geom) LIMIT 1"
+            ).fetchone()
+            witness = uuid4()
+            self.admin.execute("INSERT INTO desordres(id,designation,site_terrestre_id) VALUES (%s,'Sans tracé',%s)",
+                               (witness, parent))
+            self.addCleanup(self.admin.execute, "DELETE FROM desordres WHERE id=%s", (witness,))
+            for commune, expected in ((code, 1), ("00000", 0)):
+                page = c.get("/api/consultation/recherche", params={
+                    "famille": "desordres", "q": str(witness), "commune": commune,
+                }).json()
+                self.assertEqual(len(page["items"]), expected)
             tree = c.get("/api/systemes-endiguement").json()
             self.assertEqual(sorted(len(s["digues"]) for s in tree["systemes"]), [1, 2])
             for s in tree["systemes"]:

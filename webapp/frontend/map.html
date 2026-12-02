@@ -32,7 +32,14 @@
       <form id="map-search" class="map-read-filters" aria-label="Recherche cartographique" hidden>
         <label>Rechercher un objet<input type="search" name="q" maxlength="128" placeholder="Nom, désignation ou UUID"></label>
         <label>Famille<select name="family"><option value="">Toutes les familles</option></select></label>
-        <button type="button" id="open-map-territory">Toutes les communes</button>
+        <details id="search-communes">
+          <summary>Filtre communal · <span id="search-commune-count">Toutes les communes</span></summary>
+          <label>Rechercher une commune (nom ou INSEE)
+            <input id="search-commune-query" type="search" maxlength="128" autocomplete="off">
+          </label>
+          <div id="search-commune-choices" class="territoire-choices"></div>
+          <button id="search-commune-next" type="button" hidden>Communes suivantes</button>
+        </details>
         <label><input type="checkbox" name="archives"> Inclure les désordres archivés</label>
         <button type="submit">Rechercher</button>
         <div id="map-results" aria-live="polite"></div>
