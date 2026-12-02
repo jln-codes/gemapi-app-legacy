@@ -49,13 +49,19 @@
       let editedGeometry,
         vertexLayer = null,
         axis;
+      const parent = api.parentSelector(inputs);
       for (const field of inputs) {
         const section = field.reference
           ? "attachments"
           : ["nom", "intitule", "designation", "libelle"].includes(field.name)
             ? "identification"
             : "characteristics";
-        fields[section].push(api.descriptor(field, state?.champs[field.name]));
+        const definition = api.descriptor(field, state?.champs[field.name]);
+        if (field.parent_unique) {
+          if (!fields[section].includes(parent.field)) fields[section].push(parent.field);
+          definition.label = "Objet patrimonial";
+        }
+        fields[section].push(definition);
       }
       for (const slot of key === "photos"
         ? ["original"]
@@ -133,7 +139,9 @@
           signature = null;
           preview?.remove();
         };
-        view.extensions.append(
+        const riverHost = parent ? river.closest("label") : view.extensions;
+        view.controls.get("famille_patrimoniale")?.addEventListener("change", river.onchange);
+        riverHost.append(
           api.button("Prévisualiser le cours d’eau", async () => {
             try {
               const selected = river.value;
@@ -506,6 +514,7 @@
         );
         api.forget(owner, "carte", held);
       }
+      parent?.bind(view.controls, held && Object.hasOwn(held.values, parent.field.name));
       async function save(event) {
         event.preventDefault();
         if (!live() || editor.pending || editor.uncertain || !view.form.reportValidity()) return;

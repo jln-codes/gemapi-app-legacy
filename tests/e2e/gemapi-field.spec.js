@@ -49,6 +49,9 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
   context,
 }) => {
   test.setTimeout(220000);
+  const suffix = require("node:crypto").randomUUID();
+  const observationTitle = "Observation privée du terrain " + suffix;
+  const photoTitle = "Original privé du terrain " + suffix;
   await login(page, "gestion");
   await openRecord(page, "observations", parent);
   const consultation = page.locator("#map-read-detail");
@@ -86,22 +89,30 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
     .getByRole("button", { name: "Créer · Observations", exact: true })
     .click();
   const form = field.locator("#terrain-local-edition");
-  await form.locator("[name=designation]").fill("Observation privée du terrain");
+  await form.locator("[name=designation]").fill(observationTitle);
   await form.locator("[name=date_observation]").fill("2026-11-17");
+  await form.getByLabel("Famille patrimoniale").selectOption("desordre_id");
   const target = form.locator("[name=desordre_id]");
   await target.focus();
   await expect.poll(() => target.locator("option").count()).toBeGreaterThan(1);
   await target.selectOption({ index: 1 });
+  const selectedParent = await target.inputValue();
+  await expect(field.locator("#offline-status")).toContainText("Brouillon conservé");
+  await field.locator("#field-lock").click();
+  await unlock(field, secret);
+  await field.getByRole("button", {name:/Reprendre le brouillon/}).click();
+  await expect(form.getByLabel("Famille patrimoniale")).toHaveValue("desordre_id");
+  await expect(target).toHaveValue(selectedParent);
   await form.getByRole("button", { name: "Enregistrer" }).click();
   await expect(field.locator("[data-count=pending]")).toHaveText("1");
   await field
     .locator("#field-records")
     .getByRole("button", { name: /Créer · Photo/ })
     .click();
-  await form.locator("[name=designation]").fill("Original privé du terrain");
+  await form.locator("[name=designation]").fill(photoTitle);
   const observation = form.locator("[name=observation_id]");
-  await form.locator('[name=observation_id] + input[type=search]').fill("Observation privée du terrain");
-  await observation.selectOption({ label: "Observation privée du terrain" });
+  await form.locator('[name=observation_id] + input[type=search]').fill(observationTitle);
+  await observation.selectOption({ label: observationTitle });
   await form.locator("[type=file]").setInputFiles("demo/photos/photo_4x3.jpg");
   await expect(field.locator("#offline-status")).toContainText("Brouillon conservé");
   await field.locator("#field-lock").click();
@@ -116,7 +127,7 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
     .getByRole("button", { name: /Reprendre le brouillon/ })
     .click();
   const photoForm = restored.locator("#terrain-local-edition");
-  await expect(photoForm.locator("[name=designation]")).toHaveValue("Original privé du terrain");
+  await expect(photoForm.locator("[name=designation]")).toHaveValue(photoTitle);
   expect(await photoForm.locator("[type=file]").evaluate((i) => i.files[0].size)).toBe(
     fs.statSync("demo/photos/photo_4x3.jpg").size,
   );
@@ -157,7 +168,7 @@ test("Réouverture sans réseau, saisie liée, original, synchronisation et isol
   await restored.locator("[data-synchronize-now]").click();
   await expect(restored.locator("[data-count=synced]")).toHaveText("3");
   const result = await restored.request.get(
-    "/api/consultation/recherche?famille=photos&q=Original%20priv%C3%A9%20du%20terrain",
+    "/api/consultation/recherche?famille=photos&q=" + encodeURIComponent(photoTitle),
     { headers: await owner(restored) },
   );
   expect(result.ok()).toBe(true);

@@ -87,6 +87,7 @@ test("GPS simulé sur écran étroit et dessin surfacique dans le formulaire Car
   await page.locator('details:has([data-create-type=desordres]) > summary').click();
   await page.locator("[data-create-type=desordres]").click();
   await form.locator("[name=designation]").fill("Position simulée");
+  await form.getByLabel("Famille patrimoniale").selectOption("ouvrage_particulier_id");
   const parent = form.locator("[name=ouvrage_particulier_id]");
   await parent.focus();
   await expect(parent.locator("option").nth(1)).toBeAttached();
@@ -185,4 +186,51 @@ test("Une coupure conserve la saisie et l’original dans l’onglet du proprié
   });
   page.once("dialog", (d) => d.accept());
   await form.locator("[data-role=close]").click();
+});
+
+test("Familles patrimoniales, validation et changement atomique du parent depuis Base", async ({page}) => {
+  await login(page, "gestion");
+  await expect(page.locator("#map")).toHaveAttribute("aria-busy","false",{timeout:45000});
+  const counts = await page.evaluate(async () => {
+    const families = ["desordres","observations","prestations","vegetation","mobilier","cheminements"];
+    return Promise.all(families.map(async family => {
+      const {champs} = await GemapiEditing.loadForm(family);
+      return champs.filter(f => f.parent_unique).length;
+    }));
+  });
+  expect(counts).toEqual([12,12,10,5,5,5]);
+  await page.locator("#toggle-create-menu").click();
+  await page.locator('details:has([data-create-type=desordres]) > summary').click();
+  await page.locator("[data-create-type=desordres]").click();
+  const form = page.locator("#terrain-edition");
+  const family = form.getByLabel("Famille patrimoniale");
+  await expect(family.locator("option")).toHaveCount(13);
+  await form.locator("[name=designation]").fill("Rattachement de recette");
+  await form.getByRole("button",{name:"Enregistrer"}).click();
+  expect(await family.evaluate(el => el.validity.valueMissing)).toBe(true);
+  await family.selectOption("digue_id");
+  const first = form.locator("[name=digue_id]");
+  await first.focus();
+  await expect(first.locator("option").nth(1)).toBeAttached();
+  await first.selectOption({index:1});
+  if (process.env.GEMAPI_BASE_CAPTURES) await form.screenshot({path:process.env.GEMAPI_BASE_CAPTURES+"/parent-carte.png"});
+  const create = page.waitForResponse(r=>r.request().method()==="POST" && r.url().endsWith("/api/desordres"));
+  await form.getByRole("button",{name:"Enregistrer"}).click();
+  const created = await (await create).json();
+  await page.goto("/base?entity=desordres&id="+created.id);
+  await page.locator("#data-entity-detail-edit").click();
+  const base = page.locator(".base-detail-editor");
+  await expect(base.getByLabel("Famille patrimoniale")).toHaveValue("digue_id");
+  await expect(base.locator("[name=digue_id]")).toHaveValue(created.champs.digue_id);
+  await base.getByLabel("Famille patrimoniale").selectOption("ouvrage_particulier_id");
+  const second = base.locator("[name=ouvrage_particulier_id]");
+  await second.focus();
+  await expect(second.locator("option").nth(1)).toBeAttached();
+  await second.selectOption({index:1});
+  const id = await second.inputValue();
+  const update = page.waitForResponse(r=>r.request().method()==="PUT" && r.url().endsWith("/api/desordres/"+created.id));
+  await base.getByRole("button",{name:"Enregistrer"}).click();
+  const result = await update;
+  expect(result.request().postDataJSON().champs).toEqual({digue_id:null,ouvrage_particulier_id:id});
+  expect((await result.json()).champs).toMatchObject({digue_id:null,ouvrage_particulier_id:id});
 });

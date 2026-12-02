@@ -57,7 +57,15 @@
         group.append(caption,input);
         grid.append(group);
       }
+      const parentSelector = api.parentSelector(fields);
       for (const field of fields) {
+        if (field.parent_unique && !controls.has(parentSelector.field.name)) {
+          const family = document.createElement("select");
+          family.required = true;
+          for (const [value,text] of parentSelector.field.options) family.add(new Option(text,value));
+          controls.set(parentSelector.field.name,family);
+          addField(parentSelector.field.name,parentSelector.field.label,family,"wide");
+        }
         const value = record?.champs[field.name];
         const descriptor = api.descriptor(field,value);
         const input = document.createElement(["select", "textarea"].includes(descriptor.kind) ? descriptor.kind : "input");
@@ -70,7 +78,7 @@
         input.value = value ?? "";
         initial.set(field.name,input.value);
         controls.set(field.name,input);
-        const label = BaseDetailView.fieldLabel(field.name,field.label);
+        const label = field.parent_unique ? "Objet patrimonial" : BaseDetailView.fieldLabel(field.name,field.label);
         const kind = field.type === "bool" ? "boolean" : descriptor.kind;
         addField(field.name,label,input,BaseDetailView.fieldSize(field.name,kind,field.reference || field.choices));
         if (field.reference) api.attachOptions(input,`/api/edition/${key}/options/${field.name}`,
@@ -87,7 +95,9 @@
       const river = controls.get("cours_eau_id") || controls.get("riviere_id");
       if (river) {
         river.addEventListener("change", () => { signature = null; });
-        form.append(api.button("Vérifier la référence hydrographique",async () => {
+        const riverHost = parentSelector ? river.closest(".base-editor-field") : form;
+        controls.get("famille_patrimoniale")?.addEventListener("change", () => { signature = null; });
+        riverHost.append(api.button("Vérifier la référence hydrographique",async () => {
           try {
             const id = river.value;
             const r = await api.send("/api/edition/reference/" + id + "/apercu");
@@ -138,6 +148,7 @@
           ? "Résultat à vérifier avant une nouvelle saisie." : "Saisie de cet onglet retrouvée.";
         api.forget(owner,"base",held);
       }
+      parentSelector?.bind(controls, held?.values.some(([name]) => name === parentSelector.field.name));
       form.oninput = () => { current.dirty = true; };
       form.onsubmit = async event => {
         event.preventDefault();
