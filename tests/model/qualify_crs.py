@@ -151,6 +151,8 @@ def verify_http(db, srid, controls, folder):
             components.append(2154)
         incompatible = hashlib.sha256(json.dumps(components).encode()).hexdigest()
         body = {"creation_id": str(uuid4()), "champs": {"designation": "Replay", "ouvrage_particulier_id": parent}}
+        parent_revision = api.get("/api/edition/ouvrages_particuliers/formulaire", params={"id": parent}).json()["objet"]["revision"]
+        body["references"] = {"ouvrage_particulier_id": {parent: parent_revision}}
         refused = api.post("/api/desordres", json=body, headers={"X-Gemapi-Terrain": incompatible})
         assert refused.status_code == 409
         assert (
