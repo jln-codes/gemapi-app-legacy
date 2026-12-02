@@ -213,7 +213,9 @@ TARGETS = {
     "cheminement_id": "cheminements",
     "vegetation_id": "vegetation",
 }
-PARENTS["desordres"] = {**TARGETS, "digue_id": "digues"}
+PARENTS["desordres"] = {**TARGETS, "digue_id": "digues",
+    "equipement_mesure_id": "equipements_mesure", "ouvrage_hydraulique_id": "ouvrages_hydrauliques",
+    "ouvrage_particulier_id": "ouvrages_particuliers"}
 PARENTS["prestations"] = {**TARGETS, "digue_id": "digues", "cours_eau_id": "cours_eau"}
 PARENTS["observations"] = {
     **TARGETS,
@@ -232,12 +234,6 @@ LINKS = [
         "sites_terrestres",
     ),
 ]
-for table, col in (
-    ("equipements_mesure", "equipement_mesure_id"),
-    ("ouvrages_particuliers", "ouvrage_particulier_id"),
-    ("ouvrages_hydrauliques", "ouvrage_hydraulique_id"),
-):
-    LINKS.append((table + "__desordres", col, table, "desordre_id", "desordres"))
 for col, target in (
     ("cheminement_id", "cheminements"),
     ("autre_ouvrage_hydraulique_id", "ouvrages_hydrauliques"),

@@ -52,7 +52,7 @@ class HydroAssociationTests(unittest.TestCase):
         cls.db.autocommit = True
         cls.addClassCleanup(cls.db.close)
         cls.q("CREATE SCHEMA extensions; CREATE EXTENSION postgis WITH SCHEMA extensions;")
-        cls.q((ROOT / "model/schema_v0.7.0.sql").read_text())
+        cls.q((ROOT / "model/schema_v0.8.0.sql").read_text())
         cls.q((ROOT / "model/roles.sql").read_text())
         # Match deployed QGIS logins: the provider resolves PostGIS functions
         # through its login search_path, independently of our SQL test cursor.

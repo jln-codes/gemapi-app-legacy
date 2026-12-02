@@ -5,9 +5,9 @@ from pathlib import Path
 import re
 
 MANIFEST = "gemapi-distribution.json"
-MODEL = "0.7.0"
+MODEL = "0.8.0"
 MODEL_SQL = (
-    "model/schema_v0.7.0.sql", "model/roles.sql", "model/territoires.sql",
+    "model/schema_v0.8.0.sql", "model/roles.sql", "model/territoires.sql",
     "model/territoires_roles.sql",
 )
 DATA_SQL = tuple(f"demo/sql/{name}.sql" for name in (
@@ -18,7 +18,7 @@ PUBLIC_FILES = {"docker/compose.demo-public.yaml", "docker/caddy/Caddyfile.publi
 FILES = frozenset((
     ".env.example", "LICENSE", "NOTICE", "compose.yaml", "demo/data/SOURCES.md",
     "demo/data/import_demo.py", "docs/GEMAPI-DISTRIBUTION.md", "model/install.py",
-    "docker/caddy/Caddyfile", "docker/compose.demo-ca.yaml", "docker/compose.demo-gateway.yaml",
+    "docker/caddy/Caddyfile", "docker/compose.demo-ca.yaml", "docker/compose.demo-gateway.yaml", "docker/compose.demo-tls-existing.yaml",
     "docker/compose.demo-socket.yaml", "docker/compose.ghcr.yaml",
     "gemapi/__init__.py", "gemapi/crs.py",
     "scripts/install-demo.sh", "scripts/install_demo.py", "scripts/local_postgres.py",

@@ -1,6 +1,6 @@
 # Jeu de données de démonstration GEMAPI
 
-Le scénario se situe autour de Montagny, près de Lyon. Le jeu utilise le modèle GEMAPI v0.7.0, son complément territorial et le Lambert-93 (EPSG:2154). Les communes et les deux contours proviennent du lot territorial validé. Les cours d’eau, les systèmes, les digues, les sites, les interventions et les constats sont fictifs. Les contours administratif et hydrographique sont deux configurations indépendantes du scénario.
+Le scénario se situe autour de Montagny, près de Lyon. Le jeu utilise le modèle GEMAPI v0.8.0, son complément territorial et le Lambert-93 (EPSG:2154). Les communes et les deux contours proviennent du lot territorial validé. Les cours d’eau, les systèmes, les digues, les sites, les interventions et les constats sont fictifs. Les contours administratif et hydrographique sont deux configurations indépendantes du scénario.
 
 ## Reconstruction du jeu de données de démonstration sur une base neuve
 
@@ -31,6 +31,8 @@ Les trois exports territoriaux sont distincts. La commune conserve son code INSE
 ## Parcours
 
 Les deux systèmes regroupent trois digues et sept tronçons sur la Serpentine et le Courant des Saules. Trois aménagements ont un stockage, une section et au total quatre ouvrages. Trois sites terrestres apportent des emprises distinctes. Les prestations conservent les 100 identifiants et les quantités déclarées du jeu précédent. Les 100 désordres, dont 25 actifs, alimentent les rapports. Les 161 observations disposent chacune d’une ou deux illustrations.
+
+Dans la v0.8.0, les 100 désordres ont chacun un parent. « Affaissement de crête réparé » (`81ad283b-11cd-5436-9668-bfcda8a84de5`) conserve le tronçon de crête Tron-02 (`1024598f-8f4c-5e57-8a28-22c942f6cc5a`). Sa désignation décrit la crête et il n’a pas de géométrie propre. L’escalier de visite se situe sur ce tronçon et l’échelle de suivi sur un autre. Ces deux anciens liens du jeu fictif ont été retirés. Les UUID, géométries, observations et photos sont conservés.
 
 Le projet `prestations_demo.qgz` ouvre le patrimoine fictif du jeu de démonstration. Définir le service libpq local `gemapi_demo` dans le fichier de services du poste QGIS et y indiquer la base préparée. L’utilisateur s’authentifie avec son compte PostgreSQL individuel. Le projet de démonstration emploie le schéma `gemapi`. Pour un PostGIS installé dans un schéma séparé, adapter le `search_path` du service. [Utilisation du plugin](../plugin/README.md)
 

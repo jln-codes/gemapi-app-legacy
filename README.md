@@ -57,7 +57,7 @@ La DSI configure le service et l’accès à une seule destination PostgreSQL/Po
 
 ## Modèle, démonstration et QGIS
 
-Le produit partage le modèle patrimonial v0.7.0 entre la webapp et le plugin QGIS. La maintenance SQL et la reconstruction de la démo sont explicites. Voir [l’installation et les permissions](model/README.md), [la reconstruction de la démonstration](demo/README.md) et [le plugin et le projet QGIS](plugin/README.md).
+Le produit partage le modèle patrimonial v0.8.0 entre la webapp et le plugin QGIS. La maintenance SQL et la reconstruction de la démo sont explicites. Voir [l’installation et les permissions](model/README.md), [la reconstruction de la démonstration](demo/README.md) et [le plugin et le projet QGIS](plugin/README.md).
 
 ## Licences
 

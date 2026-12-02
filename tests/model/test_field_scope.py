@@ -99,7 +99,7 @@ class FieldScopeTest(DisposableDemo, unittest.TestCase):
             payload["creation_id"] = str(uuid4())
             self.assertEqual(c.post(path("observations"), json=payload, headers=headers).status_code, 409)
             obs = c.post(
-                path("desordres"), json={"champs": {"designation": "Parent provisoire de recette"}}
+                path("desordres"), json={"champs": {"designation": "Parent provisoire de recette", "digue_id": str(self.admin.execute("SELECT id FROM digues LIMIT 1").fetchone()[0])}}
             ).json()
             payload["champs"].pop("urgence_id")
             payload["references"].pop("urgence_id")

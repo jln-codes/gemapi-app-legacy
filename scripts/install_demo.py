@@ -87,11 +87,14 @@ def runtime_config(settings, reader, login, local=None):
     origin = settings.get("public_origin") or f"http://127.0.0.1:{settings['web_port']}"
     ca = "/run/gemapi-demo/ca.pem" if settings["ca_hash"] else "/etc/ssl/certs/ca-certificates.crt"
     files = "compose.yaml"
+    extra = {}
     if settings.get("public_origin"):
         files += ":docker/compose.demo-public.yaml"
+        if settings.get("tls_project"):
+            files += ":docker/compose.demo-tls-existing.yaml"
+            extra["GEMAPI_TLS_PROJECT"] = settings["tls_project"]
     if settings["ca_hash"]:
         files += ":docker/compose.demo-ca.yaml"
-    extra = {}
     host = settings["db_host"]
     project = settings["database"].replace("_", "-") + "-" + settings["instance"][:8]
     if local:
@@ -522,11 +525,16 @@ def dispatch(options):
     )})
     mode = options.mode
     args.public_origin = getattr(options, "public_origin", None)
+    args.tls_project = getattr(options, "tls_project", None)
+    if args.tls_project and not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", args.tls_project):
+        raise ValueError("Nom du projet Compose TLS invalide.")
     existing = PRIVATE / "installation.json"
     recorded = json.loads(existing.read_text()).get("public_origin") if existing.exists() else None
     if args.public_origin and existing.exists() and args.public_origin != recorded:
         raise ValueError("L’origine demandée diffère de celle de l’installation existante.")
     public = args.public_origin or recorded
+    if args.tls_project and not public:
+        raise ValueError("La reprise des volumes TLS nécessite le mode public.")
     if public:
         if public != "https://gemapi.dev" or not (ROOT / demo_distribution.MANIFEST).is_file():
             raise ValueError("Le mode public nécessite le kit autonome et l’origine https://gemapi.dev.")
@@ -625,6 +633,7 @@ def main():
     cli.add_argument("--db-host", help="Nom TLS vu depuis Docker (défaut : host.docker.internal)")
     cli.add_argument("--db-port", type=port, help="Port PostgreSQL vu depuis Docker (défaut : 5432)")
     cli.add_argument("--ca", help="Fichier PEM de l’autorité PostgreSQL si elle est privée")
+    cli.add_argument("--tls-project", help="Réutiliser les deux volumes TLS existants de ce projet Compose public")
     cli.add_argument("--public-origin", choices=("https://gemapi.dev",),
                      help="Installer la démonstration publique HTTPS du kit autonome sur le cluster Ubuntu")
     cli.add_argument("--web-port", type=port, help="Port HTTP sur la boucle locale (défaut : 8080)")

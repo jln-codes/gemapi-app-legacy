@@ -2,8 +2,6 @@
 BEGIN;
 SELECT pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog,%I,%I', n.nspname, 'gemapi'), true) FROM pg_catalog.pg_extension AS e JOIN pg_catalog.pg_namespace AS n ON n.oid=e.extnamespace WHERE e.extname='postgis';
 INSERT INTO gemapi.desordres (id,designation,date_debut,date_fin,type_desordre_id,categorie_desordre_id,valid,geometry,troncon_id) VALUES ('81ad283b-11cd-5436-9668-bfcda8a84de5','Affaissement de crête réparé','2026-01-12'::date,'2026-03-12'::date,'RefTypeDesordre:4','RefCategorieDesordre:3',true,NULL,'1024598f-8f4c-5e57-8a28-22c942f6cc5a');
-INSERT INTO gemapi.equipements_mesure__desordres (equipement_mesure_id,desordre_id) VALUES ('e43d23b2-5cc1-500c-a324-364729938bd2','81ad283b-11cd-5436-9668-bfcda8a84de5');
-INSERT INTO gemapi.ouvrages_particuliers__desordres (ouvrage_particulier_id,desordre_id) VALUES ('6fde92b1-c157-5c08-874f-ee65acaa302b','81ad283b-11cd-5436-9668-bfcda8a84de5');
 INSERT INTO gemapi.observations (id,designation,date_observation,desordre_id,valid,urgence_id) VALUES ('ca660b66-9d16-527c-ba57-12787936d687','Réparation constatée','2026-03-12'::date,'81ad283b-11cd-5436-9668-bfcda8a84de5',true,'RefUrgence:1');
 INSERT INTO gemapi.desordres (id,designation,date_debut,date_fin,type_desordre_id,categorie_desordre_id,valid,geometry,troncon_id) VALUES ('c3dcff2d-fd33-5cac-9f92-07656d9e9b7e','Érosion en berge','2026-01-10'::date,NULL,'RefTypeDesordre:1','RefCategorieDesordre:1',true,NULL,'f41c613e-9039-5ab7-85a9-6e3d6d5042d9');
 INSERT INTO gemapi.observations (id,designation,date_observation,desordre_id,valid,urgence_id) VALUES ('874788f1-5fda-596f-8f13-22bcdece79f0','Extension à surveiller','2026-02-10'::date,'c3dcff2d-fd33-5cac-9f92-07656d9e9b7e',true,'RefUrgence:3');
