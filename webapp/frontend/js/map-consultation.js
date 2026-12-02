@@ -706,6 +706,16 @@
             void loadLayer(key);
           };
           layers.set(key,{group,toggle,features:[]});
+          if (key === "desordres") {
+            const item = layers.get(key);
+            item.choices = new Map();
+            item.choiceKey = feature => DisorderUrgencyStyle.featureKey(feature) ?? "sans-observation";
+            for (const choice of disorderBlock.querySelectorAll("input[data-urgency]")) {
+              const level = choice.dataset.urgency;
+              item.choices.set(level,choice);
+              choice.onchange = () => { preference(key+"."+level,choice.checked); paint(key); };
+            }
+          }
           if (key === "prestations") {
             const detail = document.createElement("details"), summary = document.createElement("summary");
             summary.textContent = "Statuts des prestations"; detail.append(summary); section.append(detail);

@@ -25,10 +25,15 @@
     return PALETTE[urgencyId] || NO_URGENCY;
   }
 
-  function resolveFeature(feature) {
+  function featureKey(feature) {
     const props = feature?.properties;
-    if (props?.derniere_observation_id && props.dernier_niveau_urgence_id == null) return UNRECORDED;
-    return resolve(props?.dernier_niveau_urgence_id ?? null);
+    if (props?.derniere_observation_id && props.dernier_niveau_urgence_id == null)
+      return "observation-sans-urgence";
+    return props?.dernier_niveau_urgence_id ?? null;
+  }
+
+  function resolveFeature(feature) {
+    return resolve(featureKey(feature));
   }
 
   function pathStyle(feature, interaction = "default") {
@@ -53,5 +58,5 @@
     });
   }
 
-  return { NO_URGENCY, PALETTE, pathStyle, pointVariables, resolve, resolveFeature };
+  return { NO_URGENCY, PALETTE, featureKey, pathStyle, pointVariables, resolve, resolveFeature };
 });
