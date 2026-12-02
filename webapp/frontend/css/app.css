@@ -816,7 +816,7 @@ main.heritage-open, main.legend-open {
   align-items: center;
   display: flex;
   flex: 0 0 auto;
-  gap: 0.4rem;
+  gap: .125rem;
   margin-left: auto;
 }
 
@@ -827,11 +827,15 @@ main.heritage-open, main.legend-open {
   border-radius: 0.3rem;
   color: var(--app-white);
   display: inline-flex;
-  flex: 0 0 var(--header-command-size);
+  flex: 0 0 var(--header-action-width, 2.25rem);
   height: var(--header-command-size);
   justify-content: center;
-  min-width: var(--header-command-size);
+  min-width: var(--header-action-width, 2.25rem);
   padding: 0;
+}
+
+@media (pointer: coarse) {
+  .header-actions { --header-action-width: 2.75rem; }
 }
 
 .header-glyph { display: inline-flex; }
@@ -4409,6 +4413,12 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 
   main:not([data-technical-shell]) .app-brand {
     display: none;
+  }
+
+  .app-header[data-runtime="standalone"] .app-brand { display: none; }
+  .app-header[data-runtime="standalone"] .main-navigation .menu-button { padding-inline: .25rem; }
+  @media (pointer: coarse) {
+    .app-header[data-runtime="standalone"] .header-network-status { --header-action-width: 1.75rem; }
   }
 
   [data-technical-shell] .app-brand {
