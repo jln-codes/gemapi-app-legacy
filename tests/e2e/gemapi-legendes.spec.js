@@ -91,3 +91,60 @@ test("Prestations dessinées par statut et par périmètre patrimonial",async({p
   const limited=await excludeFirstSystem(page,"prestations");
   await expect.poll(()=>drawn(page,"prestations"),{timeout:30000}).toEqual(visible(limited));
 });
+
+test("Désordres dessinés selon la dernière urgence dans le périmètre patrimonial",async({page})=>{
+  const levels = ["RefUrgence:1","RefUrgence:3","RefUrgence:4","RefUrgence:99","observation-sans-urgence","sans-observation"];
+  const key = f => f.properties.dernier_niveau_urgence_id ??
+    (f.properties.derniere_observation_id ? "observation-sans-urgence" : "sans-observation");
+  let features;
+  await page.route(/\/api\/desordres\?/,async route=>{
+    const response=await route.fetch();
+    const data=await response.json();
+    // Chaque niveau sur chaque famille géométrique, dans l'emprise de la démo.
+    const point = data.features.find(f=>f.geometry.type==="Point");
+    if (point) {
+      const [x,y]=point.geometry.coordinates;
+      const line=[[x,y],[x+0.001,y+0.001]];
+      const polygon=[[[x,y],[x+0.001,y],[x,y+0.001],[x,y]]];
+      const geometries = {Point:[x,y], MultiPoint:line, LineString:line, MultiLineString:[line],
+        Polygon:polygon, MultiPolygon:[polygon]};
+      for (const [type,coordinates] of Object.entries(geometries)) {
+        for (const level of levels) {
+          const sample=structuredClone(point);
+          sample.geometry={type,coordinates};
+          sample.id=type+"-"+level;
+          sample.properties.derniere_observation_id=level==="sans-observation" ? null : "observation-test";
+          sample.properties.dernier_niveau_urgence_id=level.startsWith("RefUrgence:") ? level : null;
+          data.features.push(sample);
+        }
+      }
+    }
+    features=data.features;
+    await route.fulfill({response,json:data});
+  });
+  await connect(page);
+  const master=page.locator("[data-disorder-layer-master]");
+  await master.check();
+  await page.locator(".legend-disorders-toggle").click();
+  const options=page.locator("#legend-disorder-urgencies");
+  await expect(options.getByRole("checkbox")).toHaveCount(6);
+  await expect.poll(()=>features?.length || 0,{timeout:45000}).toBeGreaterThan(6);
+  expect(new Set(features.map(f=>f.geometry.type.replace("Multi","")))).toEqual(new Set(["Point","LineString","Polygon"]));
+  const enabled = new Set(levels);
+  const ids = rows=>rows.filter(f=>enabled.has(key(f))).map(f=>f.id).sort();
+  await expect.poll(()=>drawn(page,"desordres"),{timeout:30000}).toEqual(ids(features));
+  await capture(page,"legende-desordres");
+  for (const level of levels) {
+    await options.locator('[data-urgency="'+level+'"]').uncheck();
+    enabled.delete(level);
+    await expect.poll(()=>drawn(page,"desordres")).toEqual(ids(features));
+  }
+  await options.getByLabel("Élevée",{exact:true}).check();
+  enabled.add("RefUrgence:4");
+  await master.uncheck();
+  await expect.poll(()=>drawn(page,"desordres")).toEqual([]);
+  await master.check();
+  await expect.poll(()=>drawn(page,"desordres"),{timeout:30000}).toEqual(ids(features));
+  const limited=await excludeFirstSystem(page,"desordres");
+  await expect.poll(()=>drawn(page,"desordres"),{timeout:30000}).toEqual(ids(limited));
+});

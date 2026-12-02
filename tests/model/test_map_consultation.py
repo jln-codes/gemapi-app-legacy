@@ -438,6 +438,17 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
                 self.assertTrue(recent["derniere_observation_id"].endswith("003"))
                 self.assertNotIn(str(id), {f["id"] for f in c.get("/api/desordres").json()["features"]})
                 self.assertIn(str(id), {f["id"] for f in c.get("/api/desordres?archives=true").json()["features"]})
+
+                def layer_properties():
+                    return next(f["properties"] for f in c.get("/api/desordres?archives=true").json()["features"]
+                                if f["id"] == str(id))
+
+                self.admin.execute("UPDATE observations SET urgence_id=NULL WHERE id=%s", (recent["derniere_observation_id"],))
+                self.assertEqual(layer_properties()["urgence_recente"], "Non renseignée")
+                self.admin.execute("DELETE FROM observations WHERE id=%s", (recent["derniere_observation_id"],))
+                self.assertEqual(layer_properties()["dernier_niveau_urgence_id"], "RefUrgence:3")
+                self.admin.execute("DELETE FROM observations WHERE desordre_id=%s", (id,))
+                self.assertEqual(layer_properties()["urgence_recente"], "Sans observation")
         finally:
             self.admin.execute("DELETE FROM observations WHERE desordre_id=%s", (id,))
             self.admin.execute("DELETE FROM desordres WHERE id=%s", (id,))
