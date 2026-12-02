@@ -5,7 +5,7 @@ import math
 from psycopg.types.json import Jsonb
 
 from .base_reads import label
-from .map_reads import FAMILIES, PARENTS, fail
+from .map_reads import FAMILIES, PARENTS, PATRIMONY_ELEMENTS, fail
 
 FIELDS = {
     "systemes": "libelle designation commentaire classement population_protegee niveau_protection valid",
@@ -109,6 +109,8 @@ def describe(db, key):
     for name in names:
         field = by_name[name]
         field["label"] = FAMILIES[field["reference"]].title if field["reference"] in FAMILIES else label(name)
+        if key in (*PATRIMONY_ELEMENTS, "desordres", "observations", "prestations") and name in PARENTS[key]:
+            field["parent_unique"] = True
         if name in GEOMETRY:
             field["types"] = (
                 ["LineString"]

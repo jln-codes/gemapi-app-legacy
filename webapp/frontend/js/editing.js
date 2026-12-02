@@ -109,6 +109,33 @@
       ...(kind === "select" ? { options } : {}),
     };
   }
+  // La valeur du sélecteur de famille est le nom de la FK dans le descripteur SQL.
+  function parentSelector(fields) {
+    const parents = fields.filter(f => f.parent_unique);
+    if (!parents.length) return null;
+    const field = {
+      name: "famille_patrimoniale", kind: "select", label: "Famille patrimoniale", required: true,
+      options: [["", "—"], ...parents.map(f => [f.name, f.label])],
+    };
+    function bind(controls, restored) {
+      const family = controls.get(field.name);
+      if (!restored) family.value = parents.find(f => controls.get(f.name).value)?.name || "";
+      function select() {
+        for (const f of parents) {
+          const object = controls.get(f.name);
+          const active = f.name === family.value;
+          object.closest("label, .base-editor-field").hidden = !active;
+          object.disabled = !active;
+          object.required = active;
+          if (!active) object.value = "";
+        }
+      }
+      select();
+      family.addEventListener("input", select);
+      family.addEventListener("change", select);
+    }
+    return {field, bind};
+  }
   function attachOptions(input, url, isCurrent, onError, read = send, {compact = false, label} = {}) {
     const search = document.createElement("input");
     search.type = "search";
@@ -191,6 +218,7 @@
     permissions,
     capabilities,
     descriptor,
+    parentSelector,
     attachOptions,
     loadForm,
     mutation,

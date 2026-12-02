@@ -24,6 +24,8 @@ L’absence de révision donne 428. Un conflit, une référence périmée ou une
 
 ## Formulaires de terrain
 
+Pour les désordres et les observations (12 familles parentes), les prestations (10), ainsi que la végétation, le mobilier et les cheminements (5 chacun), le descripteur marque chaque clé étrangère de rattachement avec `parent_unique`. Carte, Base et dossier terrain proposent « Famille patrimoniale » puis « Objet patrimonial ». Un changement de famille efface le choix précédent. La mutation porte ensemble la nouvelle référence et la mise à null de l’ancienne. La création depuis une fiche conserve son rattachement contextuel. Hors ligne, la liste des objets provient du dossier préparé.
+
 La création d’une digue inclut `repere` avec la rivière prévisualisée, sa signature, la rive et les deux fractions. Le serveur pose les deux identités dans une seule transaction. L’édition du repère se fait par son identité propre. Les sections hydrauliques suivent la même vérification de la référence source. Systèmes, observations et photographies conservent leur localisation par relation. L’axe facultatif du tronçon et sa géométrie physique restent deux champs distincts.
 
 Le transport géométrique utilise les coordonnées WGS84 longitude/latitude. PostGIS transforme dans le CRS installé du schéma. Les champs de géométrie omis à la modification conservent leurs octets d’origine. Les fractions, les types de tronçon, les références exclusives, les mesures et la localisation par repli sont validés ou calculés par le DDL. La dernière date de suivi et l’urgence sont portées par l’observation. Une date de fin archive le désordre.

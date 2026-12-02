@@ -165,7 +165,14 @@
           form = data.forms[key],
           record = data.records[entity(key, id)];
         if (!form || (id && !record)) throw new Error("Cette fiche ne fait pas partie du dossier préparé.");
-        return { champs: form.champs, objet: record?.state };
+        let champs = form.champs;
+        // Les dossiers v0.8 préparés avant FORMULAIRES-02 contiennent déjà les tables référencées.
+        if (["desordres","observations","prestations","vegetation","mobilier","cheminements"].includes(key)
+            && !champs.some(field => field.parent_unique)) {
+          champs = champs.map(field => EntityNavigation.ENTITY_CLASSES.includes(field.reference)
+            ? {...field, parent_unique:true} : field);
+        }
+        return { champs, objet: record?.state };
       },
       mutation: (key, old, changes, extra) => vault.update((d) => intent(d, key, old, changes, extra)),
       async upload(key, state, slot, file) {
