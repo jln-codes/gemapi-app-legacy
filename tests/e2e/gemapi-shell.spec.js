@@ -77,8 +77,11 @@ test("Le shell et le cartouche s’ouvrent hors ligne en vue étroite", async ({
   const offline = await context.newPage();
   await offline.goto("/");
   await expect(offline.getByRole("img", { name: "gemapi.app" })).toBeVisible();
-  expect(await offline.getByRole("img", { name: "gemapi.app" })
-    .evaluate(img => img.complete && img.naturalWidth)).toBe(1200);
+  const cartouche = readFileSync(resolve("branding", "cartouche.png"));
+  const offlineLogo = offline.getByRole("img", { name: "gemapi.app" });
+  // Largeur et hauteur du bloc IHDR du PNG approuvé.
+  await expect.poll(() => offlineLogo.evaluate(img => [img.naturalWidth, img.naturalHeight]))
+    .toEqual([cartouche.readUInt32BE(16), cartouche.readUInt32BE(20)]);
   await expectLoginOnly(offline);
   await expect(offline.evaluate(() => fetch("/api/base-summary").then(() => false, () => true)))
     .resolves.toBe(true);
