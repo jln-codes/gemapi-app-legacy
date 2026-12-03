@@ -52,7 +52,9 @@ class HydroAssociationTests(unittest.TestCase):
         cls.db.autocommit = True
         cls.addClassCleanup(cls.db.close)
         cls.q("CREATE SCHEMA extensions; CREATE EXTENSION postgis WITH SCHEMA extensions;")
-        cls.q((ROOT / "model/schema_v0.8.0.sql").read_text())
+        from import_demo import install
+        from install import transaction
+        cls.q(transaction(install("gemapi", 2154)))
         cls.q((ROOT / "model/roles.sql").read_text())
         # Match deployed QGIS logins: the provider resolves PostGIS functions
         # through its login search_path, independently of our SQL test cursor.
@@ -67,7 +69,7 @@ class HydroAssociationTests(unittest.TestCase):
         for name, y in (("Clarence", 0), ("La Lawe", 1000), ("la Blanche", 2000)):
             cls.q("INSERT INTO gemapi.cours_eau(id,nom,type_ecoulement,source,direction,geom) "
                   "VALUES (%s,%s,'rivière','FICTION HYDRO-ASSOC-01',true,"
-                  "ST_Translate(ST_GeomFromText('MULTILINESTRING((1700000 9300000,1701000 9300000))',3950),0,%s))",
+                  "ST_Translate(ST_GeomFromText('MULTILINESTRING((1700000 9300000,1701000 9300000))',2154),0,%s))",
                   (uid(name), name, y))
         cls.q("BEGIN; WITH sys AS (INSERT INTO gemapi.systemes(libelle) VALUES ('Système fictif') RETURNING id) INSERT INTO gemapi.digues(id,nom,systeme_endiguement_id) SELECT %s,'CL5',id FROM sys", (uid("CL5"),))
         cls.q("INSERT INTO gemapi.digues_reperes(digue_id,riviere_id,rive,debut_fraction,fin_fraction) "
@@ -250,7 +252,7 @@ class HydroAssociationTests(unittest.TestCase):
             _project_copy(path, self.port, source)
             self.assertTrue(project.read(str(path)))
             iface = Interface()
-            iface.canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:3950"))
+            iface.canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2154"))
             from gemapi_app.session_data import SessionData
             course_layer = next(layer for layer in project.mapLayers().values()
                                 if layer.providerType() == "postgres" and QgsDataSourceUri(layer.source()).table() == "cours_eau")
@@ -381,7 +383,7 @@ class HydroAssociationTests(unittest.TestCase):
             app = QgsApplication([], True)
             app.initQgis()
         self.__class__.app = app
-        basemap = QgsVectorLayer("Polygon?crs=EPSG:3950", "Fond local fictif", "memory")
+        basemap = QgsVectorLayer("Polygon?crs=EPSG:2154", "Fond local fictif", "memory")
         output = ROOT / "build/qgis-tests/HYDRO-ASSOC-01"
         output.mkdir(parents=True, exist_ok=True)
         detailed = output / "section-ah-detaille.pdf"

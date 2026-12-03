@@ -20,7 +20,7 @@ class ReportDataTests(unittest.TestCase):
     def test_zone_localisation_and_commune_use_effective_geometry(self):
         query = build_report_query({"communes":[ID1]}, include_geometry=True)
         self.assertIn("gemapi.prestations_carte carto WHERE carto.id=p.id", query)
-        self.assertIn("ST_AsText(p.geom)",query)
+        self.assertIn("ST_AsText(ST_Transform(p.geom,2154))",query)
         self.assertIn("p.geom IS NOT NULL",query)
         self.assertIn("gemapi.prestations_carte",build_management_query({"communes":[ID1]}))
         point={"has_geometry":False,"reference_measures":None,"reference_geometries":[{
@@ -44,8 +44,8 @@ class ReportDataTests(unittest.TestCase):
         self.assertIn("OR", query)
         self.assertIn("make_date(2024", query)
         geo_query = build_report_query({}, include_geometry=True)
-        self.assertIn("ST_AsText(p.geom)", geo_query)
-        self.assertIn("ST_AsText(r.geom)", geo_query)
+        self.assertIn("ST_AsText(ST_Transform(p.geom,2154))", geo_query)
+        self.assertIn("ST_AsText(ST_Transform(r.geom,2154))", geo_query)
         self.assertIn("FROM relations WHERE prestation_id=p.id", geo_query)
         self.assertIn("false AS direct", query)
         self.assertIn("s.cours_eau_id=p.cours_eau_id", query)

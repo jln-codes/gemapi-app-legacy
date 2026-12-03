@@ -31,7 +31,7 @@ class Interface:
     def __init__(self):
         self.window = QMainWindow()
         self.canvas = QgsMapCanvas()
-        self.canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:3950"))
+        self.canvas.setDestinationCrs(QgsCoordinateReferenceSystem("EPSG:2154"))
 
     def mainWindow(self):
         return self.window
@@ -82,14 +82,16 @@ def qualify(directory, project_path):
     baseline = report({})
     assert len(baseline) == 100
     borrowed = [r for r in baseline if r["own_wkt"] is None]
-    assert len(borrowed) == 12 and all(r["objects"].startswith("vegetation : ") for r in borrowed)
+    assert Counter(r["reference_geometries"][0]["famille"] for r in borrowed) == {
+        "vegetation": 10, "mobilier": 1, "cheminements": 1}
+    vegetation = next(r for r in borrowed if r["objects"].startswith("vegetation : "))
     assert all(r["reference_geometries"][0]["wkt"] for r in borrowed)
-    known_site = "6fb4c2ae-3be1-5ba1-cc5f-31daadd0c6f4"
+    known_site = "05446c45-bafe-4260-61dc-06a83477dfc1"
     filters = {"site_terrestre": [known_site]}
     selected = report(filters)
     expected = {r[0] for r in db.executeSql("SELECT prestation_id::text FROM gemapi.prestations__sites_terrestres "
                                             f"WHERE site_terrestre_id='{known_site}'")}
-    assert len(expected) == 8 and {r["id"] for r in selected} == expected
+    assert len(expected) == 4 and {r["id"] for r in selected} == expected
     assert {r[0] for r in list_prestations(db, filters)} == expected
     background = QgsVectorLayer("Polygon?crs=EPSG:2154", "Fond de contrôle", "memory")
     assert export_detailed_report(borrowed[:1], str(directory / "fiche.pdf"), _shared_basemap=background) == 1
@@ -97,13 +99,13 @@ def qualify(directory, project_path):
     assert pages >= 1 and maps >= 1
 
     edit = CreationDialog(iface, mode="edit")
-    edit.load_existing(db, borrowed[0]["id"])
+    edit.load_existing(db, vegetation["id"])
     values, links, shape = edit._snapshot()
     assert links[0][0] == "vegetation" and shape is None
     edit.intituleEdit.setText("Entretien fictif vérifié")
     edit.saveButton.click()
     assert edit._edit_saved, edit.statusLabel.text()
-    key = borrowed[0]["id"]
+    key = vegetation["id"]
     row, saved_links = load_prestation(db, key)
     assert [(r[0], r[1]) for r in saved_links] == list(links)
     assert [str(row[i] or "") for i in (7, 8, 10, 11, 12, 13)] == [
@@ -115,7 +117,7 @@ def qualify(directory, project_path):
         form = CreationDialog(iface)
         assert not form._object_load_failures
         counts = Counter(obj[0] for obj in form.objects)
-        assert [counts[k] for k in SITE_CHILDREN] == [4, 2, 19]
+        assert [counts[k] for k in SITE_CHILDREN] == [1, 1, 1]
         assert "troncons" not in counts
         catalog = load_catalog(db, family)
         uid = catalog["patrimoine"][0][0]
@@ -191,7 +193,7 @@ def main():
         for table, col, code in (("mobilier", "type_id", "PAN"), ("cheminements", "type_cheminement_id", "PAS"),
                                ("vegetation", "famille_vegetation", "ARBRES")):
             setup += (f"INSERT INTO gemapi.{table}(designation,{col},geometry,ah_section_id) "
-                      f"SELECT 'Objet hors site','{code}','SRID=3950;POINT(1 1)',id FROM gemapi.ah_sections LIMIT 1;\n")
+                      f"SELECT 'Objet hors site','{code}','SRID=2154;POINT(1 1)',id FROM gemapi.ah_sections LIMIT 1;\n")
         command("docker", "exec", "-i", container, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "demo_qualification", input_text=setup)
         port = command("docker", "port", container, "5432").stdout.strip().rsplit(":", 1)[1]
         with TemporaryDirectory(dir=ROOT / "build/qgis-tests") as folder:

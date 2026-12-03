@@ -38,6 +38,8 @@ class Connection:
         self.srid = 3950
     def executeSql(self, query):
         self.queries.append(query)
+        if 'FROM pg_catalog.pg_attribute' in query:
+            return [(3950,)]
         if query.startswith('SELECT has_table_privilege'):
             return [(True, True, True, True)]
         if query.startswith('SELECT ST_AsText(geom),ST_SRID(geom)'):

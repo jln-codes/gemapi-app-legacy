@@ -21,6 +21,7 @@ PY
     tar -xf "$output/gemapi-demo-$commit.tar.gz" -C "$output"
 }
 prepare_kit() {
+    local artifact digest
     mkdir -p "$scratch/kits" "$scratch/kit-bin"
     generate_kit "$revision" "$scratch/kits"
     kit="$scratch/kits/gemapi-demo-$revision"
@@ -33,6 +34,14 @@ prepare_kit() {
     cd "$kit"
     test ! -e .git && test ! -e Dockerfile && test ! -d webapp/frontend
     test ! -d tests && test ! -e .env && test ! -e .gemapi-demo
+    # Le kit et le frontend de l’image portent le même couple ZIP/QGZ.
+    for artifact in gemapi-app.zip prestations_demo.qgz; do
+        digest=$(sha256sum "qgis/$artifact" | cut -d' ' -f1)
+        docker run --rm --entrypoint python "$registry/gemapi-app:sha-$revision" -c \
+          'from importlib.resources import files; import hashlib,sys
+p=files("gemapi_webapp.frontend_assets") / "qgis" / sys.argv[1]
+assert hashlib.sha256(p.read_bytes()).hexdigest() == sys.argv[2]' "$artifact" "$digest"
+    done
     # Un kit altéré, tronqué ou lié à des images d'une autre révision
     # doit échouer avant la création de la base.
     mv docker/caddy/Caddyfile "$scratch/original-Caddyfile"
