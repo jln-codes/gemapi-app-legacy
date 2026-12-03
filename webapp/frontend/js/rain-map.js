@@ -45,8 +45,7 @@
       if (payload.stale) add("Cache ancien ou acquisition indisponible");
       if (s.anomaly) add("Qualité du lot : "+s.anomaly.replaceAll("_"," "));
       add("Dernière acquisition : "+(s.success ? s.success.replace("T"," ").replace("Z"," UTC") : "aucune"));
-      const credits = new Set([s.license,...s.sources].map(l => l.source+" · "+l.license));
-      add("Infoclimat · "+[...credits].join(" / "));
+      box.append(RainSurface.attribution([s.license,...s.sources]));
       return box;
     }
     function render() {

@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS station (
 CREATE TABLE IF NOT EXISTS sample (
  provider TEXT, station TEXT, end_utc TEXT, field TEXT, state TEXT NOT NULL, value REAL,
  PRIMARY KEY(provider,station,field,end_utc)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS product (signature TEXT PRIMARY KEY, end_utc TEXT, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS staging (
  job TEXT PRIMARY KEY, day TEXT, payload TEXT NOT NULL);
 """
@@ -176,12 +177,19 @@ class RainCache:
         except ValueError:
             return {"status":"configuration", "stations":[], "end":ic.midnight(end)}
         self.root.mkdir(parents=True, exist_ok=True)
-        if not acquire:
+        # Fréquentation de Carte : les vues à jour utilisent une transaction de
+        # lecture WAL. Aucun verrou fournisseur ni écriture de maintenance.
+        if not acquire or (self.root/"environment.sqlite3").exists():
             with closing(self.connection()) as db:
                 db.execute("BEGIN")
-                structure = get(db,"structure",[])
-                ids = ic.selection(ic.encoded(structure), ic.encoded(shape), margin, licenses)
-                return self.snapshot(db, ids, licenses, "ok" if key else "configuration", end)
+                ids = ic.selection(ic.encoded(get(db,"structure",[])), ic.encoded(shape), margin, licenses)
+                if not acquire:
+                    return self.snapshot(db, ids, licenses, "ok" if key else "configuration", end)
+                if (key and get(db,"pruned_day")==str(end) and not get(db,"failures",0)
+                        and self.clock() < get(db,"catalogue_time",0)+7*86400):
+                    ready = {r[0] for r in db.execute("SELECT id FROM station WHERE through_day>=?", (str(target),))}
+                    if ready.issuperset(ids):
+                        return self.snapshot(db, ids, licenses, "ok", end)
         with supplier_lock(self.root/"infoclimat.lock"), closing(self.connection()) as db:
             blocked = get(db, "auth_block")
             key_id = ic.fingerprint(key) if key else None
@@ -190,7 +198,9 @@ class RainCache:
                 status = get(db,"error","indisponible")
             with db:
                 db.execute("DELETE FROM sample WHERE provider=? AND end_utc<=?", (PROVIDER,ic.midnight(end-30*ic.DAY)))
+                db.execute("DELETE FROM product WHERE end_utc<=?", (ic.midnight(end-30*ic.DAY),))
                 db.execute("DELETE FROM staging WHERE day<>?", (str(target),))
+                put(db, "pruned_day", str(end))
             ids = ()
             try:
                 if status == "ok" and self.clock() >= get(db,"catalogue_time",0)+7*86400:

@@ -120,7 +120,7 @@ Aucune valeur à saisir n’est obligatoire. Sur un poste partagé, exécuter `u
 |---|---|
 | `MISTRAL_API_KEY`, `ARPEGE_API_KEY`, `AROME_API_KEY` | Backend uniquement, pour le chat Mistral et les prévisions Météo-France. |
 | `LEGIFRANCE_ENV`, `LEGIFRANCE_CLIENT_ID`, `LEGIFRANCE_CLIENT_SECRET` | Backend uniquement, pour le connecteur PISTE/Légifrance. L’environnement par défaut est `sandbox`. |
-| `INFOCLIMAT_API_KEY` | Emplacement facultatif réservé au futur connecteur. La valeur reste dans le fichier privé. |
+| `INFOCLIMAT_API_KEY` | Backend uniquement. Le cache partagé, les licences et la fréquence de lecture sont décrits dans le [guide de distribution](GEMAPI-DISTRIBUTION.md#pluviométrie-infoclimat). |
 | `BASEMAP_CACHE_GENERATION`, `BASEMAP_ADMIN_URL`, `BASEMAP_ADMIN_TOKEN`, `LIDAR_INTERNAL_TOKEN` | Génération du cache pour le renderer, URL de diagnostic pour le backend, jetons internes partagés entre les deux services. |
 | `LIDAR_PROTOTYPE_ENABLED`, `GEMAPI_ENVIRONMENT` | Diagnostic facultatif côté backend. |
 | Limites `AUTH_*` de sessions, de tentatives et de durée | Réglages d’exploitation du backend. Respecter le budget total de connexions indiqué dans le [contrat d’authentification](GEMAPI-AUTH.md). |

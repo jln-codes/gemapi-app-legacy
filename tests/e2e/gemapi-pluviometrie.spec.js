@@ -21,7 +21,7 @@ for (const mobile of [false,true]) {
       });
       let reads = 0;
       const periods = Object.fromEntries([1,3,7,15].map(n=>[n,{start:new Date(Date.UTC(2026,11,3-n)).toISOString(),
-        end:"2026-12-03T00:00:00Z",mm:n===15?39.2:0.2,state:"partiel",percent:95,valid:n*24-1,expected:n*24}]));
+        end:"2026-12-03T00:00:00Z",mm:n===15?39.2:0.2,state:"partiel",percent:Math.round((n*24-1)*10000/(n*24))/100,valid:n*24-1,expected:n*24}]));
       await context.route("**/api/environnement/pluviometrie", route=>{
         reads++;
         return route.fulfill({json:{status:"ok",stations:[{id:"000SP",name:"Montagny",coordinates:[4.74,45.62],

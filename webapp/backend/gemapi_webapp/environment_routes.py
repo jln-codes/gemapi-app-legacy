@@ -1,11 +1,13 @@
 """Services environnementaux sur le territoire lisible par la session courante."""
 from fastapi import HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 import psycopg
 
 from typing import Literal
 from . import weather, hydrometric_stations as hydro
 from .vigicrues import VigicruesError
 from .environment_tools import EnvironmentToolError
+from .rain_schedule import register_schedule
 from .rain_surface import surface
 from .rain_cache import RainCache
 from .map_reads import MapReader
@@ -51,16 +53,18 @@ def territorial_service(auth, request, operation):
 
 def register_environment_routes(app, auth):
     cache = RainCache()
+    register_schedule(app, cache, provider_territory)
 
     @app.get(RAIN)
     def carte_pluviometres(request: Request):
-        return territorial_service(auth, request, cache.read)
+        return JSONResponse(territorial_service(auth, request, cache.read), headers=PRIVATE)
 
     @app.get(RAIN + "/surface")
-    def carte_surface_pluie(request: Request, days: int = 1, method: Literal["thiessen"] = "thiessen"):
+    def carte_surface_pluie(request: Request, days: int = 1, method: Literal["thiessen","idw"] = "thiessen"):
         if days not in (1, 3, 7, 15):
             raise HTTPException(422, "Durée de cumul inconnue.", headers=PRIVATE)
-        return territorial_service(auth, request, lambda t: surface(cache, t, days, method))
+        result = territorial_service(auth, request, lambda t: surface(cache, t, days, method))
+        return JSONResponse(result, headers=PRIVATE)
 
     def forecast(request, fetch, **kwargs):
         try:
