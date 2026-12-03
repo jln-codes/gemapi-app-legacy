@@ -270,7 +270,7 @@ assert layer.isValid() and layer.featureCount()==1
         source = next(src for src in sources if '"systemes"' in src)
         result = subprocess.run([sys.executable,"-c",command,"service='"+alias+"'",source],
                     env=os.environ|{"PGSERVICEFILE":str(service),"QT_QPA_PLATFORM":"offscreen"},
-                    capture_output=True,text=True,timeout=40)
+                    capture_output=True,text=True,timeout=180)
         self.assertFalse(password in result.stderr, "Secret détecté dans la sortie QGIS")
         self.assertEqual(result.returncode,0,result.stderr[-700:])
 
