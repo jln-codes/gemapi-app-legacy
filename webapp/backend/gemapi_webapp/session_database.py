@@ -39,9 +39,22 @@ def technical_credentials():
 def check_admission(connection, login, schema):
     """À appeler dans la transaction de l'utilisateur, avant le travail protégé."""
     connection.execute("SET LOCAL search_path = pg_catalog, pg_temp")
+    instance = os.getenv("FIELD_INSTANCE_ID")
+    marker = "gemapi:production:" + instance if instance else None
     row = connection.execute("""
         SELECT session_user, current_user, x.nspname,
                r.rolcanlogin AND (r.rolvaliduntil IS NULL OR r.rolvaliduntil > clock_timestamp())
+               AND (CASE WHEN %s THEN
+                      NOT starts_with(coalesce(obj_description(n.oid,'pg_namespace'),''),'gemapi:production:')
+                      AND NOT starts_with(coalesce(shobj_description(n.nspowner,'pg_authid'),''),'gemapi:production:')
+                      AND NOT starts_with(coalesce(shobj_description(r.oid,'pg_authid'),''),'gemapi:production:')
+                    ELSE
+                      shobj_description(n.nspowner,'pg_authid') = %s
+                      AND starts_with(obj_description(n.oid,'pg_namespace'),shobj_description(n.nspowner,'pg_authid') || ':')
+                      AND shobj_description(r.oid,'pg_authid') = shobj_description(n.nspowner,'pg_authid') || ':user'
+                      AND NOT starts_with(d.datname,'gemapi_demo_')
+                      AND NOT starts_with(coalesce(shobj_description(d.oid,'pg_database'),''),'gemapi:montagny:')
+                    END)
                AND has_database_privilege(d.oid, 'CONNECT')
                AND NOT has_database_privilege(d.oid, 'CREATE')
                AND has_schema_privilege(n.oid,'USAGE') AND has_schema_privilege(x.oid,'USAGE')
@@ -62,7 +75,8 @@ def check_admission(connection, login, schema):
              pg_extension e JOIN pg_namespace x ON x.oid=e.extnamespace
         WHERE r.rolname=session_user AND g.rolname=%s AND d.datname=current_database()
           AND n.nspname=%s AND e.extname='postgis'
-    """, (os.getenv("AUTH_READER_GROUP", "milieux_consultation"), schema)).fetchone()
+    """, (os.getenv("AUTH_DEPLOYMENT") == "demo", marker,
+          os.getenv("AUTH_READER_GROUP", "milieux_consultation"), schema)).fetchone()
     if not row or row[:2] != (login, login) or not row[3] or row[2] == "$user":
         raise AccessDenied
     path = ", ".join(map(quote_identifier, ("pg_catalog", row[2], schema, "pg_temp")))

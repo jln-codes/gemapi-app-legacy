@@ -313,6 +313,29 @@ def installed(env_file):
     )
 
 
+def check_public_cluster(local, database):
+    """Le socket de la démo publique doit aboutir à un cluster réservé à cette installation."""
+    if not re.fullmatch(r"gemapi_demo_[a-z0-9_]{1,32}", database) or local["transport"] != "socket":
+        raise ValueError("Le mode public exige la base dédiée sur socket.")
+    if any(a.strip() not in ("", "localhost", "127.0.0.1", "::1")
+           for a in local_pg.sql(local, "SHOW listen_addresses").split(",")):
+        raise ValueError("Limiter PostgreSQL à la boucle locale ou au socket avant l’installation publique.")
+    reserved = [database + suffix for suffix in ("_consultation", "_prestations", "_patrimoine", "_web")]
+    allowed = ",".join(literal(name) for name in (*reserved, local["admin"]))
+    foreign = local_pg.sql(local, f"""
+        SELECT EXISTS (SELECT FROM pg_database WHERE datname NOT IN
+                      ('postgres','template0','template1',{literal(database)}))
+            OR EXISTS (SELECT FROM pg_roles WHERE NOT starts_with(rolname,'pg_')
+                    AND rolname NOT IN ({allowed}) AND NOT (
+                        starts_with(rolname,{literal(database + '_qgis_')}) AND
+                        coalesce(shobj_description(oid,'pg_authid'),'') LIKE 'gemapi:montagny:%:qgis:%'))
+            OR EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
+                    WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND NOT starts_with(n.nspname,'pg_'))
+    """)
+    if foreign != "f":
+        raise ValueError("Le cluster de démonstration publique contient une autre base, un autre rôle ou des objets tiers.")
+
+
 def installation_marker(settings):
     # Le marqueur appartient à l’installation et à sa sauvegarde HBA.
     epoch = settings.get("marker_epoch", settings["epoch"])
@@ -568,6 +591,8 @@ def dispatch(options):
     images = {}
     if mode != "rollback":
         images = demo_images.select(ROOT, PRIVATE, getattr(options, "ghcr", False))
+    if public and mode in ("start", "reset"):
+        check_public_cluster(json.loads(record.read_text()), json.loads(existing.read_text())["database"])
     if mode == "reset":
         return reset_demo(args, json.loads(record.read_text()) if record.is_file() else None, images)
     if mode in ("rollback", "start"):
@@ -613,9 +638,8 @@ def dispatch(options):
         local = local_pg.prepare(ROOT, PRIVATE, options.cluster, options.approve_local, mode == "private", images,
                                  socket_only=bool(public))
         if public:
-            addresses = local_pg.sql(local, "SHOW listen_addresses;").split(",")
-            if any(addr.strip() not in ("", "localhost", "127.0.0.1", "::1") for addr in addresses):
-                raise ValueError("Limiter PostgreSQL à la boucle locale ou au socket avant l’installation publique.")
+            database = json.loads(existing.read_text())["database"] if existing.exists() else args.database
+            check_public_cluster(local, database or "gemapi_demo_montagny")
         elif not existing.exists():
             args.web_port = local_pg.select_web_port(ROOT, local["project"], args.web_port, images)
         args.db_port = local["port"]

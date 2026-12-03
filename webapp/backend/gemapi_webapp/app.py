@@ -20,6 +20,7 @@ from .map_routes import OPEN_HISTORICAL, register_map_routes
 from .auth import Authentication
 from .basemap_catalog import basemap_catalog_payload
 from .protected_routes import register_closed_routes
+from .qgis_distribution import register_qgis
 from .resources import frontend_directory
 
 FRONTEND_DIRECTORY = frontend_directory()
@@ -59,6 +60,11 @@ def create_app() -> FastAPI:
 
     application = FastAPI(title="gemapi.app", version=APP_VERSION, lifespan=lifespan)
     auth.register(application)
+    register_qgis(application, auth)
+    if not auth.demo:
+        @application.get("/static/qgis/{artifact:path}", include_in_schema=False)
+        def hide_demo_artifacts(artifact: str):
+            raise HTTPException(404)
 
     @application.get("/", include_in_schema=False)
     def index():

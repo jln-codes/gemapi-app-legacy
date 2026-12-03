@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT / "model"))
 from install import install, permissions, transaction
 
 SCHEMA = "Territoire test"
+PRODUCTION_ID = "06787b3e-01b9-4add-ac90-240bf6771621"
 GROUPS = ("milieux_consultation", "milieux_prestations", "milieux_patrimoine")
 
 
@@ -201,9 +202,15 @@ class Fixture:
     def start_app(self, tcp, **overrides):
         self.prefill = tcp
         host = self.hostname if tcp else "/sock"
-        cfg = dict(AUTH_ORIGIN=self.origin, DATABASE_SCHEMA=SCHEMA, AUTH_DEPLOYMENT="demo" if tcp else "production",
-                   AUTH_DEMO_PREFILL="1" if tcp else "0", AUTH_DEMO_LOGIN="public_demo",
-                   AUTH_DEMO_PASSWORD=self.demo_password, AUTH_GLOBAL_ATTEMPTS_PER_MINUTE="200",
+        marker = "gemapi:production:" + PRODUCTION_ID
+        # La fixture exerce successivement deux déploiements sur ses ressources jetables.
+        self.query(f"""COMMENT ON SCHEMA "{SCHEMA}" IS {("NULL" if tcp else repr(marker + ":fixture"))}""")
+        self.query(f"COMMENT ON ROLE postgres IS {('NULL' if tcp else repr(marker))}")
+        for login in ("lecteur", "editeur", "gestion"):
+            self.query(f"COMMENT ON ROLE {login} IS {('NULL' if tcp else repr(marker + ':user'))}")
+        cfg = dict(FIELD_INSTANCE_ID=PRODUCTION_ID, AUTH_ORIGIN=self.origin, DATABASE_SCHEMA=SCHEMA, AUTH_DEPLOYMENT="demo" if tcp else "production",
+                   AUTH_DEMO_PREFILL="1" if tcp else "0", AUTH_DEMO_LOGIN="public_demo" if tcp else "",
+                   AUTH_DEMO_PASSWORD=self.demo_password if tcp else "", AUTH_GLOBAL_ATTEMPTS_PER_MINUTE="200",
                    AUTH_ATTEMPTS_PER_MINUTE="150",
                    DATABASE_URL=f"host={host} dbname=postgres port=5432 sslrootcert=/tmp/sql.crt", **overrides)
         args = ["--network",self.front,"--network-alias","app","-v",f"{self.cert}:/tmp/sql.crt:ro"]

@@ -169,6 +169,21 @@
   DisorderReports.createCatalogueController({button:$('[data-tool-action=disorder-catalogue]'),status,
     getScope:() => detail.getState().creatingChild ? null : selected ? {resource:selected.key,item:selected} : scope,
     getContext:() => account?.context,fetchImpl:request,onInvoke:() => navigation.close("tools")});
+  $('[data-tool-action=qgis-download]').onclick = async () => {
+    navigation.close("tools");
+    try {
+      const response = await request("/api/qgis/archive");
+      if (!response.ok) throw new Error((await response.json()).detail);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "gemapi-qgis.zip";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      if (error.name !== "AbortError") status.textContent = error.message || "Téléchargement QGIS indisponible.";
+    }
+  };
   function openMode(mode) { if (central === "detail" && !detail.close()) return; setMode(mode); }
   statsButton.onclick = () => openMode("statistics");
   viewsButton.onclick = () => openMode(central === "views" ? "statistics" : "views");

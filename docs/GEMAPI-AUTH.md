@@ -25,6 +25,8 @@ Configurer PostgreSQL pour SCRAM-SHA-256 avec vérificateurs SCRAM et HBA adapt�
 
 La DSI provisionne les logins et les appartenances. Le contrôle d’admission exige les identités `session_user` et `current_user` attendues, LOGIN et une échéance valide, CONNECT, USAGE sur les deux schémas, les droits de consultation du modèle et l’héritage effectif du groupe de lecture. Il écarte les comptes techniques configurés, les rôles administratifs, les appartenances à des rôles prédéfinis, les options d’administration des appartenances et les propriétaires des objets contrôlés. La connexion initiale vérifie l’empreinte de structure v0.7.0. L’installation, les extensions et les modifications de droits restent des opérations de maintenance explicites.
 
+En production, chaque admission vérifie aussi la correspondance entre `FIELD_INSTANCE_ID`, les marques du rôle propriétaire, du schéma et du login individuel. Une configuration de production portant les paramètres d’un compte de démo est refusée. Le mode démo refuse les marques de production. Les contrôles de restauration, du HBA et des ACL relèvent de la maintenance avant réouverture des clients. [Contrat DEPLOY-PRODUCTION-01](GEMAPI-DEPLOY-PRODUCTION-01.md)
+
 ## Cycle de session et contrat HTTP
 
 1. `POST /api/auth/login` reçoit un JSON limité à 8 Kio. Après vérification SQL, le serveur ferme l’éventuelle session présentée et émet un jeton aléatoire de 256 bits. Il stocke son empreinte SHA-256. Sous HTTPS le cookie `__Host-gemapi_session` a les attributs HttpOnly, Secure, SameSite=Strict, Path=/ et une durée limitée par l’échéance absolue. La boucle locale HTTP utilise un nom de cookie distinct.
