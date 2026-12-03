@@ -60,3 +60,5 @@ Cette commande génère les séries puis l’index comparatif. Ouvrir `audits/fo
 | `form-snapshots/coverage.cjs` | Module Playwright appelé par l’inventaire. Observe les zones imbriquées, y compris le texte multiligne et les listes visibles sur plusieurs lignes, puis les champs et sections, relève leur couverture et produit les vues successives et le PNG intégral à largeur native. Restaure les sections, styles, défilements et la fenêtre après chaque formulaire. |
 
 Les images et le manifeste reflètent les données visibles par le compte de démonstration. La capture n’enregistre aucun formulaire. Pour un mode indisponible ou une famille sans objet d’exemple, consulter la note correspondante dans l’index.
+
+Pour RELEASE-02, `release_02.py` prépare une copie du seul kit public b2c9146 installé, conserve son projet Compose et change la génération terrain. Les sous-commandes explicites `reconstruire` et `retablir` basculent le schéma de cette démonstration sur son cluster natif. Consulter le guide livré dans le kit.
