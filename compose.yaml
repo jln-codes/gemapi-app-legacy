@@ -34,6 +34,11 @@ services:
       LIDAR_INTERNAL_TOKEN: ${LIDAR_INTERNAL_TOKEN:-}
       LIDAR_PROTOTYPE_ENABLED: ${LIDAR_PROTOTYPE_ENABLED:-0}
       GEMAPI_ENVIRONMENT: ${GEMAPI_ENVIRONMENT:-}
+      ENVIRONMENT_CACHE_ROOT: /var/cache/gemapi/environment
+      INFOCLIMAT_API_KEY: ${INFOCLIMAT_API_KEY:-}
+      INFOCLIMAT_MARGIN_KM: ${INFOCLIMAT_MARGIN_KM:-10}
+      INFOCLIMAT_BATCH_SIZE: ${INFOCLIMAT_BATCH_SIZE:-26}
+      INFOCLIMAT_LICENSES: ${INFOCLIMAT_LICENSES:-}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       ARPEGE_API_KEY: ${ARPEGE_API_KEY:-}
       AROME_API_KEY: ${AROME_API_KEY:-}
@@ -41,6 +46,7 @@ services:
       LEGIFRANCE_CLIENT_ID: ${LEGIFRANCE_CLIENT_ID:-}
       LEGIFRANCE_CLIENT_SECRET: ${LEGIFRANCE_CLIENT_SECRET:-}
     volumes:
+      - environment-cache:/var/cache/gemapi/environment
       - media:/var/lib/gemapi/media
 
   basemap:
@@ -71,3 +77,4 @@ services:
 volumes:
   media:
   basemap-cache:
+  environment-cache:

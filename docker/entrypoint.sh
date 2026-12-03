@@ -20,6 +20,9 @@ if [ "$(id -u)" = "0" ]; then
             chown -R "$APP_UID:$APP_GID" "$MEDIA_ROOT"
         fi
     fi
+    if [ -n "${ENVIRONMENT_CACHE_ROOT:-}" ]; then
+        install -d -m 700 -o "$APP_UID" -g "$APP_GID" "$ENVIRONMENT_CACHE_ROOT"
+    fi
     # libpq cherche les certificats privés dans le répertoire du compte effectif.
     exec setpriv --reuid="$APP_UID" --regid="$APP_GID" --init-groups env HOME=/home/appuser "$@"
 fi
