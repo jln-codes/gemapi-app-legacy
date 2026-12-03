@@ -56,7 +56,8 @@ test("Le manifeste affiche le nom et les ressources graphiques conservent leurs 
     "favicon-32x32.png", "apple-touch-icon.png", ...manifest.icons.map(icon => icon.src)]) {
     const response = await request.get("/branding/" + relative);
     expect(response.status()).toBe(200);
-    expect(await response.body()).toEqual(readFileSync(resolve("branding", relative)));
+    const bytes = await response.body();
+    expect(bytes.equals(readFileSync(resolve("branding", relative))), relative).toBe(true);
   }
 });
 
