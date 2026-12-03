@@ -193,10 +193,13 @@ test("Familles patrimoniales, validation et changement atomique du parent depuis
   await expect(page.locator("#map")).toHaveAttribute("aria-busy","false",{timeout:45000});
   const counts = await page.evaluate(async () => {
     const families = ["desordres","observations","prestations","vegetation","mobilier","cheminements"];
-    return Promise.all(families.map(async family => {
+    const counts = [];
+    // Le compte de recette possède une seule connexion PostgreSQL individuelle.
+    for (const family of families) {
       const {champs} = await GemapiEditing.loadForm(family);
-      return champs.filter(f => f.parent_unique).length;
-    }));
+      counts.push(champs.filter(f => f.parent_unique).length);
+    }
+    return counts;
   });
   expect(counts).toEqual([12,12,10,5,5,5]);
   await page.locator("#toggle-create-menu").click();

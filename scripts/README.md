@@ -6,6 +6,9 @@ Les commandes ci-dessous se lancent depuis la racine du clone. Les scripts d’i
 
 | Script | Usage, entrées et dépendances | Effets et sorties |
 |---|---|---|
+| `install_production.py` | `--target FICHE install\|check\|qgis\|start`. Poste de maintenance PostgreSQL 16+ avec psycopg 3, PyQGIS pour le ZIP. | Installe le modèle sous son propriétaire, vérifie les ACL et le HBA, prépare la distribution QGIS ou démarre la pile après contrôle. [Procédure](../docs/GEMAPI-DEPLOY-PRODUCTION-01.md) |
+| `production_accounts.py` | `--target FICHE` puis `list`, `create`, `profile`, `rotate` ou `revoke`. | Gère les seuls logins individuels de la cible. Saisie masquée ou tube privé, révocation des sessions SQL. |
+| `production.py` | Module commun aux deux commandes de production. | Lit la fiche TOML et vérifie destination, propriétaires, groupes, permissions et HBA. |
 | `install-demo.sh` | Point d’entrée Bash. Transmet tous ses arguments à Python. `bash scripts/install-demo.sh --help` | Avec les options d’installation, prépare et vérifie la démonstration GEMAPI. |
 | `install_demo.py` | Même commande en Python, par exemple `python3 scripts/install_demo.py --start-local`. Ubuntu ou WSL2, Python 3.11+, Docker Compose, client PostgreSQL 16+, PostGIS et accès DBA pour une installation. | Installe modèle, données fictives, compte public, médias et pile Compose. Écrit la configuration privée et l’état de reprise. Le redémarrage réutilise l’installation. |
 | `demo_images.py` | Auxiliaire de `install-demo.sh --ghcr`. Vérifie la révision du clone, récupère les deux images amd64 et vérifie leurs labels OCI. | Enregistre les digests ensemble dans `.gemapi-demo/images.json` et les transmet aux commandes Compose du pilote. |
@@ -57,3 +60,5 @@ Cette commande génère les séries puis l’index comparatif. Ouvrir `audits/fo
 | `form-snapshots/coverage.cjs` | Module Playwright appelé par l’inventaire. Observe les zones imbriquées, y compris le texte multiligne et les listes visibles sur plusieurs lignes, puis les champs et sections, relève leur couverture et produit les vues successives et le PNG intégral à largeur native. Restaure les sections, styles, défilements et la fenêtre après chaque formulaire. |
 
 Les images et le manifeste reflètent les données visibles par le compte de démonstration. La capture n’enregistre aucun formulaire. Pour un mode indisponible ou une famille sans objet d’exemple, consulter la note correspondante dans l’index.
+
+Pour RELEASE-02, `release_02.py` prépare une copie du seul kit public b2c9146 installé, conserve son projet Compose et change la génération terrain. Les sous-commandes explicites `reconstruire` et `retablir` basculent le schéma de cette démonstration sur son cluster natif. Consulter le guide livré dans le kit.

@@ -61,14 +61,14 @@ before=$(snapshot)
 hba=$(sha256sum "$data/pg_hba.conf")
 configuration=${2:-absent}
 if [ "$mode" = tcp ]; then configuration=${2:-providers}; fi
-providers=(MISTRAL_API_KEY ARPEGE_API_KEY AROME_API_KEY LEGIFRANCE_CLIENT_ID LEGIFRANCE_CLIENT_SECRET)
+providers=(INFOCLIMAT_API_KEY MISTRAL_API_KEY ARPEGE_API_KEY AROME_API_KEY LEGIFRANCE_CLIENT_ID LEGIFRANCE_CLIENT_SECRET)
 recovery=()
 case "$configuration" in
     absent) ;;
     template) cp .env.example .env ;;
     providers|recover|repair|reset|ghcr|resume|kit)
         cp .env.example .env
-        for key in "${providers[@]}" INFOCLIMAT_API_KEY; do
+        for key in "${providers[@]}"; do
             sed -i "s/^${key}=.*/${key}=synthetic-config-first-$key/" .env
         done
         if [ "$configuration" = recover ]; then
@@ -146,10 +146,9 @@ if [[ "$configuration" =~ ^(providers|recover|repair)$ ]]; then
     # Comparer dans les conteneurs. Les sorties ne contiennent aucune valeur.
     docker compose exec -T app python -c '
 import os,sys
-assert all(os.environ[k] == "synthetic-config-first-" + k for k in sys.argv[1:])
-assert "INFOCLIMAT_API_KEY" not in os.environ' "${providers[@]}"
+assert all(os.environ[k] == "synthetic-config-first-" + k for k in sys.argv[1:])' "${providers[@]}"
     for service in basemap caddy; do
-        docker compose exec -T "$service" sh -ec 'for k do ! printenv "$k" >/dev/null || exit 1; done' sh "${providers[@]}" INFOCLIMAT_API_KEY
+        docker compose exec -T "$service" sh -ec 'for k do ! printenv "$k" >/dev/null || exit 1; done' sh "${providers[@]}"
     done
     caddy_id=$(docker compose ps -q caddy)
     sed -i 's/^MISTRAL_API_KEY=.*/MISTRAL_API_KEY=synthetic-config-renewed/' .env

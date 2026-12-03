@@ -371,7 +371,7 @@ def compare(source, destination):
     return SyncPlan(source,destination,root,buffer.getvalue(),report,pending)
 
 
-def installed_project(service):
+def installed_project(service, *, production_srid=None):
     """Décliner le projet du schéma gemapi avec le service libpq du poste SIG."""
     from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform,
                            QgsCoordinateTransformContext, QgsRectangle, QgsProviderRegistry)
@@ -386,11 +386,19 @@ def installed_project(service):
         QgsApplication.setPrefixPath(os.environ.get("QGIS_PREFIX_PATH", "/usr"), True)
         app = QgsApplication([], False)
         app.initQgis()
-    provider = QgsProviderRegistry.instance().providerMetadata("postgres")
-    connection = provider.createConnection(f"service='{service}'", {})
-    srid = installed_srid(connection)
+    srid = production_srid
+    if srid is None:
+        provider = QgsProviderRegistry.instance().providerMetadata("postgres")
+        connection = provider.createConnection(f"service='{service}'", {})
+        srid = installed_srid(connection)
     template = archive(REFERENCE)
     root = template["root"]
+    if production_srid is not None:
+        for key in ("saveUser", "saveUserFull"):
+            root.attrib.pop(key, None)
+        author = root.find("./projectMetadata/author")
+        if author is not None:
+            author.text = None
     target = QgsCoordinateReferenceSystem.fromEpsgId(srid)
     source = QgsCoordinateReferenceSystem(root.findtext("projectCrs/spatialrefsys/authid"))
     transform = QgsCoordinateTransform(source, target, QgsCoordinateTransformContext())

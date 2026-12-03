@@ -56,7 +56,8 @@ test("Le manifeste affiche le nom et les ressources graphiques conservent leurs 
     "favicon-32x32.png", "apple-touch-icon.png", ...manifest.icons.map(icon => icon.src)]) {
     const response = await request.get("/branding/" + relative);
     expect(response.status()).toBe(200);
-    expect(await response.body()).toEqual(readFileSync(resolve("branding", relative)));
+    const bytes = await response.body();
+    expect(bytes.equals(readFileSync(resolve("branding", relative))), relative).toBe(true);
   }
 });
 
@@ -76,8 +77,11 @@ test("Le shell et le cartouche s’ouvrent hors ligne en vue étroite", async ({
   const offline = await context.newPage();
   await offline.goto("/");
   await expect(offline.getByRole("img", { name: "gemapi.app" })).toBeVisible();
-  expect(await offline.getByRole("img", { name: "gemapi.app" })
-    .evaluate(img => img.complete && img.naturalWidth)).toBe(1200);
+  const cartouche = readFileSync(resolve("branding", "cartouche.png"));
+  const offlineLogo = offline.getByRole("img", { name: "gemapi.app" });
+  // Largeur et hauteur du bloc IHDR du PNG approuvé.
+  await expect.poll(() => offlineLogo.evaluate(img => [img.naturalWidth, img.naturalHeight]))
+    .toEqual([cartouche.readUInt32BE(16), cartouche.readUInt32BE(20)]);
   await expectLoginOnly(offline);
   await expect(offline.evaluate(() => fetch("/api/base-summary").then(() => false, () => true)))
     .resolves.toBe(true);

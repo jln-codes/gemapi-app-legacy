@@ -456,7 +456,9 @@
       return LidarMap.create({map, L, loadLibraries:loadLidarLibraries, core:LidarPrototypeCore,
         canvas:LidarCanvas, runtime, storage:null, getPatrimoine: ({signal}) => read("/api/lidar/emprises",signal)});
     }
+    const gauges = RainMap.attach(map, read);
     function reset() {
+      gauges.reset(Boolean(context));
       clearHydro();
       hydroToggle.checked = false;
       clearWeather();
@@ -473,6 +475,7 @@
       reset();
     });
     addEventListener("gemapi:territoire-service", () => {
+      gauges.invalidate();
       clearWeather();
       if (rain.checked && context) void loadWeather();
       if (hydroToggle.checked && context) void loadHydro();

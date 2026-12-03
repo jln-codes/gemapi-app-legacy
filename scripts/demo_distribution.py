@@ -23,14 +23,14 @@ FILES = frozenset((
     "docker/compose.demo-socket.yaml", "docker/compose.ghcr.yaml",
     "gemapi/__init__.py", "gemapi/crs.py",
     "scripts/install-demo.sh", "scripts/install_demo.py", "scripts/local_postgres.py",
-    "scripts/demo_env.py", "scripts/demo_runtime.py", "scripts/demo_reset.py",
+    "scripts/release_02.py", "scripts/demo_env.py", "scripts/demo_runtime.py", "scripts/demo_reset.py",
     "scripts/demo_images.py", "scripts/demo_distribution.py", "scripts/demo_update.py",
     "webapp/backend/gemapi_webapp/basemaps.toml",
     "webapp/backend/gemapi_webapp/cartographic_caches.json",
     *MODEL_SQL, *DATA_SQL, *PUBLIC_FILES, *QGIS_FILES,
 ))
 # Les kits locaux antérieurs à DEPLOY-PUBLIC-01 restent actualisables.
-OPTIONAL_FILES = {"docs/GEMAPI-DISTRIBUTION.md"} | PUBLIC_FILES
+OPTIONAL_FILES = {"docs/GEMAPI-DISTRIBUTION.md", "scripts/release_02.py"} | PUBLIC_FILES
 PHOTO = re.compile(r"demo/photos/[A-Za-z0-9_-]+\.jpg")
 
 

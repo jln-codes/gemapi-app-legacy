@@ -32,7 +32,13 @@ class Authentication:
                 or not (self.secure or parts.scheme == "http" and parts.hostname in ("localhost", "127.0.0.1", "::1"))):
             raise ValueError("AUTH_ORIGIN doit être une origine HTTPS ou une boucle locale HTTP.")
         self.cookie = "__Host-gemapi_session" if self.secure else "gemapi_session_local"
-        self.demo = os.getenv("AUTH_DEPLOYMENT", "production") == "demo"
+        mode = os.getenv("AUTH_DEPLOYMENT", "production")
+        if mode not in ("demo", "production"):
+            raise ValueError("Mode de déploiement inconnu.")
+        self.demo = mode == "demo"
+        if not self.demo and (any(os.getenv(k) for k in ("AUTH_DEMO_LOGIN", "AUTH_DEMO_PASSWORD"))
+                              or os.getenv("AUTH_DEMO_PREFILL", "0") != "0"):
+            raise ValueError("Paramètres de démonstration interdits en production.")
         self.demo_login = os.getenv("AUTH_DEMO_LOGIN") if self.demo else None
         self.prefill = os.getenv("AUTH_DEMO_PREFILL", "0") == "1"
         self.demo_verified = False

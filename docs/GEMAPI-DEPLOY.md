@@ -67,7 +67,9 @@ Pour une version applicative décidée par les mainteneurs, créer le tag Git `a
 
 ## Choisir la commande selon l’état de l’installation de démonstration
 
-Les parcours A à F appartiennent exclusivement à l’installateur de démonstration, y compris lorsqu’un DBA prépare son serveur PostgreSQL. Pour la production, la DSI définit la politique de sécurité et le DBA gère les bases, les comptes, les mots de passe et les règles HBA. Le futur parcours de production pourra réutiliser la lecture littérale des paramètres, la protection des fichiers de secrets et la distinction entre réglages modifiables et identité technique. Sa mise en œuvre relève d’un chantier ultérieur.
+La procédure de production, la gestion des comptes, la remise individuelle et la qualification de l’isolation sont décrites dans [DEPLOY-PRODUCTION-01](GEMAPI-DEPLOY-PRODUCTION-01.md).
+
+Les parcours A à F appartiennent exclusivement à l’installateur de démonstration, y compris lorsqu’un DBA prépare son serveur PostgreSQL. Pour la production, la DSI définit la politique de sécurité et le DBA gère les bases, les comptes, les mots de passe et les règles HBA.
 
 | Situation | Commande depuis le clone | Effet |
 |---|---|---|
@@ -120,7 +122,7 @@ Aucune valeur à saisir n’est obligatoire. Sur un poste partagé, exécuter `u
 |---|---|
 | `MISTRAL_API_KEY`, `ARPEGE_API_KEY`, `AROME_API_KEY` | Backend uniquement, pour le chat Mistral et les prévisions Météo-France. |
 | `LEGIFRANCE_ENV`, `LEGIFRANCE_CLIENT_ID`, `LEGIFRANCE_CLIENT_SECRET` | Backend uniquement, pour le connecteur PISTE/Légifrance. L’environnement par défaut est `sandbox`. |
-| `INFOCLIMAT_API_KEY` | Emplacement facultatif réservé au futur connecteur. La valeur reste dans le fichier privé. |
+| `INFOCLIMAT_API_KEY` | Backend uniquement. Le cache partagé, les licences et la fréquence de lecture sont décrits dans le [guide de distribution](GEMAPI-DISTRIBUTION.md#pluviométrie-infoclimat). |
 | `BASEMAP_CACHE_GENERATION`, `BASEMAP_ADMIN_URL`, `BASEMAP_ADMIN_TOKEN`, `LIDAR_INTERNAL_TOKEN` | Génération du cache pour le renderer, URL de diagnostic pour le backend, jetons internes partagés entre les deux services. |
 | `LIDAR_PROTOTYPE_ENABLED`, `GEMAPI_ENVIRONMENT` | Diagnostic facultatif côté backend. |
 | Limites `AUTH_*` de sessions, de tentatives et de durée | Réglages d’exploitation du backend. Respecter le budget total de connexions indiqué dans le [contrat d’authentification](GEMAPI-AUTH.md). |
@@ -222,7 +224,7 @@ Le test `python3 tests/model/test_install_demo.py` construit son propre cluster 
 
 ## DEPLOY-PUBLIC-01 — exposition de la démonstration
 
-Le parcours public utilise le kit autonome, le socket du cluster Ubuntu et un seul Caddy. La sélection explicite de l’origine à la première installation est conservée dans l’état privé. CONFIG-01 continue de vérifier les valeurs techniques de chaque reprise. [Installation sur le VPS et retour à une révision compatible](GEMAPI-DISTRIBUTION.md#vps-dédié-à-gemapidev)
+Le parcours public exige un cluster Ubuntu dédié à la démonstration et accessible par socket. Le pilote vérifie son inventaire et son écoute locale. Le kit utilise un seul Caddy. La sélection explicite de l’origine à la première installation est conservée dans l’état privé. CONFIG-01 continue de vérifier les valeurs techniques de chaque reprise. [Installation sur le VPS et retour à une révision compatible](GEMAPI-DISTRIBUTION.md#vps-dédié-à-gemapidev)
 
 | Surface | Protections existantes | Risque résiduel pour la démo publique |
 | --- | --- | --- |

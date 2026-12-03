@@ -49,3 +49,10 @@
 **/*.pyc
 **/build
 **/dist
+**/.gemapi-production
+**/production.env
+**/.pgpass
+**/pgpass.conf
+**/.pg_service.conf
+**/pg_service.conf
+webapp/frontend/qgis
