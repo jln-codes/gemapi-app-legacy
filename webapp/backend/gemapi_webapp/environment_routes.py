@@ -6,11 +6,14 @@ from typing import Literal
 from . import weather, hydrometric_stations as hydro
 from .vigicrues import VigicruesError
 from .environment_tools import EnvironmentToolError
+from .rain_cache import RainCache
 from .map_reads import MapReader
 from .vigicrues import territory_bbox
 
 WEATHER = "/api/meteo/precipitations"
 OPEN_ENVIRONMENT = {("GET", WEATHER), ("GET", WEATHER + "/echances")}
+RAIN = "/api/environnement/pluviometrie"
+OPEN_ENVIRONMENT.add(("GET", RAIN))
 HYDRO = "/api/hydrometrie"
 OPEN_ENVIRONMENT.update({("GET", HYDRO + path) for path in ("/sites", "/mesures", "/series")})
 PRIVATE = {"Cache-Control": "private, no-store"}
@@ -46,6 +49,12 @@ def territorial_service(auth, request, operation):
 
 
 def register_environment_routes(app, auth):
+    cache = RainCache()
+
+    @app.get(RAIN)
+    def carte_pluviometres(request: Request):
+        return territorial_service(auth, request, cache.read)
+
     def forecast(request, fetch, **kwargs):
         try:
             return territorial_service(auth, request, lambda territory: fetch(
