@@ -54,7 +54,8 @@ def supplier_lock(path):
 
 class RainCache:
     def __init__(self, root=None, *, clock=time.time, sleep=time.sleep, provider=ic):
-        self.root = Path(root or os.environ.get("ENVIRONMENT_CACHE_ROOT", "/var/cache/gemapi/environment"))
+        local_cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home()/".cache")/"gemapi"/"environment"
+        self.root = Path(root or os.getenv("ENVIRONMENT_CACHE_ROOT") or local_cache)
         self.clock, self.sleep, self.provider = clock, sleep, provider
 
     def connection(self):
@@ -159,7 +160,7 @@ class RainCache:
             for offset in range(0,len(stations),batch):
                 self.acquire(db, stations[offset:offset+batch], start, target, licenses)
 
-    def read(self, territory):
+    def read(self, territory, *, acquire=True):
         shape = territory["features"][0]["geometry"]
         now = datetime.fromtimestamp(self.clock(), timezone.utc)
         end = now.date()
@@ -175,6 +176,12 @@ class RainCache:
         except ValueError:
             return {"status":"configuration", "stations":[], "end":ic.midnight(end)}
         self.root.mkdir(parents=True, exist_ok=True)
+        if not acquire:
+            with closing(self.connection()) as db:
+                db.execute("BEGIN")
+                structure = get(db,"structure",[])
+                ids = ic.selection(ic.encoded(structure), ic.encoded(shape), margin, licenses)
+                return self.snapshot(db, ids, licenses, "ok" if key else "configuration", end)
         with supplier_lock(self.root/"infoclimat.lock"), closing(self.connection()) as db:
             blocked = get(db, "auth_block")
             key_id = ic.fingerprint(key) if key else None

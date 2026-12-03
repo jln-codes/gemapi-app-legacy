@@ -106,12 +106,16 @@
               <div class="legend-external-group">
                 <div class="legend-rain-item">
                   <label><input id="rain-stations" type="checkbox" disabled><i class="rain-drop" aria-hidden="true"></i>Pluviomètres Infoclimat</label>
+                  <label>Surface de pluie <select id="rain-method" aria-label="Surface de pluie" disabled>
+                    <option value="">Aucune</option><option value="thiessen">Thiessen</option>
+                  </select></label>
                   <div id="rain-controls" hidden>
                     <label>Période <select id="rain-duration" aria-label="Durée du cumul pluviométrique">
                       <option value="1">1 j</option><option value="3">3 j</option><option value="7">7 j</option><option value="15">15 j</option>
                     </select></label>
                     <small id="rain-period"></small>
                   </div>
+                  <div id="rain-scale" aria-live="polite"></div>
                   <small id="rain-status" role="status"></small>
                 </div>
                 <div class="legend-live-external-group" data-capability="external-map-layers">
@@ -652,6 +656,7 @@
     <script src="/static/js/disorder-reports.js"></script>
     <script src="/static/js/entity-navigation.js"></script>
     <script src="/static/js/map-consultation.js"></script>
+    <script src="/static/js/rain-surface.js"></script>
     <script src="/static/js/rain-map.js"></script>
     <script src="/static/js/environment-map.js"></script>
     <script src="/static/js/technical-shell.js"></script>
