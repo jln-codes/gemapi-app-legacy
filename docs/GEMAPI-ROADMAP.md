@@ -253,6 +253,10 @@ Le workflow Images GEMAPI qualifie la paire amd64 sur development et réserve la
 
 Le kit associe une révision, les deux images par digest et l’inventaire des fichiers nécessaires à la démonstration. La mise à jour sur le même chemin vérifie le modèle et le jeu de référence et conserve l’identité de l’installation. [Guide utilisateur](GEMAPI-DISTRIBUTION.md)
 
+### DEPLOY-PRODUCTION-01 — Comptes individuels et remise des accès
+
+L’installateur de production utilise le modèle commun et la cible préparée par le DBA. Le CLI gère les logins PostgreSQL nominatifs partagés entre la webapp et QGIS. Base distribue le projet et l’extension en un seul ZIP. L’arbitrage réserve un cluster à la démonstration publique. La future ouverture QGIS publique attend sa recette de sécurité et une validation distincte. [Procédure et critères de qualification](GEMAPI-DEPLOY-PRODUCTION-01.md)
+
 ### DEPLOY-PUBLIC-01 — démonstration HTTPS sur VPS dédié
 
 Le mode public du kit autonome conserve l’origine HTTPS, l’état Caddy, les médias et les identités lors des mises à jour compatibles. La promotion attend la validation du rapport de qualification. [Installation et exploitation](GEMAPI-DISTRIBUTION.md#vps-dédié-à-gemapidev) · [Analyse de l’accès public](GEMAPI-DEPLOY.md#deploy-public-01--exposition-de-la-démonstration)

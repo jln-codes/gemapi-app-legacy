@@ -13,3 +13,9 @@ playwright-report/
 /.env.demo
 /.env.vps
 /.gemapi-demo/
+/.env.production
+/.gemapi-production/
+.pgpass
+.pg_service.conf
+pgpass.conf
+pg_service.conf

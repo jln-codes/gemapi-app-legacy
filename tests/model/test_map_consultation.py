@@ -101,7 +101,7 @@ class DisposableDemo:
             | {
                 "DATABASE_URL": f"host={folder} dbname=demo_carte user=postgres",
                 "DATABASE_SCHEMA": SCHEMA,
-                "AUTH_ORIGIN": ORIGIN,
+                "AUTH_ORIGIN": ORIGIN, "AUTH_DEPLOYMENT": "demo",
                 "MEDIA_ROOT": str(ROOT / "demo"),
                 "MEDIA_BACKEND": "filesystem",
                 "FIELD_INSTANCE_ID": str(uuid4()), "FIELD_DATA_EPOCH": str(uuid4()),
