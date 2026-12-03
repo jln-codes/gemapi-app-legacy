@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import argparse
+import shutil
 import configparser
 import ast
 import py_compile
@@ -94,9 +96,9 @@ def archive_content(source: Path) -> bytes:
     return source.read_bytes()
 
 
-def write_archive(version: str) -> Path:
-    DIST_DIR.mkdir(parents=True, exist_ok=True)
-    output = DIST_DIR / f"{ARCHIVE_NAME}-{version}.zip"
+def write_archive(version: str, output: Path | None = None) -> Path:
+    output = output or DIST_DIR / f"{ARCHIVE_NAME}-{version}.zip"
+    output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
         for source in archive_files():
             relative = source.relative_to(PLUGIN_DIR)
@@ -123,11 +125,16 @@ def validate_archive(output: Path) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--distribution", type=Path, help="Dossier de construction du ZIP et du QGZ publics")
+    destination = parser.parse_args().distribution
     version = validate_plugin()
-    output = write_archive(version)
+    output = write_archive(version, destination / "gemapi-app.zip" if destination else None)
     validate_archive(output)
+    if destination:
+        shutil.copyfile(PROJECT_DIR.parent / "demo/prestations_demo.qgz", destination / "prestations_demo.qgz")
     print(f"Plugin QGIS valide : {PLUGIN_DIR.name} {version}")
-    print(f"Archive créée : {output.relative_to(PROJECT_DIR.parent)}")
+    print(f"Archive créée : {output}")
 
 
 if __name__ == "__main__":

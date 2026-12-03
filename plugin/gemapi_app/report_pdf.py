@@ -11,7 +11,7 @@ from time import perf_counter
 
 from qgis.PyQt.QtCore import QCoreApplication, Qt
 from qgis.PyQt.QtGui import (QColor, QFont, QFontDatabase, QFontInfo,
-                            QFontMetrics, QGuiApplication, QImageReader, QImageWriter)
+                            QFontMetrics, QGuiApplication, QImageReader)
 from qgis.core import (
     Qgis, QgsAbstractLayoutIterator, QgsLayoutExporter, QgsLayoutItemLabel,
     QgsLayoutItemMap, QgsLayoutItemPage,
@@ -610,9 +610,7 @@ def export_report(records, filters, filter_summary, warnings, destination, inclu
                         if image.isNull():
                             raise RuntimeError("Rasterisation de carte QGIS impossible.")
                         image_path = Path(image_dir) / f"map-{index:03d}.jpg"
-                        writer = QImageWriter(str(image_path), b"jpg")
-                        writer.setQuality(map_jpeg_quality)
-                        if not writer.write(image):
+                        if not image.save(str(image_path), "JPEG", map_jpeg_quality):
                             raise RuntimeError("Compression JPEG de carte impossible.")
                         picture = QgsLayoutItemPicture(layout)
                         picture.setPicturePath(str(image_path))

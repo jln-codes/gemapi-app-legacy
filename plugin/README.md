@@ -1,11 +1,11 @@
-# GEMAPI-App 0.8.7 pour QGIS
+# GEMAPI-App 0.8.8 pour QGIS
 
-Cette extension utilise le modèle v0.7.0 et le projet fictif de référence. Le menu, les formulaires, les trois profils PostgreSQL, les parcours d'édition, les rapports et l’assistant sont décrits dans [l’aide distribuée dans le ZIP](gemapi_app/help.md). L’IA et la voix utilisent leurs paramètres privés de poste.
+Cette extension utilise le modèle v0.8.0 et le projet fictif de référence. Le menu, les formulaires, les trois profils PostgreSQL, les parcours d'édition, les rapports et l’assistant sont décrits dans [l’aide distribuée dans le ZIP](gemapi_app/help.md). L’IA et la voix utilisent leurs paramètres privés de poste.
 
 ## Installation et dépendances
 
 Depuis la racine du dépôt, exécuter `python3 plugin/tools/build_plugin.py`, puis installer
-`plugin/dist/gemapi-app-0.8.7.zip` dans **Extensions > Installer/Gérer les
+`plugin/dist/gemapi-app-0.8.8.zip` dans **Extensions > Installer/Gérer les
 extensions > Installer depuis un ZIP**. Le plugin n'ajoute aucune dépendance
 Python externe : il utilise PyQGIS, Qt via qgis.PyQt, les liaisons GDAL de QGIS et la bibliothèque standard. Le script
 contrôle les fonctions requises et vérifie que chaque fichier du ZIP correspond
@@ -31,6 +31,8 @@ explicitement. Les filtres et les rapports continuent à lire les associations
 par UUID.
 
 ## Projet de démonstration
+
+Pour une démonstration déjà installée, utiliser le ZIP et le QGZ fournis avec sa révision. L’administrateur peut préparer un service libpq personnel avec le profil Patrimoine par défaut. Le guide de distribution détaille le transfert des fichiers, le tunnel Windows et les photographies. [Connexion à la démo](../docs/GEMAPI-DISTRIBUTION.md#ouvrir-la-démonstration-dans-qgis-desktop)
 
 Depuis le clone, reconstruire la base locale et définir le service libpq `gemapi_demo` selon [la procédure démo](../demo/README.md). Pour ce lot QGIS, le schéma doit porter le nom `gemapi`. Utiliser un compte direct approprié et un profil attribué par le DBA. Les secrets du backend web restent dans l’instance web.
 

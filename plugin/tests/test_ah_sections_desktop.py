@@ -3,6 +3,8 @@
 /usr/bin/python3 plugin/tests/test_ah_sections_desktop.py
 No production connection or real-data directory is used.
 """
+from contextlib import contextmanager
+from tempfile import TemporaryDirectory
 import json
 import os
 from pathlib import Path
@@ -35,7 +37,8 @@ def start(iface):
     def capture(name):
         QTest.qWait(180)
         file=OUTPUT/(name+'.png')
-        assert QApplication.primaryScreen().grabWindow(0).save(str(file))
+        window = QApplication.activeWindow() or iface.mainWindow()
+        assert window.grab().save(str(file))
         result['screenshots'].append(file.name)
     def done(error=None):
         if state.get('done'):return
@@ -71,7 +74,7 @@ def start(iface):
         return [sip.cast(w,QgsAttributeDialog) for w in QApplication.topLevelWidgets() if w.inherits('QgsAttributeDialog') and w.isVisible()]
     def boot():
         project=QgsProject.instance()
-        assert len(project.mapLayers())==26
+        assert len(project.mapLayers())==34
         for layer in project.mapLayers().values():
             if layer.providerType()=='postgres':assert QgsDataSourceUri(layer.source()).host()=='127.0.0.1'
         # Macros never enabled; actions are explicit user operations.
@@ -79,11 +82,13 @@ def start(iface):
         assert utils.loadPlugin('gemapi_app') and utils.startPlugin('gemapi_app')
         import gemapi_app
         from gemapi_app import ah_sections
-        assert 'profiles/ah05/' in str(Path(gemapi_app.__file__).resolve())
+        assert 'profiles/ah05/' in Path(gemapi_app.__file__).resolve().as_posix()
         state['actions']=ah_sections
         state['ah']=next(l for l in project.mapLayers().values() if l.name()=='ah')
         state['view']=next(l for l in project.mapLayers().values() if l.providerType()=='postgres' and QgsDataSourceUri(l.source()).table()=='ah_sections_carte')
         state['store']=ah_sections.store_for(state['ah'])
+        state['course_query'] = "SELECT id::text, direction FROM gemapi.cours_eau WHERE source IS DISTINCT FROM 'TEST AH05' ORDER BY id"
+        state['original_courses'] = state['store'].rows(state['course_query'])
         state['before']=state['store'].rows('SELECT count(*) FROM gemapi.ah_sections')[0][0]
         for layer in project.mapLayers().values():
             if layer.providerType()!='postgres':project.layerTreeRoot().findLayer(layer.id()).setItemVisibilityChecked(False)
@@ -267,7 +272,7 @@ def start(iface):
             dialog.close();QTest.qWait(100)
         record('six_native_reopens_without_crash')
         assert state['store'].rows('SELECT count(*) FROM gemapi.ah_sections')[0][0]==state['before']+1
-        assert state['store'].rows("SELECT id::text FROM gemapi.cours_eau WHERE source<>'TEST AH05' AND direction IS NOT NULL")==[['90368380-5d42-4a28-9889-6ae657f84a75']]
+        assert state['store'].rows(state['course_query']) == state['original_courses']
         record('consultation_no_unintended_write')
         assert utils.unloadPlugin('gemapi_app')
         assert not state['actions']._dialogs
@@ -277,35 +282,51 @@ def start(iface):
     schedule(boot,1700)
 
 
+@contextmanager
+def desktop_environment():
+    env = os.environ.copy()
+    env['PYTHONFAULTHANDLER'] = '1'
+    if os.name == 'nt':
+        root = Path(env['OSGEO4W_ROOT'])
+        env['QT_QPA_PLATFORM'] = 'windows'
+        yield str(root / 'bin/qgis-ltr-bin.exe'), env
+        return
+    with (OUTPUT / 'xvfb.log').open('w') as log:
+        process = subprocess.Popen(['Xvfb', '-displayfd', '1', '-screen', '0',
+                                    '1550x1000x24', '-nolisten', 'tcp', '-ac'],
+                                   stdout=subprocess.PIPE, stderr=log, text=True)
+        try:
+            display = process.stdout.readline().strip()
+            assert display.isdigit(), display
+            env.update(DISPLAY=':' + display, QT_QPA_PLATFORM='xcb')
+            yield 'qgis', env
+        finally:
+            process.terminate()
+            process.wait(timeout=10)
+
+
 def main():
     from test_ah_sections_qgis import database,project_copy
     sys.path.insert(0,str(ROOT/'plugin/tools'))
     import build_plugin
     archive=build_plugin.write_archive(build_plugin.validate_plugin())
     OUTPUT.mkdir(parents=True,exist_ok=True)
-    profiles=OUTPUT/'qgis_profiles'
-    plugins=profiles/'profiles/ah05/python/plugins'
-    plugins.mkdir(parents=True,exist_ok=True)
-    with ZipFile(archive) as z:z.extractall(plugins)
-    entry=OUTPUT/'desktop_entry.py'
-    entry.write_text("import sys\nsys.path.insert(0,"+repr(str(ROOT/'plugin/tests'))+")\nfrom test_ah_sections_desktop import start\nfrom qgis.utils import iface\nstart(iface)\n")
-    xlog=open(OUTPUT/'xvfb.log','w')
-    xvfb=subprocess.Popen(['Xvfb','-displayfd','1','-screen','0','1550x1000x24','-nolisten','tcp','-ac'],stdout=subprocess.PIPE,stderr=xlog,text=True)
-    try:
-        display=xvfb.stdout.readline().strip()
-        assert display.isdigit(),display
+    with TemporaryDirectory() as folder, desktop_environment() as (executable, env):
+        profiles = Path(folder)
+        plugins=profiles/'profiles/ah05/python/plugins'
+        plugins.mkdir(parents=True,exist_ok=True)
+        with ZipFile(archive) as z:z.extractall(plugins)
+        entry=OUTPUT/'desktop_entry.py'
+        entry.write_text("import sys\nsys.path.insert(0,"+repr(str(ROOT/'plugin/tests'))+")\nfrom test_ah_sections_desktop import start\nfrom qgis.utils import iface\nstart(iface)\n")
         with database() as (_container,port,_db):
             local=project_copy(port,OUTPUT/'desktop_local.qgs')
-            env=os.environ.copy();env['DISPLAY']=':'+display;env['QT_QPA_PLATFORM']='xcb';env['PYTHONFAULTHANDLER']='1'
             with open(OUTPUT/'desktop.log','w') as log:
-                process=subprocess.run(['qgis','--nologo','--noversioncheck','--noplugins',
+                process=subprocess.run([executable,'--nologo','--noversioncheck','--noplugins',
                                         '--profiles-path',str(profiles),'--profile','ah05','--project',str(local),
                                         '--code',str(entry)],env=env,cwd=OUTPUT,stdout=log,stderr=subprocess.STDOUT,timeout=160)
             result=json.loads((OUTPUT/'desktop_results.json').read_text())
             assert process.returncode==0 and result['result']=='PASS',result
             print('AH05 QGIS Desktop:',len(result['passed']),'parcours vérifiés ;',len(result['screenshots']),'captures réelles.')
-    finally:
-        xvfb.terminate();xvfb.wait(timeout=10);xlog.close()
 
 
 if __name__=='__main__':main()
