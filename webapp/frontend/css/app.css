@@ -4894,3 +4894,18 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 
 .create-menu-list summary { cursor: pointer; font-weight: 650; padding: .55rem .75rem; }
 .create-menu-list details button { display: block; width: 100%; padding-left: 1.6rem; }
+
+.legend-rain-item #rain-controls { margin: .25rem 0 .35rem 1.5rem; }
+.legend-rain-item select { font: inherit; max-width: 100%; }
+.legend-rain-item small { display: block; font-size: .78rem; }
+.legend-rain-item small:empty { display: none; }
+.legend-rain-item #rain-period { color: var(--text-muted, #475569); }
+.rain-marker span, .legend-rain-item i.rain-drop {
+  display: inline-block; width: 15px; height: 15px; box-sizing: border-box;
+  background: #1468a5; border: 2px solid white; border-radius: 0 70% 55% 70%;
+  transform: rotate(45deg); box-shadow: 0 0 0 1px #164f79;
+}
+.rain-marker { text-align: center; padding-top: 3px; }
+.rain-marker.unavailable span { background: white; border: 2px dashed #476173; box-shadow: none; }
+.rain-popup { max-width: 250px; }
+.rain-popup p { margin: .3rem 0; }

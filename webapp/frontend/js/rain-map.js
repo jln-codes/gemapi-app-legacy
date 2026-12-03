@@ -1,0 +1,124 @@
+// Observations horaires mutualisées entre les contrôles de la carte.
+(() => {
+  "use strict";
+  const api = "/api/environnement/pluviometrie";
+  const labels = {
+    configuration:"Configuration Infoclimat manquante ou invalide.",
+    authentification:"Authentification Infoclimat refusée.",
+    indisponible:"Service Infoclimat indisponible.",
+    avertissement:"Avertissement du fournisseur.",
+    reponse_partielle:"Acquisition partielle.",
+  };
+  const mm = new Intl.NumberFormat("fr-FR", {maximumFractionDigits:2});
+  const day = value => value.slice(0,10).split("-").reverse().join("/");
+  function interval(p) {
+    return "Du " + day(p.start) + " au " + day(p.end) + " · 00 h UTC";
+  }
+
+  function attach(map, read) {
+    const el = id => document.getElementById(id);
+    const toggle = el("rain-stations"), duration = el("rain-duration"), controls = el("rain-controls");
+    const status = el("rain-status"), period = el("rain-period");
+    let payload, controller, loading, enabled, timer, expires = 0;
+    const points = L.layerGroup();
+    const icons = [false,true].map(ok => L.divIcon({className:"rain-marker"+(ok?"":" unavailable"),
+      html:"<span></span>", iconSize:[24,24], iconAnchor:[12,12]}));
+
+    function popup(s,p) {
+      const box = document.createElement("section");
+      box.className = "rain-popup";
+      const title = document.createElement("strong");
+      title.textContent = s.name;
+      box.append(title);
+      const add = text => {
+        const line = document.createElement("p");
+        line.textContent = text;
+        box.append(line);
+      };
+      add(p.mm === null ? "Aucune mesure de pluie" : mm.format(p.mm)+" mm observés");
+      add(interval(p));
+      add(mm.format(p.percent)+" % · "+p.valid+" / "+p.expected+" h");
+      if (p.state === "partiel") add("Cumul incomplet admissible");
+      if (p.state === "insuffisant") add("Cumul incomplet · couverture insuffisante");
+      if (payload.stale) add("Cache ancien ou acquisition indisponible");
+      if (s.anomaly) add("Qualité du lot : "+s.anomaly.replaceAll("_"," "));
+      add("Dernière acquisition : "+(s.success ? s.success.replace("T"," ").replace("Z"," UTC") : "aucune"));
+      const credits = new Set([s.license,...s.sources].map(l => l.source+" · "+l.license));
+      add("Infoclimat · "+[...credits].join(" / "));
+      return box;
+    }
+    function render() {
+      points.clearLayers();
+      period.textContent = "";
+      if (!payload || !toggle.checked) return;
+      const n = duration.value;
+      const selected = payload.stations;
+      const info = labels[payload.status] || (payload.status !== "ok" ? "Acquisition Infoclimat indisponible." : "");
+      status.textContent = [!navigator.onLine ? "Hors connexion." : "", info, payload.stale ? "Cache ancien ou incomplet." : "",
+        !selected.length && !info ? "Aucune station autorisée sur ce territoire." : ""].filter(Boolean).join(" ");
+      if (selected.length) period.textContent = interval(selected[0].periods[n]);
+      for (const s of selected) {
+        const p = s.periods[n], usable = ["complet","partiel"].includes(p.state);
+        const [lon,lat] = s.coordinates;
+        const marker = L.marker([lat,lon], {pane:LeafletLayerOrder.PANES.HYDROMETRY.name,
+          icon:icons[Number(usable)], title:s.name, alt:s.name});
+        marker.bindPopup(() => popup(s,p)).addTo(points);
+      }
+      points.addTo(map);
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (!enabled || !toggle.checked) return;
+      const now = new Date();
+      const next = new Date(now);
+      next.setUTCHours(now.getUTCHours()<2 ? 2 : 24, 1, 0, 0);
+      const delay = payload?.status === "ok" ? next-now : 15*60000;
+      expires = Math.min(expires || Infinity, Date.now()+delay);
+      timer = setTimeout(invalidate, Math.max(1000,expires-Date.now()));
+    }
+    async function refresh() {
+      controls.hidden = !toggle.checked;
+      if (!toggle.checked || !enabled) {
+        points.remove();
+        clearTimeout(timer);
+        status.textContent = "";
+        return;
+      }
+      if (expires && Date.now() >= expires) { payload = null; expires = 0; }
+      if (!payload && !loading) {
+        controller = new AbortController();
+        const signal = controller.signal;
+        status.textContent = "Chargement des pluviomètres…";
+        loading = read(api,signal).then(data => {
+          if (!signal.aborted) payload = data;
+        }).catch(error => {
+          if (!signal.aborted && toggle.checked) status.textContent = navigator.onLine ? error.message : "Hors connexion · mesures indisponibles.";
+        }).finally(() => { if (!signal.aborted) loading = null; });
+      }
+      await loading;
+      if (toggle.checked && enabled) { render(); schedule(); }
+    }
+    function invalidate() {
+      controller?.abort();
+      loading = payload = null;
+      expires = 0;
+      points.clearLayers();
+      void refresh();
+    }
+    function reset(active) {
+      enabled = active;
+      toggle.checked = false;
+      toggle.disabled = !active;
+      duration.value = "1";
+      invalidate();
+    }
+    toggle.addEventListener("change", refresh);
+    duration.addEventListener("change", render);
+    addEventListener("online", invalidate);
+    addEventListener("offline", () => {
+      if (toggle.checked) status.textContent = "Hors connexion · dernière lecture en mémoire.";
+    });
+    return {reset,invalidate};
+  }
+  window.RainMap = {attach};
+})();
