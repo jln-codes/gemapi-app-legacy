@@ -51,3 +51,38 @@ def test_distribution_and_cache_key():
     for empty in ([],series[:1]):
         d=product(empty)
         assert d["reason"] and d["features"][0]["properties"]["mm"] is None
+
+
+def test_idw_clipping_resolution_common_scale_and_coverage():
+    stations=[station("a",4.58,0),station("b",4.70,10,True),station("c",4.67,4),station("d",4.67,8)]
+    stations[2]["coordinates"][1]=stations[3]["coordinates"][1]=45.68
+    d=product(stations,"idw")
+    t=product(stations)
+    assert d["classes"]==t["classes"] and d["sites"]==t["sites"]
+    assert d["grid"]["step_m"]>=d["grid"]["median_neighbour_m"]/3-1
+    assert 0<d["grid"]["cells"]<=48*48
+    assert all(0<=f["properties"]["mm"]<=10 and f["properties"]["partial"] for f in d["features"])
+    assert abs(sum(ic.metric_shape(f["geometry"]).GetArea() for f in d["features"])-ic.metric_shape(SHAPE).GetArea())<1
+    sites=d["sites"]
+    assert rs.interpolate(sites,sites[0]["x"],sites[0]["y"])==sites[0]["mm"]
+    assert product(stations[:2],"idw")["reason"]
+    for s in stations: s["periods"]["1"]["mm"]=0
+    assert all(f["properties"]["mm"]==0 for f in product(stations,"idw")["features"])
+
+
+def test_persistent_product_from_identical_source(tmp_path,monkeypatch):
+    from gemapi_webapp.rain_cache import RainCache
+    cache=RainCache(tmp_path)
+    data={"end":"2026-12-03T00:00:00Z","stations":[station("01",4.58),station("02",4.70)]}
+    def cached(self,territory,*,acquire):
+        assert not acquire
+        return data
+    monkeypatch.setattr(RainCache,"read",cached)
+    territory={"features":[{"geometry":SHAPE}]}
+    first=rs.surface(cache,territory,1,"thiessen")
+    rs.calculate.cache_clear()
+    assert rs.surface(RainCache(tmp_path),territory,1,"thiessen")==first
+    assert rs.calculate.cache_info().misses==0
+    data["stations"][0]["periods"]["1"]["mm"]=3
+    assert rs.surface(cache,territory,1,"thiessen")!=first
+    assert rs.calculate.cache_info().misses==1

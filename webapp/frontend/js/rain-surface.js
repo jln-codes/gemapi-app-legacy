@@ -1,6 +1,29 @@
 (() => {
   "use strict";
-  const fmt = new Intl.NumberFormat("fr-FR",{maximumFractionDigits:2});
+  const fmt = new Intl.NumberFormat("fr-FR",{maximumSignificantDigits:4});
+  function attribution(licenses) {
+    const node=document.createElement("small");
+    node.append(document.createTextNode("Infoclimat"));
+    const seen=new Set();
+    for(const license of licenses) {
+      const label=[license.source,license.license].filter(Boolean).join(" · ");
+      const key=label+" "+(license.url||"");
+      if(!label || seen.has(key)) continue;
+      seen.add(key);
+      node.append(document.createTextNode(" · "));
+      let url;
+      try { url=new URL(license.url); } catch { /* Libellé disponible seul. */ }
+      if(url?.protocol==="https:" && !url.username && !url.password) {
+        const link=document.createElement("a");
+        link.href=url.href;
+        link.target="_blank";
+        link.rel="noopener noreferrer";
+        link.textContent=label;
+        node.append(link);
+      } else node.append(document.createTextNode(label));
+    }
+    return node;
+  }
   function attach(map, read) {
     const method = document.getElementById("rain-method");
     const forecast = document.querySelector('[data-layer-toggle="precipitations"]');
@@ -34,13 +57,19 @@
           const info=document.createElement("span");
           const p=f.properties;
           const site=data.sites[p.site];
-          info.textContent = [site?.members.map(m=>m.name).join(" / "),p.mm===null?"Sans données":fmt.format(p.mm)+" mm",
+          info.textContent = [site?.members.map(m=>m.name+" ("+m.valid+"/"+m.expected+" h)").join(" / "),
+            data.method==="idw"?"Interpolation IDW":"",p.extrapolated?"Hors enveloppe des stations":"",p.mm===null?"Sans données":fmt.format(p.mm)+" mm",
             p.partial?"Observations incomplètes":""].filter(Boolean).join(" · ");
           poly.bindTooltip(info,{sticky:true});
         }
       }).addTo(map);
       legend.replaceChildren();
       if(data.reason) legend.append(document.createTextNode(data.reason));
+      if (data.grid) {
+        const description=document.createElement("small");
+        description.textContent="Interpolation IDW · maille "+fmt.format(data.grid.step_m/1000)+" km · puissance "+data.grid.power;
+        legend.append(description);
+      }
       row("transparent","0 mm");
       let lower=0;
       for(const c of data.classes) {
@@ -49,11 +78,7 @@
       }
       row("#acb4ba","Sans données");
       if(data.sites.some(s=>s.partial)) row("transparent","Observations incomplètes",true);
-      const credit=document.createElement("small");
-      const sources=new Set(data.sites.flatMap(s=>s.members.flatMap(m=>[m.license,...m.sources]
-        .map(l=>l.source+" · "+l.license))));
-      credit.textContent = ["Infoclimat",...sources].join(" · ");
-      legend.append(credit);
+      legend.append(attribution(data.sites.flatMap(s=>s.members.flatMap(m=>[m.license,...m.sources]))));
     }
     async function render(days, payload) {
       if (!method.value || !payload) { clear(); return; }
@@ -89,5 +114,5 @@
     });
     return {method,render,clear, invalidate(){ clear(); memo.clear(); }};
   }
-  window.RainSurface = {attach};
+  window.RainSurface = {attach,attribution};
 })();

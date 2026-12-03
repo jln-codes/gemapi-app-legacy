@@ -177,3 +177,45 @@ def test_atomic_checkpoint_and_late_correction(tmp_path,monkeypatch):
         return {s:({"license":{"code":1}}, {ic.midnight(END):("valide",3),ic.midnight(hi):("valide",4)}) for s in ids}
     provider.measurements=corrected
     assert cache.read(TERRITORY)["stations"][0]["periods"]["3"]["mm"]==7
+
+
+def test_daily_clock_and_empty_territory(monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from gemapi_webapp import rain_schedule as scheduler
+    assert scheduler.seconds_until_update(datetime(2026,12,3,1,59,59,tzinfo=timezone.utc))==1
+    assert scheduler.seconds_until_update(datetime(2026,12,3,2,tzinfo=timezone.utc))==86400
+    monkeypatch.setenv("INFOCLIMAT_API_KEY","synthetic")
+    monkeypatch.setenv("AUTH_DEPLOYMENT","demo")
+    monkeypatch.setenv("AUTH_DEMO_LOGIN","demo")
+    monkeypatch.setenv("AUTH_DEMO_PASSWORD","synthetic")
+    conn=SimpleNamespace(transaction=nullcontext,close=lambda:None)
+    monkeypatch.setattr(scheduler.session_database,"open_individual",lambda *a:(conn,"gemapi"))
+    monkeypatch.setattr(scheduler.session_database,"check_admission",lambda *a:None)
+    calls=[]
+    cache=SimpleNamespace(read=calls.append)
+    def absent(db):
+        raise HTTPException(422,"Aucun territoire")
+    scheduler.scheduled_update(cache,absent)
+    assert not calls
+    scheduler.scheduled_update(cache,lambda db:TERRITORY)
+    assert calls==[TERRITORY]
+
+
+def test_catalogue_weekly_and_rights_rechecked(tmp_path,monkeypatch):
+    clock=Clock()
+    upstream=Provider(clock)
+    cache=RainCache(tmp_path,clock=clock,sleep=clock.advance,provider=upstream)
+    monkeypatch.setenv("INFOCLIMAT_API_KEY","synthetic")
+    monkeypatch.setenv("INFOCLIMAT_LICENSES","1")
+    assert [s["id"] for s in cache.read(TERRITORY)["stations"]]==["001"]
+    clock.advance(6*86400)
+    upstream.features[0]["properties"]["license"]["code"]=2
+    assert len(cache.read(TERRITORY)["stations"])==1
+    clock.advance(86400)
+    assert not cache.read(TERRITORY)["stations"]
+    assert sum(c[0]=="catalogue" for c in upstream.calls)==2
+    from contextlib import closing
+    with closing(cache.connection()) as db:
+        assert db.execute("SELECT COUNT(*) FROM sample WHERE station='001'").fetchone()[0]==0

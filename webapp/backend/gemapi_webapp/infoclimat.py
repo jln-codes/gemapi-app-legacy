@@ -7,7 +7,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from functools import lru_cache
-from urllib.parse import urlencode
+from urllib.parse import quote_plus, urlencode
 
 from osgeo import ogr, osr
 
@@ -98,6 +98,11 @@ def measurements(ids, start, end, key):
         raise ProviderError("avertissement")
     try:
         descriptors = {s["id"]: s for s in data["stations"]}
+        # Certains services répercutent la requête dans leurs métadonnées.
+        for descriptor in descriptors.values():
+            metadata = encoded(descriptor.get("license", {}))
+            if key and (key in metadata or quote_plus(key) in metadata):
+                raise ProviderError("reponse_invalide")
         series = data["hourly"]
         if set(ids) != descriptors.keys() or not isinstance(series, dict) or set(series)-set(ids)-{"_params"}:
             raise ProviderError("reponse_partielle")
@@ -149,7 +154,8 @@ def totals(hours, end):
     result = {}
     for n in DURATIONS:
         start = end - n*DAY
-        slots = [item for stamp, item in hours.items() if midnight(start) < stamp <= midnight(end)]
+        lo, hi = midnight(start), midnight(end)
+        slots = [item for stamp, item in hours.items() if lo < stamp <= hi]
         counts = Counter(state for state, _ in slots)
         valid, expected = counts["valide"], 24*n
         state = ("complet" if valid == expected else "partiel" if 5*valid >= 4*expected
