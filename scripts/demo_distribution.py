@@ -15,6 +15,7 @@ DATA_SQL = tuple(f"demo/sql/{name}.sql" for name in (
     "14_patrimoine", "15_prestations", "16_suivi",
 ))
 PUBLIC_FILES = {"docker/compose.demo-public.yaml", "docker/caddy/Caddyfile.public"}
+QGIS_FILES = {"qgis/gemapi-app.zip", "qgis/prestations_demo.qgz", "scripts/prepare_qgis_demo.py"}
 FILES = frozenset((
     ".env.example", "LICENSE", "NOTICE", "compose.yaml", "demo/data/SOURCES.md",
     "demo/data/import_demo.py", "docs/GEMAPI-DISTRIBUTION.md", "model/install.py",
@@ -26,7 +27,7 @@ FILES = frozenset((
     "scripts/demo_images.py", "scripts/demo_distribution.py", "scripts/demo_update.py",
     "webapp/backend/gemapi_webapp/basemaps.toml",
     "webapp/backend/gemapi_webapp/cartographic_caches.json",
-    *MODEL_SQL, *DATA_SQL, *PUBLIC_FILES,
+    *MODEL_SQL, *DATA_SQL, *PUBLIC_FILES, *QGIS_FILES,
 ))
 # Les kits locaux antérieurs à DEPLOY-PUBLIC-01 restent actualisables.
 OPTIONAL_FILES = {"docs/GEMAPI-DISTRIBUTION.md"} | PUBLIC_FILES
@@ -41,7 +42,7 @@ def file_digest(path):
 
 
 def validate_manifest(manifest, registry):
-    if (manifest.get("format") != 1 or manifest.get("sql_model") != MODEL
+    if (manifest.get("format") not in (1, 2) or manifest.get("sql_model") != MODEL
             or not re.fullmatch(r"[a-f0-9]{40}", manifest.get("revision", ""))):
         raise ValueError("Format, modèle SQL ou révision du kit incompatible.")
     images = manifest["images"]
@@ -51,7 +52,10 @@ def validate_manifest(manifest, registry):
     ):
         raise ValueError("Références d’images du kit incompatibles.")
     files = manifest["files"]
-    if not FILES - OPTIONAL_FILES <= files.keys() or not any(PHOTO.fullmatch(p) for p in files):
+    required = FILES - OPTIONAL_FILES
+    if manifest["format"] == 1:
+        required = required - QGIS_FILES
+    if not required <= files.keys() or not any(PHOTO.fullmatch(p) for p in files):
         raise ValueError("Inventaire du kit incomplet.")
     if any((path not in FILES and not PHOTO.fullmatch(path))
            or not re.fullmatch(r"[0-9a-f]{64}", digest) for path, digest in files.items()):

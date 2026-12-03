@@ -157,7 +157,7 @@ def main():
             ok('fractions, changement de cours, revalidation inchangée, UUID, signatures, qualification')
             for change in ['revision_validation=revision_validation+2','revision_validation=0',
                            "geom_riviere_signature='faux'",'debut_fraction=.3',"rive='D'",'id=gen_random_uuid()',
-                           "geom_reference=ST_GeomFromText('LINESTRING(0 0,1 1)',3950)"]:
+                           "geom_reference=ST_GeomFromText('LINESTRING(0 0,1 1)',2154)"]:
                 expect_error(lambda change=change: execute('UPDATE gemapi.digues_reperes SET '+change+' WHERE id=%s',(reference,)))
             ok('révisions contrôlées, UUID immuables, géométrie et signature protégées')
             stale=original
@@ -212,7 +212,7 @@ def main():
             execute("INSERT INTO gemapi.prestations(id,intitule,type_prestation_id,prestataire_id,statut_id,technicien_id,"
                     "date_debut,date_fin,digue_id,geom) SELECT gen_random_uuid(),'Blocage fictif',type_prestation_id,"
                     "prestataire_id,statut_id,technicien_id,date_debut,date_fin,%s,"
-                    "ST_GeomFromText('LINESTRING(1700000 9300000,1700100 9300000)',3950) FROM gemapi.prestations LIMIT 1",(parent,))
+                    "ST_GeomFromText('LINESTRING(1700000 9300000,1700100 9300000)',2154) FROM gemapi.prestations LIMIT 1",(parent,))
             original=writer.reference(reference)
             before=snapshot()
             expect_error(lambda: writer.delete(reference,original),'prestation')
@@ -242,7 +242,7 @@ def main():
                             c.execute("INSERT INTO gemapi.prestations(id,type_prestation_id,prestataire_id,statut_id,technicien_id,"
                                       "date_debut,date_fin,digue_id,geom) SELECT gen_random_uuid(),type_prestation_id,prestataire_id,"
                                       "statut_id,technicien_id,date_debut,date_fin,%s,ST_GeomFromText("
-                                      "'LINESTRING(1700000 9300000,1700100 9300000)',3950) FROM gemapi.prestations LIMIT 1",
+                                      "'LINESTRING(1700000 9300000,1700100 9300000)',2154) FROM gemapi.prestations LIMIT 1",
                                       (freeoriginal[0],))
                         b.commit()
                     future=pool.submit(attach)

@@ -40,7 +40,8 @@ def select(root, private, requested):
     # les photos et le jeu de référence sont également consommés sur l’hôte.
     status = subprocess.check_output([
         "git", "status", "--porcelain", "--untracked-files=all", "--",
-        "compose.yaml", "docker", "model", "demo", "scripts", "gemapi",
+        "compose.yaml", "docker", "model", "demo", "scripts", "gemapi", "plugin/gemapi_app",
+        "plugin/tools/build_plugin.py",
         "webapp/backend", ".env.example",
     ], cwd=root)
     if status:

@@ -81,3 +81,24 @@ Confirmer la préparation du cluster affiché. L’installateur crée la démo, 
 Après un redémarrage du VPS, vérifier `systemctl is-active postgresql@16-main docker`, `docker compose ps` depuis le répertoire permanent et `curl -fsS https://gemapi.dev/api/health`. Les trois services ont la politique `unless-stopped`. Un arrêt volontaire de la pile demande une relance explicite.
 
 Pour mettre à jour ou revenir à un kit **compatible avec le mode public**, suivre la procédure de mise à jour ci-dessus sur le même chemin. Le kit antérieur à DEPLOY-PUBLIC-01 prend en charge les installations locales uniquement. Conserver ensemble la sauvegarde PostgreSQL, les médias, le fichier privé, le répertoire `.gemapi-demo` et les volumes TLS du projet. Les options de remise à zéro de la démo et de retrait des droits PostgreSQL ont des effets distincts du retour à une version applicative.
+
+## Ouvrir la démonstration dans QGIS Desktop
+
+Les kits de format 2 contiennent `qgis/gemapi-app.zip` et `qgis/prestations_demo.qgz`. L’image web de la même révision les sert aussi depuis `/static/qgis/gemapi-app.zip` et `/static/qgis/prestations_demo.qgz`. Dans un clone, `python3 plugin/tools/build_plugin.py --distribution build/qgis` produit le même couple. Le kit publié à `432be54` précède cette distribution intégrée.
+
+1. Depuis le répertoire de la démo installée, l’administrateur exécute `python3 scripts/prepare_qgis_demo.py alice --port-tunnel 55432`, en remplaçant `alice` par un identifiant personnel. La commande affiche le chemin du fichier libpq privé et le port PostgreSQL de cette installation. Le profil par défaut est Patrimoine. Les options `--profil consultation` et `--profil prestations` permettent de choisir un autre profil lors de la création. Une exécution identique reprend le service existant.
+2. Transférer à cette personne le seul fichier `.conf` indiqué par un canal privé, par exemple SCP via son accès SSH autorisé. Le fichier contient son mot de passe. Le placer dans un dossier Windows personnel à accès restreint. Le compte public utilisé par le navigateur conserve sa règle HBA dédiée.
+3. Dans un premier PowerShell, ouvrir le tunnel ci-dessous. Remplacer `5433` par le port affiché et conserver cette fenêtre ouverte pendant la session. Pour une base installée sur le poste, omettre `--port-tunnel` à l’émission du service et se connecter au port local indiqué. Le service utilise SCRAM via libpq 16 ou ultérieur.
+4. Installer le ZIP dans **Extensions → Installer/Gérer les extensions → Installer depuis un ZIP**. Déposer le QGZ sur le poste. Pour les photos fictives du kit, copier le dossier `demo/photos` à côté du QGZ. Chaque clé `photos/…` désigne un fichier au même emplacement relatif. Un tunnel PostgreSQL transporte les lignes SQL. L’accès aux octets des médias externes dépend des fichiers accessibles au poste.
+5. Fermer les instances QGIS du profil puis lancer QGIS depuis un second PowerShell avec le service personnel. Adapter le chemin de QGIS au poste. Le projet utilise le service `gemapi_demo`, le schéma `gemapi` et le SCR de la démo.
+
+```powershell
+ssh -N -T -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=yes -L 127.0.0.1:55432:127.0.0.1:5433 gemapi-vps
+```
+
+```powershell
+$env:PGSERVICEFILE = "$env:LOCALAPPDATA\GEMAPI\alice.conf"
+& "C:\Program Files\QGIS 3.44.13\bin\qgis-ltr-bin.exe" --project "$env:USERPROFILE\Documents\GEMAPI\prestations_demo.qgz"
+```
+
+Pour suspendre un accès individuel, le DBA peut appliquer `ALTER ROLE nom_du_login NOLOGIN` et fermer ses sessions si nécessaire. Pour reprendre après une perte réseau, rétablir le tunnel et rouvrir le projet. Les opérations d’édition dont le résultat est incertain demandent une relecture avant répétition.
