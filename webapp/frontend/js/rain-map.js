@@ -20,6 +20,8 @@
     const toggle = el("rain-stations"), duration = el("rain-duration"), controls = el("rain-controls");
     const status = el("rain-status"), period = el("rain-period");
     let payload, controller, loading, enabled, timer, expires = 0;
+    const surface = RainSurface.attach(map, read);
+    const visible = () => toggle.checked || Boolean(surface.method.value);
     const points = L.layerGroup();
     const icons = [false,true].map(ok => L.divIcon({className:"rain-marker"+(ok?"":" unavailable"),
       html:"<span></span>", iconSize:[24,24], iconAnchor:[12,12]}));
@@ -50,13 +52,15 @@
     function render() {
       points.clearLayers();
       period.textContent = "";
-      if (!payload || !toggle.checked) return;
+      void surface.render(duration.value, payload);
+      if (!payload || !visible()) return;
       const n = duration.value;
       const selected = payload.stations;
       const info = labels[payload.status] || (payload.status !== "ok" ? "Acquisition Infoclimat indisponible." : "");
       status.textContent = [!navigator.onLine ? "Hors connexion." : "", info, payload.stale ? "Cache ancien ou incomplet." : "",
         !selected.length && !info ? "Aucune station autorisée sur ce territoire." : ""].filter(Boolean).join(" ");
       if (selected.length) period.textContent = interval(selected[0].periods[n]);
+      if (!toggle.checked) return;
       for (const s of selected) {
         const p = s.periods[n], usable = ["complet","partiel"].includes(p.state);
         const [lon,lat] = s.coordinates;
@@ -68,7 +72,7 @@
     }
     function schedule() {
       clearTimeout(timer);
-      if (!enabled || !toggle.checked) return;
+      if (!enabled || !visible()) return;
       const now = new Date();
       const next = new Date(now);
       next.setUTCHours(now.getUTCHours()<2 ? 2 : 24, 1, 0, 0);
@@ -77,14 +81,15 @@
       timer = setTimeout(invalidate, Math.max(1000,expires-Date.now()));
     }
     async function refresh() {
-      controls.hidden = !toggle.checked;
-      if (!toggle.checked || !enabled) {
+      controls.hidden = !visible();
+      if (!visible() || !enabled) {
+        surface.clear();
         points.remove();
         clearTimeout(timer);
         status.textContent = "";
         return;
       }
-      if (expires && Date.now() >= expires) { payload = null; expires = 0; }
+      if (expires && Date.now() >= expires) { surface.invalidate(); payload = null; expires = 0; }
       if (!payload && !loading) {
         controller = new AbortController();
         const signal = controller.signal;
@@ -92,13 +97,14 @@
         loading = read(api,signal).then(data => {
           if (!signal.aborted) payload = data;
         }).catch(error => {
-          if (!signal.aborted && toggle.checked) status.textContent = navigator.onLine ? error.message : "Hors connexion · mesures indisponibles.";
+          if (!signal.aborted && visible()) status.textContent = navigator.onLine ? error.message : "Hors connexion · mesures indisponibles.";
         }).finally(() => { if (!signal.aborted) loading = null; });
       }
       await loading;
-      if (toggle.checked && enabled) { render(); schedule(); }
+      if (visible() && enabled) { render(); schedule(); }
     }
     function invalidate() {
+      surface.invalidate();
       controller?.abort();
       loading = payload = null;
       expires = 0;
@@ -108,15 +114,17 @@
     function reset(active) {
       enabled = active;
       toggle.checked = false;
-      toggle.disabled = !active;
+      toggle.disabled = surface.method.disabled = !active;
+      surface.method.value = "";
       duration.value = "1";
       invalidate();
     }
+    surface.method.addEventListener("change", refresh);
     toggle.addEventListener("change", refresh);
     duration.addEventListener("change", render);
     addEventListener("online", invalidate);
     addEventListener("offline", () => {
-      if (toggle.checked) status.textContent = "Hors connexion · dernière lecture en mémoire.";
+      if (visible()) status.textContent = "Hors connexion · dernière lecture en mémoire.";
     });
     return {reset,invalidate};
   }

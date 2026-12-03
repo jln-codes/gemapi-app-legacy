@@ -6,6 +6,7 @@ from typing import Literal
 from . import weather, hydrometric_stations as hydro
 from .vigicrues import VigicruesError
 from .environment_tools import EnvironmentToolError
+from .rain_surface import surface
 from .rain_cache import RainCache
 from .map_reads import MapReader
 from .vigicrues import territory_bbox
@@ -13,7 +14,7 @@ from .vigicrues import territory_bbox
 WEATHER = "/api/meteo/precipitations"
 OPEN_ENVIRONMENT = {("GET", WEATHER), ("GET", WEATHER + "/echances")}
 RAIN = "/api/environnement/pluviometrie"
-OPEN_ENVIRONMENT.add(("GET", RAIN))
+OPEN_ENVIRONMENT.update({("GET", RAIN), ("GET", RAIN + "/surface")})
 HYDRO = "/api/hydrometrie"
 OPEN_ENVIRONMENT.update({("GET", HYDRO + path) for path in ("/sites", "/mesures", "/series")})
 PRIVATE = {"Cache-Control": "private, no-store"}
@@ -54,6 +55,12 @@ def register_environment_routes(app, auth):
     @app.get(RAIN)
     def carte_pluviometres(request: Request):
         return territorial_service(auth, request, cache.read)
+
+    @app.get(RAIN + "/surface")
+    def carte_surface_pluie(request: Request, days: int = 1, method: Literal["thiessen"] = "thiessen"):
+        if days not in (1, 3, 7, 15):
+            raise HTTPException(422, "Durée de cumul inconnue.", headers=PRIVATE)
+        return territorial_service(auth, request, lambda t: surface(cache, t, days, method))
 
     def forecast(request, fetch, **kwargs):
         try:
