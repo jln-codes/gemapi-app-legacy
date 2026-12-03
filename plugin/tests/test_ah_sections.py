@@ -31,7 +31,7 @@ class AhSections(unittest.TestCase):
         cls.port = command('docker', 'port', cls.container, '5432').stdout.strip().rsplit(':', 1)[-1]
         with cls.connect() as db, db.cursor() as cur:
             cur.execute('CREATE SCHEMA extensions; CREATE EXTENSION postgis WITH SCHEMA extensions;')
-            cur.execute((ROOT / 'model/schema_v0.7.0.sql').read_text())
+            cur.execute((ROOT / 'model/schema_v0.8.0.sql').read_text())
             cur.execute('CREATE ROLE ah_reader; CREATE ROLE ah_writer; CREATE ROLE ah_operator LOGIN;'
                         'GRANT USAGE ON SCHEMA gemapi,extensions TO ah_reader,ah_writer,ah_operator;'
                         'GRANT SELECT ON gemapi.ah_sections,gemapi.ah_sections_carte,gemapi.cours_eau,'

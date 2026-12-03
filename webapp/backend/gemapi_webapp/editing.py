@@ -1,11 +1,11 @@
-"""Contrats de saisie v0.7.0. Seuls les champs énumérés sont accessibles à l'écriture."""
+"""Contrats de saisie v0.8.0. Seuls les champs énumérés sont accessibles à l'écriture."""
 
 import math
 
 from psycopg.types.json import Jsonb
 
 from .base_reads import label
-from .map_reads import FAMILIES, PARENTS, fail
+from .map_reads import FAMILIES, PARENTS, PATRIMONY_ELEMENTS, fail
 
 FIELDS = {
     "systemes": "libelle designation commentaire classement population_protegee niveau_protection valid",
@@ -36,11 +36,6 @@ FIXED_TYPES = {
     "cours_eau": "MultiLineString",
     "ah_ouvrage": "LineString",
     "ah_stockage": "Polygon",
-}
-DISORDER_LINKS = {
-    "ouvrages_hydrauliques": "ouvrage_hydraulique_id",
-    "ouvrages_particuliers": "ouvrage_particulier_id",
-    "equipements_mesure": "equipement_mesure_id",
 }
 OBJECT_LINKS = {
     "cheminement_id": "cheminements",
@@ -114,6 +109,8 @@ def describe(db, key):
     for name in names:
         field = by_name[name]
         field["label"] = FAMILIES[field["reference"]].title if field["reference"] in FAMILIES else label(name)
+        if key in (*PATRIMONY_ELEMENTS, "desordres", "observations", "prestations") and name in PARENTS[key]:
+            field["parent_unique"] = True
         if name in GEOMETRY:
             field["types"] = (
                 ["LineString"]
@@ -128,8 +125,6 @@ def describe(db, key):
 
 def options(db, key, field, query, offset, selected, *, descriptor=None):
     ref = next((c["reference"] for c in (descriptor if descriptor is not None else describe(db, key)) if c["name"] == field), None)
-    if key == "desordres" and field.startswith("liens_") and field[6:] in DISORDER_LINKS:
-        ref = field[6:]
     if key == "ouvrages_hydrauliques" and field.startswith("lien_"):
         ref = OBJECT_LINKS.get(field[5:])
     if not ref:
@@ -178,16 +173,6 @@ def snapshot(db, key, identifier, lock=False):
     if not row:
         fail(404, "Objet introuvable.")
     state = row[0]
-    links = {}
-    if key == "desordres":
-        for family, col in DISORDER_LINKS.items():
-            links[family] = [
-                str(r["id"])
-                for r in db.rows(
-                    f"SELECT {col} AS id FROM {db.schema}.{family}__desordres WHERE desordre_id=%s ORDER BY 1",
-                    (identifier,),
-                )
-            ]
     repere = None
     if key == "digues":
         repere = db.rows(
@@ -211,7 +196,6 @@ def snapshot(db, key, identifier, lock=False):
         "auteur": state.pop("modifie_par"),
         "date_modification": state.pop("date_modification"),
         "champs": state,
-        "associations": links,
     }
 
 
@@ -270,13 +254,11 @@ def expression(db, name, value):
 
 
 def save(
-    db, key, identifier, values, revision, *, associations=None, repere=None, liens=None, creation_id=None
+    db, key, identifier, values, revision, *, repere=None, liens=None, creation_id=None
 ):
     allowed = fields(key)
-    if not values.keys() <= set(allowed) or not (values or associations or liens):
+    if not values.keys() <= set(allowed) or not (values or liens):
         fail(422, "Champ inconnu ou saisie vide.")
-    if associations is not None and (key != "desordres" or not associations.keys() <= DISORDER_LINKS.keys()):
-        fail(422, "Association inconnue.")
     if repere is not None and (key != "digues" or identifier):
         fail(422, "La première référence accompagne la création de la digue.")
     if liens and key != "ouvrages_hydrauliques":
@@ -332,17 +314,6 @@ def save(
         ):
             pairs.append("revision_validation=revision_validation+1")
         db.db.execute(f"UPDATE {table} SET {','.join(pairs)} WHERE id=%s", [*args, identifier])
-    for family, targets in (associations or {}).items():
-        col = DISORDER_LINKS[family]
-        assoc = db.schema + "." + family + "__desordres"
-        db.db.execute(
-            f"DELETE FROM {assoc} WHERE desordre_id=%s AND NOT ({col}=ANY(%s::uuid[]))", (identifier, targets)
-        )
-        db.db.execute(
-            f"""INSERT INTO {assoc} (desordre_id,{col}) SELECT %s, id FROM unnest(%s::uuid[]) id
-            ON CONFLICT DO NOTHING""",
-            (identifier, targets),
-        )
     for link in liens or ():
         table_link = db.schema + ".ouvrages_hydrauliques__objets_lies"
         if link.action == "ajouter" and link.champ in OBJECT_LINKS and link.cible and not link.revision:

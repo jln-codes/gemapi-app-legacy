@@ -1367,15 +1367,7 @@ function precipitationLabel(value) {
 }
 
 function formatWeatherDate(value) {
-  if (!value) return "non précisée";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString("fr-FR", {
-      dateStyle: "short",
-      timeStyle: "short",
-      timeZone: "UTC",
-    });
+  return DisplayDate.format(value, "minutes") || "non précisée";
 }
 
 function clearPrecipitationLayer() {
@@ -1457,7 +1449,7 @@ function renderPrecipitationLayer(data) {
       fillOpacity: value && value > 0 ? 0.48 : 0,
     });
     rectangle.bindTooltip(
-      `Précipitations 24 h : ${precipitationLabel(value)}<br>Échéance : ${formatWeatherDate(data.valid_time)} UTC`
+      `Précipitations 24 h : ${precipitationLabel(value)}<br>Échéance : ${formatWeatherDate(data.valid_time)}`
     );
     rectangle.addTo(precipitationLayer);
   });
@@ -1920,7 +1912,7 @@ function currentMapPrintState() {
     weather: serialize(precipitationLayer),
     weatherLegend: WEATHER_LEGEND_CLASSES.map(([label, color]) => ({ label, color })),
     weatherValidTimeLabel: weatherStep?.valid_time
-      ? `Échéance : ${formatWeatherDate(weatherStep.valid_time)} UTC`
+      ? `Échéance : ${formatWeatherDate(weatherStep.valid_time)}`
       : null,
   };
 }

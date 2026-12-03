@@ -1,6 +1,10 @@
+const {enterSession, expectLoginOnly} = require("./fixtures/session-login");
+const {closeTestSession} = require("./fixtures/close-test-session");
 const { test, expect } = require("@playwright/test");
 const { readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
+
+test.afterEach(closeTestSession);
 
 test.beforeEach(async ({ context, baseURL }) => {
   const origin = new URL(baseURL).origin;
@@ -15,25 +19,36 @@ test("Carte, Base et branding depuis le proxy", async ({ page }) => {
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
+  await expect(page).toHaveTitle("Connexion · gemapi.app");
+  await expect(page.getByRole("img", { name: "gemapi.app" })).toBeVisible();
   await page.goto("/carte");
-  await expect(page.getByRole("img", { name: "gemapi.dev" })).toBeVisible();
+  await expect(page).toHaveTitle("gemapi.app");
+  await expect(page.locator('meta[name="application-name"]')).toHaveAttribute("content", "gemapi.app");
+  await expect(page.getByRole("img", { name: "gemapi.app" })).toBeVisible();
+  await expectLoginOnly(page);
+  await enterSession(page);
   await expect(page.locator(".leaflet-container")).toBeVisible();
   await page.getByRole("button", { name: "Légende" }).click();
   await expect(page.locator("#legend-territories > summary").filter({hasText: "Contexte"})).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Légende" })).toBeFocused();
+  await page.locator("#open-interface-settings").click();
+  await page.locator("#open-interface-in-new-tab").uncheck();
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Base", exact: true }).click();
   await expect(page).toHaveURL(/\/base$/);
-  await expect(page.getByText("Connectez-vous pour consulter le patrimoine.", {exact:true})).toBeVisible();
+  await expect(page).toHaveTitle("Données — gemapi.app");
+  await expect(page.getByRole("img", { name: "gemapi.app" })).toBeVisible();
+  await expect(page.locator("#session-account")).toBeVisible();
   await expect(page.getByRole("link", { name: "Carte", exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 
-test("Le manifeste et les ressources de marque conservent leurs octets", async ({ request }) => {
+test("Le manifeste affiche le nom et les ressources graphiques conservent leurs octets", async ({ request }) => {
   const manifestResponse = await request.get("/branding/site.webmanifest");
   expect(manifestResponse.headers()["content-type"]).toContain("application/manifest+json");
   const manifest = await manifestResponse.json();
-  expect(manifest).toMatchObject({ name: "gemapi.dev", id: "/", start_url: "/", scope: "/", display: "standalone" });
+  expect(manifest).toMatchObject({ name: "gemapi.app", short_name: "gemapi.app", id: "/", start_url: "/", scope: "/", display: "standalone" });
   expect(manifest.icons.map(icon => [icon.sizes, icon.purpose])).toEqual([
     ["192x192", "any"], ["512x512", "any"], ["192x192", "maskable"], ["512x512", "maskable"],
   ]);
@@ -49,7 +64,7 @@ test("Le shell et le cartouche s’ouvrent hors ligne en vue étroite", async ({
   await page.setViewportSize({ width: 360, height: 760 });
   await page.goto("/carte");
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  const image = page.getByRole("img", { name: "gemapi.dev" });
+  const image = page.getByRole("img", { name: "gemapi.app" });
   await expect(image).toBeVisible();
   const bounds = await image.boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
@@ -60,10 +75,10 @@ test("Le shell et le cartouche s’ouvrent hors ligne en vue étroite", async ({
   await context.setOffline(true);
   const offline = await context.newPage();
   await offline.goto("/");
-  await expect(offline.getByRole("img", { name: "gemapi.dev" })).toBeVisible();
-  expect(await offline.getByRole("img", { name: "gemapi.dev" })
+  await expect(offline.getByRole("img", { name: "gemapi.app" })).toBeVisible();
+  expect(await offline.getByRole("img", { name: "gemapi.app" })
     .evaluate(img => img.complete && img.naturalWidth)).toBe(1200);
-  await expect(offline.locator(".leaflet-container")).toBeVisible();
+  await expectLoginOnly(offline);
   await expect(offline.evaluate(() => fetch("/api/base-summary").then(() => false, () => true)))
     .resolves.toBe(true);
 });
@@ -83,6 +98,7 @@ test("Le suivi GPS local s’arrête sur demande, hors connexion", async ({ cont
   });
   await page.goto("/carte");
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await enterSession(page);
   await context.setOffline(true);
   const gps = page.getByRole("button", { name: "Suivre ma position" });
   await gps.click();
@@ -118,6 +134,7 @@ test("Un refus GPS ferme le suivi et reste visible", async ({ context, page }) =
     navigator.geolocation.clearWatch = id => { window.clearedWatch = id; };
   });
   await page.goto("/carte");
+  await enterSession(page);
   const gps = page.getByRole("button", { name: "Suivre ma position" });
   await gps.click();
   await expect(page.locator("#user-position-status")).toHaveText("Accès à la position refusé.");
@@ -186,6 +203,7 @@ test("Outils reste ancré lors du défilement et du redimensionnement de l’en-
   await page.setViewportSize({ width: 699, height: 390 });
   await page.goto("/base");
   await expect(page).toHaveURL(/\/carte$/);
+  await enterSession(page);
   const trigger = page.locator("#toggle-tools-menu");
   const menu = page.locator("#tools-menu-list");
   await trigger.click();

@@ -28,7 +28,7 @@
     equipements_mesure:"equipements-mesure"})[key] || key;
   const canonical = key => ({amenagements_hydrauliques:"ah", zones_stockage:"ah_stockage"})[key] || key;
   const labels = {nom:"Nom", libelle:"Libellé", designation:"Désignation", intitule:"Intitulé", insee:"Code INSEE",
-    valid:"Validé", valide:"Validé", etat_reference:"État de la référence", origine_mesures:"Source des mesures",
+    etat_reference:"État de la référence", origine_mesures:"Source des mesures",
     surface_m2:"Surface mesurée (m²)", longueur_m:"Longueur mesurée (m)", quantite:"Quantité déclarée",
     dernier_niveau_urgence_id:"Urgence de la dernière observation", derniere_observation_id:"Dernière observation",
     cree_le:"Créé le", modifie_par:"Modifié par", geometry:"Localisation", identite:"Identifiant"};
@@ -46,7 +46,7 @@
     const rows = [
       ".navigation-panel-title", ".heritage-selection-summary", "#heritage-loading",
       ".heritage-branch h3", ".tree-row", ".tree-consultation", "summary",
-      "label", ".prestation-status-key", ".legend-disorder-urgencies", ".basemap-selector-status",
+      "label", ".legend-disorder-urgencies", ".basemap-selector-status",
       "#weather-status", "#hydro-status", ".weather-legend-row", "#lidar-status", "#lidar-range",
     ].join(",");
     let observer;
@@ -166,8 +166,8 @@
     }
     function draw(key, feature, selected = false) {
       const type = feature.geometry.type.replace("Multi", "");
-      const pane = selected ? "gemapi-selection" : type === "Point" ? "markerPane" :
-        key === "communes" ? LeafletLayerOrder.PANES.TERRITORY_COMMUNES.name :
+      const pane = key === "communes" ? LeafletLayerOrder.PANES.TERRITORY_COMMUNES.name :
+        selected ? "gemapi-selection" : type === "Point" ? "markerPane" :
         type === "Polygon" ? "gemapi-surfaces" : "overlayPane";
       const options = selected ? {color:"#ffab00", fillColor:"#ffcd52", weight:7, fillOpacity:0.3} : style(key,feature);
       return L.geoJSON(feature, {pane, interactive:!selected, style:options,
@@ -189,26 +189,33 @@
     }
     map.createPane("gemapi-surfaces").style.zIndex = "390";
     map.createPane("gemapi-selection").style.cssText = "z-index:610;pointer-events:none";
+    function matchesLegend(item, feature) {
+      return !item?.choices || item.choices.get(item.choiceKey(feature))?.checked;
+    }
     function paintSelection() {
       highlight.clearLayers();
-      const inScope = (family, id) => !scopeBody || layers.get(family)?.features.some(f => f.id === id)
-        && layers.get(family).toggle.checked;
-      if (selectionGeometry && inScope(active.famille, active.id)) draw(active.famille,selectionGeometry,true).addTo(highlight);
+      const visible = (family, id, feature) => {
+        const item = layers.get(family);
+        const loaded = item?.features.find(f => f.id === id);
+        if (scopeBody && (!item?.toggle.checked || !loaded)) return false;
+        return !item?.choices || (item.toggle.checked && matchesLegend(item, loaded || feature));
+      };
+      if (selectionGeometry && visible(active.famille, active.id, selectionGeometry))
+        draw(active.famille,selectionGeometry,true).addTo(highlight);
       for (const child of descendants)
-        if (inScope(child.properties.famille, child.id)) draw(child.properties.famille,child,true).addTo(highlight);
+        if (visible(child.properties.famille, child.id, child)) draw(child.properties.famille,child,true).addTo(highlight);
     }
     function paint(key) {
       const item = layers.get(key);
       if (!item) return;
       item.group.clearLayers();
       for (const f of item.features) {
-        const shape = f.geometry.type.replace("Multi","");
-        if (item.formes && !item.formes.get(shape)?.checked) continue;
+        if (!matchesLegend(item, f)) continue;
         draw(key,f).addTo(item.group);
       }
       paintSelection();
     }
-    let communes = new Map(), pendingCommunes, communeOffset;
+    let communes = new Map(), pendingCommunes = new Map();
     const territory = $("#territoire-modal"), choices = $("#territoire-choices");
     function setSearchOpen(open, restoreFocus = false) {
       form.hidden = !open;
@@ -222,27 +229,46 @@
         setSearchOpen(false);
       }
     });
+    const searchCommunes = new Map();
+    const searchPicker = $("#search-communes");
+    function searchCount() {
+      $("#search-commune-count").textContent = searchCommunes.size ? searchCommunes.size+" commune(s)" : "Toutes les communes";
+    }
     function territoryCount() {
       $("#territoire-current-state").textContent = pendingCommunes.size ? pendingCommunes.size+" commune(s) sélectionnée(s)" : "Toutes les communes";
     }
-    async function communePage(offset) {
-      const signal = begin("recherche-territoriale");
-      if (!offset) choices.replaceChildren();
-      const params = new URLSearchParams({q:$("#territoire-query").value.trim(),offset});
-      const rows = await read("/api/territoire-administratif?"+params,signal);
-      for (const row of rows) {
-        const label = document.createElement("label"), choice = document.createElement("input");
-        choice.type = "checkbox"; choice.value = row.insee; choice.checked = pendingCommunes.has(row.insee);
-        choice.onchange = () => {
-          if (choice.checked) pendingCommunes.set(row.insee,row.nom);
-          else pendingCommunes.delete(row.insee);
-          territoryCount();
-        };
-        label.append(choice,row.nom+" ("+row.insee+")"); choices.append(label);
+    function communeSelector(prefix, selected, count) {
+      const query = $(prefix+"-query"), list = $(prefix+"-choices"), next = $(prefix+"-next");
+      let offset = 0;
+      async function page(start = 0) {
+        const signal = begin(prefix);
+        next.hidden = true;
+        if (!start) list.replaceChildren();
+        const params = new URLSearchParams({q:query.value.trim(), offset:start});
+        const rows = await read("/api/territoire-administratif?"+params,signal);
+        if (signal.aborted) return;
+        for (const row of rows) {
+          const label = document.createElement("label"), choice = document.createElement("input");
+          choice.type = "checkbox"; choice.value = row.insee; choice.checked = selected().has(row.insee);
+          choice.onchange = () => {
+            if (choice.checked) selected().set(row.insee,row.nom);
+            else selected().delete(row.insee);
+            count();
+          };
+          label.append(choice,row.nom+" ("+row.insee+")"); list.append(label);
+        }
+        offset = start + rows.length;
+        next.hidden = rows.length < 100;
       }
-      communeOffset = offset + rows.length;
-      $("#territoire-next").hidden = rows.length < 100;
+      query.oninput = () => perform(page());
+      next.onclick = () => perform(page(offset));
+      return page;
     }
+    const communePage = communeSelector("#territoire", () => pendingCommunes, territoryCount);
+    const searchCommunePage = communeSelector("#search-commune", () => searchCommunes, searchCount);
+    searchPicker.ontoggle = () => {
+      if (searchPicker.open && !searchPicker.hidden) perform(searchCommunePage());
+    };
     // Conserver le menu Outils et ses points d’entrée historiques.
     const toolsMenu = $(".tools-menu");
     const toolsToggle = toolsMenu.querySelector("#toggle-tools-menu");
@@ -295,10 +321,19 @@
     const territoryRequests = new Map();
     const {TERRITORY_MASK, TERRITORY_FILL, TERRITORY_OUTLINE, TERRITORY_ADMIN_OUTLINE} = LeafletLayerOrder.PANES;
     const territoryStyles = {
-      masque:{sources:["bassin", "administratif"], opacity:65},
+      masque:{sources:["bassin", "administratif"], opacity:100},
       administratif:{sources:["administratif"], color:"#c52222", outlinePane:TERRITORY_ADMIN_OUTLINE.name, opacity:0},
       bassin:{sources:["bassin", "administratif"], color:"#000", outlinePane:TERRITORY_OUTLINE.name, opacity:0},
     };
+    // L’inversion utilise la fenêtre SVG projetée, y compris au-delà de l’antiméridien.
+    const ExteriorRenderer = L.SVG.extend({
+      _updatePoly(layer, closed) {
+        L.SVG.prototype._updatePoly.call(this,layer,closed);
+        const {min,max} = this._bounds;
+        const path = layer.getElement();
+        path.setAttribute("d", `M${min.x},${min.y}H${max.x}V${max.y}H${min.x}Z ${path.getAttribute("d")}`);
+      },
+    });
     let maskRenderer;
     const territoryLayers = Object.fromEntries(Object.entries(territoryStyles).map(([key, style]) => {
       const control = $(`[data-terr-layer="${key}"]`);
@@ -316,23 +351,18 @@
       }
       return territoryRequests.get(key);
     }
-    function exteriorGeometry(features) {
-      const polygons = features.flatMap(({geometry}) => {
+    function exteriorLayer(features, style) {
+      // Un seul chemin en parité paire-impaire conserve les îlots et les trous.
+      const coordinates = features.flatMap(({geometry}) => {
         if (geometry?.type === "MultiPolygon") return geometry.coordinates;
         return geometry?.type === "Polygon" ? [geometry.coordinates] : [];
-      }).filter(polygon => polygon[0]?.length >= 4);
-      if (!polygons.length) return null;
-      // Inverser les anneaux extérieurs et recouvrir les trous dans le même chemin SVG.
-      const world = [[-180,-90],[180,-90],[180,90],[-180,90],[-180,-90]];
-      return {type:"MultiPolygon", coordinates:[[world, ...polygons.map(([outer]) => outer)],
-        ...polygons.flatMap(polygon => polygon.slice(1).map(hole => [hole]))]};
-    }
-    function exteriorLayer(geometry, style) {
-      maskRenderer ||= L.svg({pane:TERRITORY_MASK.name, padding:1.1});
+      });
+      const geometry = {type:"MultiPolygon",coordinates};
+      maskRenderer ||= new ExteriorRenderer({pane:TERRITORY_MASK.name,padding:1.1});
       return L.geoJSON(geometry, {pane:TERRITORY_MASK.name, renderer:maskRenderer, interactive:false, style});
     }
-    function clipTerritoryFill(key, entry, boundaryExterior) {
-      const exterior = exteriorLayer(boundaryExterior, {stroke:false, fillRule:"evenodd"});
+    function clipTerritoryFill(key, entry, boundary) {
+      const exterior = exteriorLayer(boundary, {stroke:false, fillRule:"evenodd"});
       const clip = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
       clip.id = `territoire-decoupe-${key}-${L.stamp(map)}`;
       entry.layer.on("add", () => {
@@ -351,9 +381,39 @@
         clip.remove();
       });
     }
+    // Leaflet ouvre aussi les marqueurs au clavier, sans passer par le hit-test SVG du pointeur.
+    function coveredContextElement(element) {
+      const pane = element?.closest(".leaflet-pane");
+      if (!pane?.style.zIndex || Number(pane.style.zIndex) >= TERRITORY_MASK.zIndex) return false;
+      const rect = element.getBoundingClientRect();
+      return document.elementsFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+        .some(node => node.matches(".territoire-masque, .territoire-aplat-bassin, .territoire-aplat-administratif"));
+    }
+    function guardContextActivation(event) {
+      if ((event.key === "Enter" || event.key === " " || (event.type === "click" && event.detail === 0)) &&
+          coveredContextElement(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    for (const type of ["keypress", "keydown", "click"])
+      map.getContainer().addEventListener(type,guardContextActivation,true);
+
+    let popupSource;
+    map.on("popupopen", ({popup}) => {
+      map.eachLayer(layer => {
+        if (layer.getPopup?.() === popup && layer.getElement) popupSource = layer;
+      });
+    });
+    map.on("popupclose", () => { popupSource = null; });
     function setTerritoryOpacity(entry) {
       entry.output.value = entry.range.value + " %";
       entry.filled?.setStyle({fillOpacity:Number(entry.range.value) / 100});
+      entry.filled?.eachLayer(layer => {
+        const path = layer.getElement();
+        if (path) path.style.pointerEvents = Number(entry.range.value) === 100 ? "fill" : "none";
+      });
+      if (popupSource && coveredContextElement(popupSource.getElement())) popupSource.closePopup();
     }
     async function showTerritoryLayer(key) {
       const entry = territoryLayers[key];
@@ -361,36 +421,44 @@
         entry.layer?.remove();
         return null;
       }
-      const requests = entry.sources.map(territoryGeometry);
-      const [{features}, boundary] = await Promise.all(requests);
-      if (!entry.checkbox.checked || entry.sources.some((source, index) => territoryRequests.get(source) !== requests[index])) return null;
+      const activeSources = () => entry.sources.filter(source => key !== "masque" || territoryLayers[source].checkbox.checked);
+      const sources = activeSources(), selection = sources.join(",");
+      const requests = sources.map(territoryGeometry);
+      const dataSets = await Promise.all(requests);
+      if (!entry.checkbox.checked || activeSources().join(",") !== selection ||
+          sources.some((source, i) => territoryRequests.get(source) !== requests[i])) return null;
+      if (key === "masque" && entry.selection !== selection) {
+        entry.layer?.remove();
+        entry.layer = entry.filled = null;
+        entry.selection = selection;
+      }
       if (!entry.layer) {
+        const features = dataSets[0]?.features ?? [];
         const data = {type:"FeatureCollection",features};
         const fillStyle = {className:"territoire-aplat-"+key, stroke:false, fillColor:"#fff", fillRule:"evenodd"};
-        const administrativeExterior = boundary && exteriorGeometry(boundary.features);
+        const boundary = dataSets[1]?.features;
         if (key === "masque") {
-          // Masquer uniquement l'intersection des deux extérieurs.
-          const basinExterior = exteriorGeometry(features);
-          const geometry = basinExterior || administrativeExterior;
-          if (!geometry) return null;
-          entry.layer = entry.filled = exteriorLayer(geometry, {...fillStyle,className:"territoire-masque"});
-          if (basinExterior && administrativeExterior) clipTerritoryFill(key, entry, administrativeExterior);
+          // L’extérieur d’une union est l’intersection des extérieurs. Sans contour, il couvre le monde.
+          entry.layer = entry.filled = exteriorLayer(features, {...fillStyle,className:"territoire-masque"});
+          if (boundary?.length) clipTerritoryFill(key, entry, boundary);
         } else {
           if (!features.length) return null;
           entry.filled = L.geoJSON(data, {pane:TERRITORY_FILL.name, interactive:false, style:fillStyle});
           const outline = L.geoJSON(data, {pane:entry.outlinePane, interactive:false,
             style:{className:"territoire-trait-"+key, color:entry.color, weight:3, fill:false, opacity:1}});
           entry.layer = L.featureGroup([entry.filled,outline]);
-          if (administrativeExterior) clipTerritoryFill(key, entry, administrativeExterior);
+          if (boundary?.length) clipTerritoryFill(key, entry, boundary);
         }
       }
+      entry.layer.addTo(map);
       setTerritoryOpacity(entry);
-      return entry.layer.addTo(map);
+      return entry.layer;
     }
     for (const [key, entry] of Object.entries(territoryLayers)) {
       entry.checkbox.onchange = () => {
         preference("territoire."+key,entry.checkbox.checked);
         perform(showTerritoryLayer(key));
+        if (key !== "masque") perform(showTerritoryLayer("masque"));
         updateImportControls();
       };
       entry.range.oninput = () => setTerritoryOpacity(entry);
@@ -406,7 +474,7 @@
     }
     function loadTerritoryPreferences() {
       for (const [key, entry] of Object.entries(territoryLayers)) {
-        entry.checkbox.checked = preference("territoire."+key) ?? false;
+        entry.checkbox.checked = preference("territoire."+key) ?? true;
         entry.range.value = preference("territoire."+key+".opacite",undefined,"number") ?? entry.opacity;
         setTerritoryOpacity(entry);
       }
@@ -457,13 +525,13 @@
         if (contour) {
           contour.checkbox.checked = true;
           preference("territoire."+key,true);
-          layer = await showTerritoryLayer(key);
+          [layer] = await Promise.all([showTerritoryLayer(key), showTerritoryLayer("masque")]);
         } else {
           const data = await read("/api/territoires/"+key+"?geometrie=true",begin("affichage-territoire"));
           if (generation !== territoryGeneration) return;
           hideOverlay(key);
           layer = L.geoJSON({type:"FeatureCollection",features:data.features},
-            {interactive:false, style:{color:"#686868", fillOpacity:0.09}});
+            {pane:LeafletLayerOrder.PANES.TERRITORY_COMMUNES.name, interactive:false, style:{color:"#686868", fillOpacity:0.09}});
           overlays.set(key,layer.addTo(map));
         }
         if (generation !== territoryGeneration || !layer?.getBounds().isValid()) return;
@@ -490,7 +558,7 @@
         territoryState=result;
         bilan.textContent=result.couche+" • "+result.effectif+" entité(s) installée(s), "+result.precedent+" auparavant.";
         if (key === "communes") {
-          communes.clear(); pendingCommunes.clear(); $("#open-map-territory").textContent="Toutes les communes";
+          communes.clear(); pendingCommunes.clear(); searchCommunes.clear(); searchCount();
           territoireRefresh();
         }
         file.value="";
@@ -524,12 +592,9 @@
     }
     function closeTerritory() {
       territoryGeneration++; territoryState=null; file.value=""; bilan.textContent="";
-      cancel("etat-territoire"); cancel("affichage-territoire"); cancel("recherche-territoriale"); territory.hidden = true; choices.replaceChildren(); $("#territoire-current-state").textContent = "";
+      cancel("etat-territoire"); cancel("affichage-territoire"); cancel("#territoire"); territory.hidden = true; choices.replaceChildren(); $("#territoire-current-state").textContent = "";
     }
-    $("#open-map-territory").onclick = openTerritory;
     $("#close-territoire-modal").onclick = $("#cancel-territoire-modal").onclick = closeTerritory;
-    $("#territoire-query").oninput = () => perform(communePage(0));
-    $("#territoire-next").onclick = () => perform(communePage(communeOffset));
     $("#clear-territoire").onclick = () => {
       pendingCommunes.clear(); choices.querySelectorAll("input").forEach(input => { input.checked = false; }); territoryCount();
     };
@@ -538,13 +603,11 @@
       if (ensemble.value !== "communes" || event.submitter !== $("#submit-territoire")) return;
       if (pendingCommunes.size > 100) { $("#territoire-current-state").textContent = "Sélectionnez au plus 100 communes."; return; }
       communes = pendingCommunes;
-      $("#open-map-territory").textContent = communes.size ? [...communes.values()].join(", ") : "Toutes les communes";
-      closeTerritory(); refresh(); perform(search());
+      closeTerritory(); refresh();
     };
-    function filters() {
+    function filters(selection) {
       const params = new URLSearchParams();
-      for (const code of communes.keys()) params.append("commune",code);
-      if (form.elements.archives.checked) params.set("archives","true");
+      for (const code of selection.keys()) params.append("commune",code);
       return params;
     }
     async function loadLayer(key) {
@@ -553,7 +616,7 @@
       if (!ready || !item?.toggle.checked) return;
       const b = map.getBounds();
       const box = [Math.max(-180,b.getWest()),Math.max(-89,b.getSouth()),Math.min(180,b.getEast()),Math.min(89,b.getNorth())];
-      const params = filters();
+      const params = filters(communes);
       const data = [];
       try {
         if (box[0] < box[2] && box[1] < box[3]) {
@@ -699,19 +762,32 @@
             void loadLayer(key);
           };
           layers.set(key,{group,toggle,features:[]});
+          if (key === "desordres") {
+            const item = layers.get(key);
+            item.choices = new Map();
+            item.choiceKey = feature => DisorderUrgencyStyle.featureKey(feature) ?? "sans-observation";
+            for (const choice of disorderBlock.querySelectorAll("input[data-urgency]")) {
+              const level = choice.dataset.urgency;
+              item.choices.set(level,choice);
+              choice.onchange = () => { preference(key+"."+level,choice.checked); paint(key); };
+            }
+          }
           if (key === "prestations") {
             const detail = document.createElement("details"), summary = document.createElement("summary");
-            summary.textContent = "Formes et statuts"; detail.append(summary); section.append(detail);
-            const choices = new Map(); layers.get(key).formes = choices;
-            for (const [type,title] of [["Point","Ponctuelles"],["LineString","Linéaires"],["Polygon","Surfaciques"]]) {
+            summary.textContent = "Statuts des prestations"; detail.append(summary); section.append(detail);
+            const statuses = ["Planifié", "En cours", "Terminé", "Annulé"];
+            const choices = new Map();
+            const item = layers.get(key);
+            item.choices = choices;
+            item.choiceKey = feature => statuses.includes(feature.properties.statut) ? feature.properties.statut : "autre";
+            for (const status of [...statuses,"autre"]) {
               const label = document.createElement("label"), choice = document.createElement("input");
-              choice.type = "checkbox"; choice.checked = false;
-              choice.onchange = () => { preference(key+"."+type,choice.checked); paint(key); };
-              label.append(choice,title); detail.append(label); choices.set(type,choice);
+              choice.type = "checkbox";
+              choice.onchange = () => { preference(key+"."+status,choice.checked); paint(key); };
+              label.append(choice,status === "autre" ? "Statut absent ou inconnu" : status);
+              detail.append(label);
+              choices.set(status,choice);
             }
-            const scale = document.createElement("small");
-            scale.textContent = "Planifié · En cours · Terminé · Annulé";
-            scale.className = "prestation-status-key"; detail.append(scale);
           }
         }
       }
@@ -724,7 +800,7 @@
         item.toggle.disabled = !item.spec;
         item.toggle.checked = Boolean(item.spec && (preference(key) ?? item.spec.initial));
         if (item.toggle.checked) item.group.addTo(map);
-        for (const [type,choice] of item.formes || []) {
+        for (const [type,choice] of item.choices || []) {
           choice.disabled = !item.spec;
           choice.checked = Boolean(item.spec && (preference(key+"."+type) ?? true));
         }
@@ -787,20 +863,25 @@
       dispatchEvent(new CustomEvent("gemapi:selection-assistant", {detail:{family:key,id}}));
       active = data; selectedObject = {resource:key,item:{id,libelle:data.libelle}}; syncUrl();
       if (status) status.textContent = "";
-      selectionGeometry = data.geometry && {type:"Feature", geometry:data.geometry,properties:{}};
+      selectionGeometry = data.geometry && {type:"Feature", geometry:data.geometry,properties:data.champs};
       const values = {identite:data.id,...data.champs, geometry:({aucune:"Sans géométrie",propre:"Géométrie propre",
         rattachement:"Géométrie du rattachement",référence:"Géométrie de référence"})[data.origine]};
       const fields = {};
       for (const name of Object.keys(values)) {
         if (/^photo_[12]_presente$/.test(name) || (name.endsWith("_id") && name.slice(0,-3) in values)) continue;
-        const section = name === "geometry" ? "geometry" : ["identite","nom","designation","libelle","intitule"].includes(name)
+        const validation = EntityFormView.validationLabel(name,key);
+        const section = validation ? "technical" : name === "geometry" ? "geometry" : ["identite","nom","designation","libelle","intitule"].includes(name)
           ? "identification" : name.endsWith("_id") ? "classification" : "characteristics";
-        (fields[section] ||= []).push({name,kind:"output",label:fieldLabel(name)});
+        (fields[section] ||= []).push({name,kind:"output",label:validation || fieldLabel(name)});
       }
       const view = EntityFormView.create({descriptor:{family:key,fields},id:"map-read-detail",submitAction:false,
         onClose:closeDetail,onCancel:closeDetail});
       view.sync({mode:"read",objectId:id}); view.setSubject({objectName:data.libelle});
-      for (const [name,control] of view.controls) control.textContent = typeof values[name] === "boolean" ? (values[name] ? "Oui" : "Non") : values[name] ?? "Non renseigné";
+      for (const [name,control] of view.controls) {
+        const value = values[name];
+        control.textContent = typeof value === "boolean" ? (value ? "Oui" : "Non")
+          : (DisplayDate.isField(name) ? DisplayDate.format(value) : value) ?? "Non renseigné";
+      }
       host.replaceChildren(view.element); host.hidden = editor.hidden = false; main.classList.add("editor-open");
       if (focusDetail) view.element.querySelector("[data-role=close]")?.focus({preventScroll:true});
       map.invalidateSize(); paintSelection(); if (announce) publishSelection();
@@ -860,7 +941,9 @@
       return true;
     }
     async function search(offset = 0) {
-      const params = filters(); params.set("q",form.elements.q.value.trim()); params.set("offset",offset);
+      const params = searchPicker.hidden ? new URLSearchParams() : filters(searchCommunes);
+      if (!form.elements.archives.disabled && form.elements.archives.checked) params.set("archives","true");
+      params.set("q",form.elements.q.value.trim()); params.set("offset",offset);
       if (form.elements.family.value) params.set("famille",form.elements.family.value);
       if (!offset) results.replaceChildren();
       const page = await read("/api/consultation/recherche?"+params,begin("recherche"));
@@ -876,7 +959,16 @@
       }
     }
     form.onsubmit = event => { event.preventDefault(); perform(search()); };
-    form.elements.archives.onchange = () => { refresh(); perform(search()); };
+    function updateSearchFields() {
+      const family = form.elements.family.value;
+      searchPicker.hidden = family === "communes";
+      if (searchPicker.hidden) searchPicker.open = false;
+      const archives = form.elements.archives;
+      archives.disabled = Boolean(family && family !== "desordres");
+      archives.closest("label").hidden = archives.disabled;
+    }
+    form.elements.family.onchange = updateSearchFields;
+    form.addEventListener("input", () => { cancel("recherche"); results.replaceChildren(); });
     function reset() {
       dispatchEvent(new CustomEvent("gemapi:selection-assistant", {detail:null}));
       selectedObject = null; BaseAccess.reset(null);
@@ -893,7 +985,8 @@
       resetTerritories();
       catalogue.clear(); syncLegend(); loadTerritoryPreferences(); results.replaceChildren(); form.reset();
       form.elements.family.options.length = 1; communes.clear(); pendingCommunes?.clear(); closeTerritory();
-      $("#territoire-query").value = ""; $("#open-map-territory").textContent = "Toutes les communes";
+      $("#territoire-query").value = ""; searchCommunes.clear(); searchCount(); searchPicker.open = false;
+      $("#search-commune-choices").replaceChildren(); updateSearchFields();
       if (status) status.textContent = "";
     }
     async function start(account) {
@@ -905,6 +998,14 @@
         const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(location.origin + "/" + account.login));
         if (signal.aborted) return;
         preferenceKey = "gemapi:carte:couches:" + [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2,"0")).join("");
+        try {
+          const prefs = JSON.parse(localStorage.getItem(preferenceKey) || "{}");
+          const obsolete = ["prestations.Point","prestations.LineString","prestations.Polygon"].filter(k => Object.hasOwn(prefs,k));
+          if (obsolete.length) {
+            for (const key of obsolete) delete prefs[key];
+            localStorage.setItem(preferenceKey,JSON.stringify(prefs));
+          }
+        } catch { /* Stockage facultatif. */ }
       }
       const items = await read("/api/consultation/catalogue-carte",signal);
       for (const spec of items) {

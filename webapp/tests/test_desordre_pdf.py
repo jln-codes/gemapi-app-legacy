@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI
 from PIL import Image
+from pypdf import PdfReader
 
 from gemapi.reports.disorder_sheet import (
     DisorderMapContext,
@@ -113,6 +114,9 @@ class DisorderPdfRouteTest(unittest.TestCase):
         self.assertEqual(response.headers["content-type"], "application/pdf")
         self.assertTrue(response.content.startswith(b"%PDF-"))
         self.assertIn(b"%%EOF", response.content[-2048:])
+        text = " ".join(page.extract_text() for page in PdfReader(io.BytesIO(response.content)).pages)
+        self.assertIn("01/04/2026", text)
+        self.assertNotIn("2026-04-01", text)
         disposition = response.headers["content-disposition"]
         self.assertIn("attachment;", disposition)
         self.assertIn("desordre_Tron", disposition)

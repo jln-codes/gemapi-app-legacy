@@ -18,14 +18,17 @@
     addEventListener("beforeunload", event => {
       if (state?.dirty || state?.pending) event.preventDefault();
     });
-    async function open(key, id, {fixed = {}, parent} = {}) {
+    async function open(key, id, {fixed = {}, parent, contextLabel} = {}) {
       if (!api.capabilities.get(key)?.[id ? "edition" : "creation"]) return false;
       const token = ++seq;
       const spec = await api.loadForm(key,id);
       if (token !== seq) return false;
       const owner = api.owner();
-      const draft = api.recover(owner,"base",key,id);
-      const held = draft && (!parent || (draft.parent?.key === parent.key && draft.parent.id === parent.id)) ? draft : null;
+      const held = api.recover(owner,"base",key,id,draft => {
+        if (draft.parent?.key !== parent?.key || draft.parent?.id !== parent?.id) return false;
+        const links = Object.entries(draft.fixed || {});
+        return links.length === Object.keys(fixed).length && links.every(([name,value]) => fixed[name] === value);
+      });
       let record = held ? held.original : spec.objet;
       const creationId = id ? null : held?.creationId || crypto.randomUUID();
       const current = {dirty:false,pending:false,committed:Boolean(held?.committed)};
@@ -54,7 +57,15 @@
         group.append(caption,input);
         grid.append(group);
       }
+      const parentSelector = api.parentSelector(fields);
       for (const field of fields) {
+        if (field.parent_unique && !controls.has(parentSelector.field.name)) {
+          const family = document.createElement("select");
+          family.required = true;
+          for (const [value,text] of parentSelector.field.options) family.add(new Option(text,value));
+          controls.set(parentSelector.field.name,family);
+          addField(parentSelector.field.name,parentSelector.field.label,family,"wide");
+        }
         const value = record?.champs[field.name];
         const descriptor = api.descriptor(field,value);
         const input = document.createElement(["select", "textarea"].includes(descriptor.kind) ? descriptor.kind : "input");
@@ -67,7 +78,7 @@
         input.value = value ?? "";
         initial.set(field.name,input.value);
         controls.set(field.name,input);
-        const label = BaseDetailView.fieldLabel(field.name,field.label);
+        const label = field.parent_unique ? "Objet patrimonial" : BaseDetailView.fieldLabel(field.name,field.label);
         const kind = field.type === "bool" ? "boolean" : descriptor.kind;
         addField(field.name,label,input,BaseDetailView.fieldSize(field.name,kind,field.reference || field.choices));
         if (field.reference) api.attachOptions(input,`/api/edition/${key}/options/${field.name}`,
@@ -84,7 +95,9 @@
       const river = controls.get("cours_eau_id") || controls.get("riviere_id");
       if (river) {
         river.addEventListener("change", () => { signature = null; });
-        form.append(api.button("Vérifier la référence hydrographique",async () => {
+        const riverHost = parentSelector ? river.closest(".base-editor-field") : form;
+        controls.get("famille_patrimoniale")?.addEventListener("change", () => { signature = null; });
+        riverHost.append(api.button("Vérifier la référence hydrographique",async () => {
           try {
             const id = river.value;
             const r = await api.send("/api/edition/reference/" + id + "/apercu");
@@ -110,7 +123,7 @@
       host.replaceChildren(form);
       current.hold = () => {
         if (current.dirty || current.pending) api.preserve(owner,"base",{
-          key,id,creationId,parent,fixed,original:record,committed:current.committed,
+          key,id,creationId,parent,contextLabel,fixed,original:record,committed:current.committed,
           uncertain:current.pending || current.uncertain, file:fileInput?.files[0],
           values:[...controls].map(([name,input]) => [name,input.value,input.selectedOptions?.[0]?.textContent]),
         });
@@ -135,6 +148,7 @@
           ? "Résultat à vérifier avant une nouvelle saisie." : "Saisie de cet onglet retrouvée.";
         api.forget(owner,"base",held);
       }
+      parentSelector?.bind(controls, held?.values.some(([name]) => name === parentSelector.field.name));
       form.oninput = () => { current.dirty = true; };
       form.onsubmit = async event => {
         event.preventDefault();

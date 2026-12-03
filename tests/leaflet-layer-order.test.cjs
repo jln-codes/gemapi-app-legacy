@@ -31,8 +31,10 @@ test("installe un ordre canonique indépendant de l'activation des couches", () 
   assert.ok(z("BASEMAP") < z("LIDAR"));
   assert.ok(z("LIDAR") < z("WEATHER"));
   assert.ok(z("LIDAR") < z("HYDROMETRY"));
-  assert.ok(z("WEATHER") < z("BUSINESS_VECTORS"));
-  assert.ok(z("HYDROMETRY") < z("BUSINESS_VECTORS"));
+  for (const context of ["BASEMAP", "LIDAR", "WEATHER", "HYDROMETRY", "TERRITORY_COMMUNES"])
+    assert.ok(z(context) < z("TERRITORY_MASK"));
+  for (const foreground of ["BUSINESS_VECTORS", "BUSINESS_MARKERS", "USER_POSITION", "MAP_CANDIDATE"])
+    assert.ok(z("TERRITORY_FILL") < z(foreground));
   assert.ok(z("BUSINESS_VECTORS") < z("BUSINESS_MARKERS"));
   assert.ok(z("BUSINESS_MARKERS") < z("POPUPS"));
 });

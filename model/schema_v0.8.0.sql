@@ -865,6 +865,9 @@ CREATE TABLE gemapi.ouvrages_hydrauliques (
 );
 
 CREATE TABLE gemapi.desordres (
+    equipement_mesure_id uuid REFERENCES gemapi.equipements_mesure(id) ON DELETE RESTRICT,
+    ouvrage_hydraulique_id uuid REFERENCES gemapi.ouvrages_hydrauliques(id) ON DELETE RESTRICT,
+    ouvrage_particulier_id uuid REFERENCES gemapi.ouvrages_particuliers(id) ON DELETE RESTRICT,
     troncon_id uuid REFERENCES gemapi.troncons(id) ON DELETE RESTRICT,
     digue_id uuid REFERENCES gemapi.digues(id) ON DELETE RESTRICT,
     ah_ouvrage_id uuid REFERENCES gemapi.ah_ouvrage(id) ON DELETE RESTRICT,
@@ -894,7 +897,8 @@ CREATE TABLE gemapi.desordres (
     CHECK (date_fin >= date_debut),
     CONSTRAINT ck_desordre_cible_directe CHECK (num_nonnulls(
         troncon_id, digue_id, ah_ouvrage_id, ah_section_id, ah_stockage_id, site_terrestre_id,
-        mobilier_id, cheminement_id, vegetation_id) <= 1)
+        mobilier_id, cheminement_id, vegetation_id,
+        equipement_mesure_id, ouvrage_hydraulique_id, ouvrage_particulier_id) = 1)
 );
 
 CREATE TABLE gemapi.observations (
@@ -942,24 +946,6 @@ CREATE TABLE gemapi.photos (
     modifie_par text,
     date_modification timestamptz,
     photographe text
-);
-
-CREATE TABLE gemapi.equipements_mesure__desordres (
-    equipement_mesure_id uuid NOT NULL REFERENCES gemapi.equipements_mesure(id) ON DELETE RESTRICT,
-    desordre_id uuid NOT NULL REFERENCES gemapi.desordres(id) ON DELETE RESTRICT,
-    PRIMARY KEY (equipement_mesure_id, desordre_id)
-);
-
-CREATE TABLE gemapi.ouvrages_hydrauliques__desordres (
-    ouvrage_hydraulique_id uuid NOT NULL REFERENCES gemapi.ouvrages_hydrauliques(id) ON DELETE RESTRICT,
-    desordre_id uuid NOT NULL REFERENCES gemapi.desordres(id) ON DELETE RESTRICT,
-    PRIMARY KEY (ouvrage_hydraulique_id, desordre_id)
-);
-
-CREATE TABLE gemapi.ouvrages_particuliers__desordres (
-    ouvrage_particulier_id uuid NOT NULL REFERENCES gemapi.ouvrages_particuliers(id) ON DELETE RESTRICT,
-    desordre_id uuid NOT NULL REFERENCES gemapi.desordres(id) ON DELETE RESTRICT,
-    PRIMARY KEY (ouvrage_particulier_id, desordre_id)
 );
 
 CREATE TABLE gemapi.ouvrages_hydrauliques__objets_lies (
@@ -1140,26 +1126,6 @@ FOR EACH ROW EXECUTE FUNCTION gemapi.stamp_modification('metier');
 CREATE TRIGGER tr_version BEFORE UPDATE ON gemapi.photos
 FOR EACH ROW EXECUTE FUNCTION gemapi.avancer_version_ressource();
 
--- Les deux extrémités d'une réaffectation portent la nouvelle version.
-CREATE FUNCTION gemapi.avancer_version_desordre_lie() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-DECLARE ancien uuid; nouveau uuid; cible uuid;
-BEGIN
-    IF TG_OP <> 'INSERT' THEN ancien := OLD.desordre_id; END IF;
-    IF TG_OP <> 'DELETE' THEN nouveau := NEW.desordre_id; END IF;
-    FOR cible IN SELECT DISTINCT id FROM unnest(ARRAY[ancien, nouveau]) AS d(id)
-                 WHERE id IS NOT NULL ORDER BY id LOOP
-        UPDATE gemapi.desordres SET version=version WHERE id=cible;
-    END LOOP;
-    RETURN NULL;
-END $$;
-CREATE TRIGGER tr_version_desordre AFTER INSERT OR UPDATE OR DELETE ON gemapi.equipements_mesure__desordres
-FOR EACH ROW EXECUTE FUNCTION gemapi.avancer_version_desordre_lie();
-CREATE TRIGGER tr_version_desordre AFTER INSERT OR UPDATE OR DELETE ON gemapi.ouvrages_hydrauliques__desordres
-FOR EACH ROW EXECUTE FUNCTION gemapi.avancer_version_desordre_lie();
-CREATE TRIGGER tr_version_desordre AFTER INSERT OR UPDATE OR DELETE ON gemapi.ouvrages_particuliers__desordres
-FOR EACH ROW EXECUTE FUNCTION gemapi.avancer_version_desordre_lie();
-
 CREATE INDEX prestations_ah_section_id_idx ON gemapi.prestations(ah_section_id);
 CREATE INDEX prestations_cours_eau_id_idx ON gemapi.prestations(cours_eau_id);
 CREATE INDEX prestations_digue_id_idx ON gemapi.prestations(digue_id);
@@ -1218,9 +1184,9 @@ CREATE INDEX ON gemapi.observations (ah_stockage_id) WHERE ah_stockage_id IS NOT
 CREATE INDEX ON gemapi.observations (ah_section_id) WHERE ah_section_id IS NOT NULL;
 CREATE INDEX ON gemapi.observations (site_terrestre_id) WHERE site_terrestre_id IS NOT NULL;
 CREATE INDEX ON gemapi.photos (observation_id);
-CREATE INDEX ON gemapi.equipements_mesure__desordres (desordre_id);
-CREATE INDEX ON gemapi.ouvrages_hydrauliques__desordres (desordre_id);
-CREATE INDEX ON gemapi.ouvrages_particuliers__desordres (desordre_id);
+CREATE INDEX ON gemapi.desordres (equipement_mesure_id) WHERE equipement_mesure_id IS NOT NULL;
+CREATE INDEX ON gemapi.desordres (ouvrage_hydraulique_id) WHERE ouvrage_hydraulique_id IS NOT NULL;
+CREATE INDEX ON gemapi.desordres (ouvrage_particulier_id) WHERE ouvrage_particulier_id IS NOT NULL;
 CREATE INDEX ON gemapi.ouvrages_hydrauliques__objets_lies (ouvrage_hydraulique_id);
 CREATE INDEX ON gemapi.ouvrages_hydrauliques__objets_lies (cheminement_id) WHERE cheminement_id IS NOT NULL;
 CREATE INDEX ON gemapi.ouvrages_hydrauliques__objets_lies (autre_ouvrage_hydraulique_id) WHERE autre_ouvrage_hydraulique_id IS NOT NULL;

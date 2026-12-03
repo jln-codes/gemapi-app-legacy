@@ -1,4 +1,4 @@
-"""Entrée FastAPI du socle gemapi.dev."""
+"""Entrée FastAPI du socle gemapi.app."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -57,7 +57,7 @@ def create_app() -> FastAPI:
             app.state.lidar_http_client = client
             yield
 
-    application = FastAPI(title="gemapi.dev", version=APP_VERSION, lifespan=lifespan)
+    application = FastAPI(title="gemapi.app", version=APP_VERSION, lifespan=lifespan)
     auth.register(application)
 
     @application.get("/", include_in_schema=False)

@@ -1,8 +1,8 @@
-# GEMAPI
+# gemapi.app
 
-Socle FastAPI, Leaflet et MapLibre Native pour Carte et Base. Le site gemapi.dev
-héberge la démonstration publique. Les fonds publics
-restent accessibles. L’accès aux données, aux médias et aux outils protégés
+Socle FastAPI, Leaflet et MapLibre Native pour Carte et Base. La démonstration
+publique est accessible sur https://gemapi.dev. Les fonds publics restent
+accessibles. L’accès aux données, aux médias et aux outils protégés
 reste fermé jusqu’à la qualification de chaque opération métier.
 
 Les commandes d’installation, de diagnostic météo et de capture des formulaires sont regroupées dans le [catalogue des scripts](scripts/README.md).
@@ -57,7 +57,7 @@ La DSI configure le service et l’accès à une seule destination PostgreSQL/Po
 
 ## Modèle, démonstration et QGIS
 
-Le produit partage le modèle patrimonial v0.7.0 entre la webapp et le plugin QGIS. La maintenance SQL et la reconstruction de la démo sont explicites. Voir [l’installation et les permissions](model/README.md), [la reconstruction de la démonstration](demo/README.md) et [le plugin et le projet QGIS](plugin/README.md).
+Le produit partage le modèle patrimonial v0.8.0 entre la webapp et le plugin QGIS. La maintenance SQL et la reconstruction de la démo sont explicites. Voir [l’installation et les permissions](model/README.md), [la reconstruction de la démonstration](demo/README.md) et [le plugin et le projet QGIS](plugin/README.md).
 
 ## Licences
 

@@ -8,14 +8,14 @@ peut choisir une cible existante. Les triggers prennent les verrous nécessaires
 à la validation de la section AH et au calcul des mesures empruntées. Les
 interventions sur une section AH conservent leur géométrie propre obligatoire.
 
-| Tables du [schéma courant](schema_v0.7.0.sql) | Consultation | Gestion des prestations | Gestion du patrimoine |
+| Tables du [schéma courant](schema_v0.8.0.sql) | Consultation | Gestion des prestations | Gestion du patrimoine |
 | --- | --- | --- | --- |
 | `prestations` | S | SIUD | SIUD |
 | `ah`, `ah_stockage`, `ah_ouvrage`, `ah_sections`, `sites_terrestres`, `cours_eau`, `systemes`, `digues`, `digues_reperes` | S | S | SIUD |
 | `communes` | S | S | SIUD |
 | `contour_administratif`, `bassin_hydrographique` | S | S | SIU |
 | `techniciens`, `prestataires`, `prestations_categorie`, `types_prestations`, `statuts_prestations` | S | S | S |
-| 10 tables métier et 4 associations patrimoniales | S | S | SIUD |
+| 10 tables métier et une association patrimoniale (objets liés aux ouvrages hydrauliques) | S | S | SIUD |
 | 19 catalogues patrimoniaux | S | S | S |
 | Vues `prestations_carte`, `prestations_fiches`, `digues_carte`, `ah_sections_carte`, `prestations__ah`, `prestations__sites_terrestres` | S | S | S |
 | `TRUNCATE` (toutes les tables) | — | — | — |

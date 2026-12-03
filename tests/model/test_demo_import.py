@@ -37,16 +37,8 @@ def check_database(cursor):
             sql.Identifier(table), sql.SQL(",").join(columns))) == [(0,)]
 
     assert rows("SELECT count(*) FROM desordres WHERE date_fin IS NULL") == [(25,)]
-    assert rows("""WITH liens AS (
-                      SELECT id AS desordre_id, troncon_id FROM desordres
-                      UNION SELECT l.desordre_id, o.troncon_id FROM ouvrages_particuliers__desordres l
-                            JOIN ouvrages_particuliers o ON o.id=l.ouvrage_particulier_id
-                      UNION SELECT l.desordre_id, o.troncon_id FROM ouvrages_hydrauliques__desordres l
-                            JOIN ouvrages_hydrauliques o ON o.id=l.ouvrage_hydraulique_id
-                      UNION SELECT l.desordre_id, e.troncon_id FROM equipements_mesure__desordres l
-                            JOIN equipements_mesure e ON e.id=l.equipement_mesure_id)
-                   SELECT max(total) FROM (SELECT count(troncon_id) AS total FROM liens
-                         GROUP BY desordre_id) decompte""")[0][0] >= 2
+    assert rows("SELECT count(*) FROM desordres WHERE num_nonnulls(" + ",".join(
+        name + "_id" for name in (*OBSERVATIONS[:-1], "digue")) + ") <> 1") == [(0,)]
     assert rows("SELECT min(n),max(n) FROM (SELECT count(o.id) n FROM desordres d LEFT JOIN observations o "
                 "ON o.desordre_id=d.id GROUP BY d.id) x") == [(1, 2)]
     assert rows("SELECT min(n),max(n) FROM (SELECT count(p.id) n FROM observations o LEFT JOIN photos p "

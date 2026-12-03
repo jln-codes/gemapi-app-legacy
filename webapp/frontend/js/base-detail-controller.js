@@ -17,7 +17,7 @@
     const document = panel.ownerDocument;
     let current = null, target = null, source = "statistics", generation = 0, capturedRuntime;
     let loading = false, editing = false, stale = false, originFocus = null, readScroll = 0;
-    let currentRead = null, openingEditor = false;
+    let currentRead = null, openingEditor = false, editContext = null;
     const stack = [];
     let reperageSummary = null, characteristics = null, inverse = null;
     const can = permission => readOnly ? permission === "business.read" : !root.BusinessRuntime || root.BusinessRuntime.can(permission);
@@ -36,14 +36,15 @@
     function getState() {
       const editState = editing ? editor.getState() : {};
       return { open: !panel.hidden && Boolean(target), resource: target?.resource || null, id: target?.id || null,
-        editing, loading, pending: Boolean(openingEditor || editState.pending || extensionPending()), forbidden: Boolean(editState.forbidden),
+        editing, creatingChild: Boolean(editing && editContext?.parent), loading,
+        pending: Boolean(openingEditor || editState.pending || extensionPending()), forbidden: Boolean(editState.forbidden),
         conflict: Boolean(editState.conflict), stale: stale || Boolean(editState.stale), baseVersion: editState.baseVersion ?? current?.values.version ?? null };
     }
     function sync() {
       const state = getState();
       view.sync({ loading, editing, pending: state.pending || editing && editor.isBlocked(),
         canEdit: Boolean(current) && (canEditResource ? canEditResource(current.resource) : can("business.update")), canCreate: can("business.create"),
-        canMap: canMap() });
+        canMap: canMap(), hasDetail: Boolean(current), parentContext: state.creatingChild ? editContext.label : null });
     }
     function canMap() {
       if (readOnly) return Boolean(current?.map);
@@ -70,7 +71,8 @@
       return { localIndices, observations: rows.filter(row => row.open).map(row => row.dataset.observationId), observationCount: rows.length,
         photosMode: Boolean(carousel && !carousel.hidden), photoIndex: Number(carousel?.dataset.photoIndex || 0) };
     }
-    function snapshot() { return target && { ...target, scroll: view.scroll.hidden ? readScroll : view.scroll.scrollTop,
+    function snapshot() { return target && { ...target, scroll: view.scroll.hidden || editContext?.parent ? readScroll : view.scroll.scrollTop,
+      sections: [...view.slots].filter(([, section]) => section.open).map(([key]) => key),
       followupOpen: !view.observationList.hidden, ...followupState() }; }
     async function load(options = {}) {
       const operation = performLoad(options);
@@ -78,7 +80,7 @@
       try { return await operation; }
       finally { if (currentRead === operation) currentRead = null; }
     }
-    async function performLoad({ scroll = 0, focus = true, propagateError = false, followupOpen = false,
+    async function performLoad({ scroll = 0, focus = true, propagateError = false, followupOpen = false, sections = [],
       observations = [], observationCount = 0, localIndices = {}, photosMode = false, photoIndex = 0 } = {}) {
       const token = ++generation, selected = { ...target };
       const previous = current?.id === selected.id && current.resource === selected.resource ? current : null;
@@ -88,26 +90,34 @@
       view.title.textContent = definitions[selected.resource].label;
       view.status.textContent = `Chargement de la fiche ${definitions[selected.resource].label.toLocaleLowerCase("fr")}…`;
       view.error.textContent = ""; sync();
+      function restoreRead(detail) {
+        if (readOnly) detail.followupState = { observations, observationCount, localIndices, scroll, photosMode, photoIndex };
+        view.grid.hidden = false;
+        view.render(detail); mountExtensions(detail, token);
+        for (const key of sections) {
+          const section = view.slots.get(key);
+          if (section) section.open = true;
+        }
+        view.scroll.scrollTop = scroll;
+      }
       try {
         const detail = await repository.read(selected.resource, selected.id);
         if (!live(token)) return false;
         current = detail;
-        if (readOnly) detail.followupState = { observations, observationCount, localIndices, scroll, photosMode, photoIndex };
-        view.grid.hidden = false;
-        view.render(detail); mountExtensions(detail, token); view.scroll.scrollTop = scroll;
+        restoreRead(detail);
         if (followupOpen && detail.definition.observations) {
           view.observationList.hidden = false; view.observationsToggle.setAttribute("aria-expanded", "true");
           void loadObservations();
         }
         view.status.textContent = "";
         onReady({ entityClass: detail.resource, entityId: detail.id, entity: detail, payload: detail.payload });
-        if (focus) view.back.focus();
+        if (focus) view.back.focus({ preventScroll: true });
         return true;
       } catch (error) {
         if (!live(token)) return false;
         if (previous) {
-          current = previous; stale = true; view.grid.hidden = false;
-          view.render(previous); mountExtensions(previous, token); view.scroll.scrollTop = scroll;
+          current = previous; stale = true;
+          restoreRead(previous);
         }
         view.error.textContent = error.message;
         view.status.textContent = previous ? "Actualisation impossible. Les dernières données consultées sont conservées." : "Fiche indisponible.";
@@ -122,6 +132,7 @@
       else if (internal && target) stack.push(snapshot());
       if (historyBack) stack.pop();
       if (!internal && !restore) stack.length = 0;
+      editContext = null;
       capturedRuntime = root.BusinessRuntime;
       target = { resource, id: identifier }; panel.hidden = false;
       onShow({ source, entityClass: resource, entityId: identifier });
@@ -137,7 +148,7 @@
       if (!force && !allowLeave()) return false;
       if (force && canEditResource) editor?.close(true);
       generation++; disposeExtensions(); stack.length = 0;
-      current = target = null; openingEditor = loading = editing = stale = false; panel.hidden = true;
+      current = target = editContext = null; openingEditor = loading = editing = stale = false; panel.hidden = true;
       onClose({ source });
       const previousFocus = originFocus; originFocus = null;
       queueMicrotask(() => { if (previousFocus?.isConnected && !previousFocus.closest?.("[hidden]")) previousFocus.focus({ preventScroll: true }); });
@@ -147,40 +158,50 @@
       if (!current || loading || !(canEditResource ? canEditResource(current.resource) : can("business.update")) || !allowLeave()) return false;
       return openEditor(current.resource, current.id);
     }
-    function createRelated(resource, fixed) {
-      if (!readOnly || !current || loading || !allowLeave()) return false;
-      return openEditor(resource, null, {fixed, parent: {key:current.resource,id:current.id}});
+    function createRelated(resource, fixed, contextLabel = "") {
+      if (!readOnly || !current || loading || editing || !allowLeave()) return false;
+      return openEditor(resource, null, {fixed, contextLabel, parent: {key:current.resource,id:current.id}});
     }
     async function openEditor(resource, id, options) {
       const detail = current, token = generation;
       readScroll = view.scroll.scrollTop; editing = openingEditor = true;
-      // Suspendre les extensions éditables historiques. Le suivi de Base reste consultable.
+      editContext = {parent: options?.parent, label: options?.contextLabel, focus: document.activeElement};
+      view.error.textContent = view.status.textContent = "";
       disposeExtensions(); sync();
+      if (editContext.parent) view.scroll.scrollTop = 0;
+      function restoreAfterFailure() {
+        editing = false; sync(); view.scroll.scrollTop = readScroll;
+        if (!readOnly) mountExtensions(detail, token);
+        editContext?.focus?.focus({ preventScroll: true }); editContext = null;
+      }
       try {
         const opened = await editor.open(resource, id, options);
         if (!live(token)) return false;
         if (!opened) {
           view.error.textContent = "La modification n’a pas pu être ouverte.";
           // Keep a failed editor visible if it owns an active draft/uncertain result.
-          if (!editor.hasDraft() && editor.close()) { editing = false; if (!readOnly) mountExtensions(detail, token); }
+          if (!editor.hasDraft() && editor.close()) restoreAfterFailure();
         }
         return opened;
       } catch (error) {
         if (live(token)) {
           view.error.textContent = error.message;
-          if (!editor.hasDraft() && !editor.isBlocked() && editor.close()) { editing = false; if (!readOnly) mountExtensions(detail, token); }
+          if (!editor.hasDraft() && !editor.isBlocked() && editor.close()) restoreAfterFailure();
         }
         return false;
       } finally { if (live(token)) { openingEditor = false; sync(); } }
     }
     async function returnFromEditor(result) {
       if (!target || !active()) return false;
-      editing = false;
-      if (readOnly && result?.saved === false) {
-        sync(); view.scroll.scrollTop = readScroll; return true;
+      const restore = { ...snapshot(), scroll: readScroll, focus: false };
+      const opener = editContext?.focus;
+      editing = false; editContext = null;
+      if (readOnly && result?.saved === false && !stale) {
+        sync(); view.scroll.scrollTop = readScroll; opener?.focus({ preventScroll: true }); return true;
       }
-      const loaded = await load({ scroll: readScroll, focus: false, ...followupState() });
-      if (loaded) view.edit.focus(); return loaded;
+      const loaded = await load(restore);
+      if (loaded) (view.edit.hidden ? view.back : view.edit).focus({ preventScroll: true });
+      return loaded;
     }
     function showMap() {
       if (!canMap() || !allowLeave()) return false;
@@ -274,7 +295,11 @@
         characteristics.render(detail.payload);
       }
     }
-    function markStale() { stale = true; view.status.textContent = "Cette fiche a changé ailleurs. Votre saisie est conservée."; return true; }
+    function markStale() {
+      stale = true;
+      if (!editContext?.parent) view.status.textContent = "Cette fiche a changé ailleurs. Votre saisie est conservée.";
+      return true;
+    }
     function isAffectedBy(mutation) {
       if (!mutation?.resource) return false;
       const resource = Object.keys(Registry.definitions).find(key => Registry.get(key).mutationResource === mutation.resource) || mutation.resource;
@@ -292,7 +317,7 @@
     async function reloadCurrent({ propagateError = false } = {}) {
       if (!target) return false;
       if (editing || hasDraft() || extensionPending()) return markStale() && false;
-      return load({ scroll: view.scroll.scrollTop, focus: false, propagateError, followupOpen: !view.observationList.hidden, ...followupState() });
+      return load({ ...snapshot(), focus: false, propagateError });
     }
     async function invalidate(mutation) {
       if (loading && currentRead) {

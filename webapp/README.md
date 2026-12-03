@@ -1,4 +1,4 @@
-# FastAPI gemapi.dev
+# FastAPI gemapi.app
 
 Construire depuis la racine avec `python -m pip install . ./webapp`.
 Les ressources web sont incluses dans la wheel. Le point d’entrée est

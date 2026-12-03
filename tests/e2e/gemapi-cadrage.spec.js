@@ -1,5 +1,7 @@
+const {expectLoginOnly} = require("./fixtures/session-login");
 const {test, expect} = require("@playwright/test");
 const path = require("node:path");
+const {servePublicBasemaps,tilePrefix} = require("./fixtures/public-basemaps");
 const {closeTestSession} = require("./fixtures/close-test-session");
 
 test.skip(!process.env.GEMAPI_TEST_CADRAGE || !process.env.GEMAPI_TEST_PASSWORD, "Base de cadrage jetable requise.");
@@ -68,12 +70,13 @@ async function territoryPixels(page, locations = {
   superposition:[48.23,2.28], bassinSeul:[48.25,2.43],
   trouBassin:[48.20,2.25], trouAdministratif:[48.16,2.16], ilotBassin:[48.255,2.48],
   ilotAdministratif:[48.15,2.55], administratifSeul:[48.28,2.06], exterieur:[48.29,2.51],
-}) {
+}, withTiles = false, withForeground = false) {
   // Un fond uniforme permet de mesurer l'opacité réellement affichée sous les contours.
   const image = await page.screenshot({scale:"css", style:`
     #map { background: rgb(0, 80, 160) }
-    #map :is(.leaflet-tile-pane, .leaflet-overlay-pane, .leaflet-marker-pane,
-        .leaflet-gemapi-surfaces-pane, .leaflet-control-container), #map-legend, .navigation-tabs { visibility: hidden }
+    #map :is(${withTiles ? "" : ".leaflet-tile-pane,"}
+        ${withForeground ? "" : ".leaflet-overlay-pane, .leaflet-marker-pane, .leaflet-gemapi-surfaces-pane,"}
+        .leaflet-control-container), .map-crosshair, #map-legend, .navigation-tabs { visibility: hidden }
   `});
   return page.evaluate(async ({png,locations}) => {
     const image = new Image();
@@ -100,10 +103,8 @@ test("priorité administrative, masque multipartie et focus hors des contours", 
   expect((await (await bounds).json()).source).toBe("administratif");
   await expect.poll(async () => (await center(page))[1]).toBeCloseTo(2.3, 1);
   const mask = page.locator("#map path.territoire-masque");
-  await expect(mask).toHaveCount(0);
-  const legend = await openTerritoryLegend(page);
-  await legend.getByLabel("Masque extérieur",{exact:true}).check();
   await expect(mask).toBeAttached();
+  await openTerritoryLegend(page);
   const coverage = await mask.evaluate((element) => {
     const map = window.qualificationMap;
     const clip = document.querySelector(element.getAttribute("clip-path").slice(4,-1) + " path");
@@ -127,7 +128,7 @@ test("priorité administrative, masque multipartie et focus hors des contours", 
   await page.reload({waitUntil:"domcontentloaded"});
   await expect(page.getByRole("button",{name:"Légende",exact:true})).toBeEnabled({timeout:45000});
   await expect(mask).toBeAttached({timeout:45000});
-  await page.getByRole("button",{name:"Déconnexion",exact:true}).click();
+  await page.getByRole("button",{name:/Se déconnecter$/}).click();
   await expect(mask).toHaveCount(0);
 });
 
@@ -135,8 +136,7 @@ test("adresse explicite conservée à la connexion, focus d'objet et lien invali
   test.setTimeout(240000);
   const address = "/carte?lat=44.123&lon=-2.456&zoom=9";
   await page.goto(address,{waitUntil:"domcontentloaded"});
-  await expectCenter(page,44.123,-2.456);
-  await page.getByRole("button",{name:"Connexion",exact:true}).click();
+  await expectLoginOnly(page);
   await connect(page, null);
   await expectCenter(page,44.123,-2.456);
   await expect(page.locator("#map")).toHaveAttribute("aria-busy","false",{timeout:45000});
@@ -211,9 +211,18 @@ test("une réponse initiale retardée respecte le déplacement manuel et le GPS"
 });
 
 test("la PWA hors ligne lit l'adresse et ne restitue aucun contour privé", async ({page,context}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", {value:true});
+  });
+  await page.setViewportSize({width:390,height:844});
   await connect(page);
   const legend = await openTerritoryLegend(page);
-  await legend.getByLabel("Masque extérieur",{exact:true}).check();
+  await expect(page.locator(".app-header")).toHaveAttribute("data-runtime","standalone");
+  for (const [key,opacity] of [["masque","100"], ["bassin","0"], ["administratif","0"]]) {
+    const control = legend.locator(`[data-terr-layer="${key}"]`);
+    await expect(control.locator("[data-terr-visible]")).toBeChecked();
+    await expect(control.locator("[data-terr-opacity]")).toHaveValue(opacity);
+  }
   await expect(page.locator("#map path.territoire-masque")).toBeAttached();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), {timeout:45000}).toBe(true);
   const cached = await page.evaluate(async () => {
@@ -233,12 +242,20 @@ test("la PWA hors ligne lit l'adresse et ne restitue aucun contour privé", asyn
   await expectCenter(offline,46.8,2.5);
 });
 
-test("opacités indépendantes, contours superposés et légende PWA", async ({page}) => {
-  test.setTimeout(180000);
+test("opacités indépendantes, contours superposés et légende PWA", async ({page,context,baseURL}) => {
+  test.setTimeout(360000);
+  await servePublicBasemaps(page,context,baseURL);
   let geometryReads = 0;
   page.on("request", request => {
     if (new URL(request.url()).searchParams.get("geometrie") === "true") geometryReads++;
   });
+  await page.route("**/api/territoires/administratif?geometrie=true",route => route.fulfill({json:{
+    effectif:1,features:[{type:"Feature",properties:{},geometry:{type:"MultiPolygon",coordinates:[
+      [[[2,48],[2.4,48],[2.4,48.4],[2,48.4],[2,48]],
+       [[2.1,48.1],[2.1,48.2],[2.2,48.2],[2.2,48.1],[2.1,48.1]]],
+      [[[2.5,48.1],[2.6,48.1],[2.6,48.2],[2.5,48.2],[2.5,48.1]]],
+    ]}}],
+  }}));
   await page.route("**/api/territoires/bassin?geometrie=true", route => route.fulfill({json:{
     effectif:1,features:[{type:"Feature",geometry:{type:"MultiPolygon",coordinates:[
       [
@@ -265,8 +282,11 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
     ["bassin", ".territoire-aplat-bassin"],
   ];
   for (const [key,selector] of layers) {
-    await legend.locator(`[data-terr-layer="${key}"] [data-terr-visible]`).check();
-    await expect(page.locator(selector)).toBeAttached();
+    const opacity = key === "masque" ? 100 : 0;
+    const control = legend.locator(`[data-terr-layer="${key}"]`);
+    await expect(control.locator("[data-terr-visible]")).toBeChecked();
+    await expect(control.locator("[data-terr-opacity]")).toHaveValue(String(opacity));
+    await expect(page.locator(selector)).toHaveAttribute("fill-opacity",String(opacity / 100));
   }
   expect(geometryReads).toBe(2);
   await expect(page.locator("#map .leaflet-overlay-pane path").first()).toBeAttached({timeout:45000});
@@ -313,7 +333,7 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
   const adminToggle = legend.getByRole("checkbox",{name:"Contour administratif",exact:true});
   await adminToggle.uncheck();
   await expect(page.locator(".territoire-aplat-administratif")).toHaveCount(0);
-  expect(await territoryPixels(page)).toEqual({...at50, exterieur:blanc});
+  expect(await territoryPixels(page)).toEqual({...at50, trouBassin:blanc, administratifSeul:blanc, ilotAdministratif:blanc, exterieur:blanc});
   expect(Math.max(...(await territoryPixels(page,contourCommun)).trait)).toBeLessThan(75);
   await adminToggle.check();
   await expect(page.locator(".territoire-aplat-administratif")).toBeAttached();
@@ -322,7 +342,34 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
   const basinToggle = legend.getByRole("checkbox",{name:"Bassin versant",exact:true});
   await basinToggle.uncheck();
   await expect(page.locator(".territoire-aplat-bassin")).toHaveCount(0);
-  expect(await territoryPixels(page)).toEqual({...transparent, ...admin, exterieur:blanc});
+  const toutBlanc = Object.fromEntries(Object.keys(transparent).map(key => [key,blanc]));
+  expect(await territoryPixels(page)).toEqual(toutBlanc);
+  await setOpacity("administratif",0);
+  expect(await territoryPixels(page)).toEqual({...toutBlanc, ...Object.fromEntries(Object.keys(admin).map(key => [key,fond]))});
+  const maskToggle = legend.getByRole("checkbox",{name:"Masque extérieur",exact:true});
+  for (const basin of [false,true]) {
+    await basinToggle.setChecked(basin);
+    for (const administrative of [false,true]) {
+      await adminToggle.setChecked(administrative);
+      await setOpacity("bassin",0);
+      const visible = new Set([
+        ...(basin ? ["bassinSeul","ilotBassin","trouAdministratif","superposition"] : []),
+        ...(administrative ? Object.keys(admin) : []),
+      ]);
+      for (const opacity of [0,50,100]) {
+        await setOpacity("masque",opacity);
+        const outside = [fond,demi,blanc][opacity / 50];
+        expect(await territoryPixels(page)).toEqual(Object.fromEntries(
+          Object.keys(transparent).map(key => [key,visible.has(key) ? fond : outside])));
+      }
+      await maskToggle.uncheck();
+      expect(await territoryPixels(page)).toEqual(transparent);
+      await maskToggle.check();
+    }
+  }
+  await expectCenter(page,48.23,2.30);
+  await setOpacity("bassin",50);
+  await setOpacity("administratif",100);
   await basinToggle.check();
   await expect(page.locator(".territoire-aplat-bassin")).toBeAttached();
   expect(await territoryPixels(page)).toEqual(all);
@@ -352,7 +399,7 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
   await expect(page.locator(".leaflet-territory-communes-pane path")).toBeAttached();
   const order = await page.evaluate(() => {
     const map = window.qualificationMap;
-    return ["tilePane","territory-mask","territory-communes","territory-fill","territory-outline","territory-admin-outline",
+    return ["tilePane","territory-communes","territory-mask","territory-fill","territory-outline","territory-admin-outline",
       "gemapi-surfaces","overlayPane","markerPane"]
       .map(key => Number(map.getPane(key).style.zIndex));
   });
@@ -362,6 +409,9 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
   await expect.poll(() => page.evaluate(() => window.qualificationMap.getZoom())).toBe(zoom+1);
   await expect(page.locator(".territoire-trait-administratif")).toBeAttached();
 
+  const savedOpacities = {masque:0, administratif:75, bassin:25};
+  for (const [key] of layers) await setOpacity(key,savedOpacities[key]);
+  await basinToggle.uncheck();
   await page.addInitScript(() => {
     const original = window.matchMedia.bind(window);
     window.matchMedia = query => {
@@ -373,17 +423,92 @@ test("opacités indépendantes, contours superposés et légende PWA", async ({p
   await page.setViewportSize({width:390,height:844});
   await page.reload();
   await expect(page.locator("#locate-map")).toBeVisible();
+  await expect(page.locator(".app-header")).toHaveAttribute("data-runtime","standalone");
   await expect(page.getByRole("button",{name:"Légende",exact:true})).toBeEnabled({timeout:45000});
   await openTerritoryLegend(page);
   await expect(legend.locator("input[type=range]")).toHaveCount(3);
   for (const [key,selector] of layers) {
-    await expect(legend.locator(`[data-terr-layer="${key}"] [data-terr-visible]`)).toBeChecked();
-    await expect(legend.locator(`[data-terr-layer="${key}"] input[type=range]`)).toHaveValue("100");
-    await expect(page.locator(selector)).toHaveAttribute("fill-opacity","1");
+    const control = legend.locator(`[data-terr-layer="${key}"]`);
+    await expect(control.locator("[data-terr-visible]")).toBeChecked({checked:key !== "bassin"});
+    await expect(control.locator("[data-terr-opacity]")).toHaveValue(String(savedOpacities[key]));
+    if (key === "bassin") {
+      await expect(page.locator(selector)).toHaveCount(0);
+      await basinToggle.check();
+    }
+    await expect(page.locator(selector)).toHaveAttribute("fill-opacity",String(savedOpacities[key] / 100));
   }
   await expect(page.locator("[data-map-layer]")).toHaveCount(16);
   await capture(page,"legende-pwa-390");
   await page.setViewportSize({width:844,height:390});
   await expect(legend.locator("summary")).toBeVisible();
   await capture(page,"legende-pwa-844");
+});
+
+
+test("contour absent et trois fonds IGN sous le masque",async({page,context,baseURL}) => {
+  const {catalogue,calls} = await servePublicBasemaps(page,context,baseURL);
+  let contours = ["bassin"];
+  const polygon = {type:"Polygon",coordinates:[[[2,48],[2.5,48],[2.5,48.5],[2,48.5],[2,48]]]};
+  await page.route(/\/api\/territoires\/(bassin|administratif)\?geometrie=true$/,route => {
+    const present = contours.includes(new URL(route.request().url()).pathname.split("/").pop());
+    return route.fulfill({json:{features:present ? [{type:"Feature",properties:{},geometry:polygon}] : []}});
+  });
+  await connect(page,"/carte?lat=48.2&lon=2.2&zoom=11");
+  const legend = await openTerritoryLegend(page);
+  const mask = legend.getByRole("checkbox",{name:"Masque extérieur",exact:true});
+  const point = {centre:[48.2,2.2]};
+  await expect(page.locator(".territoire-masque")).toBeAttached();
+  const radios = legend.locator("input[name=basemap-choice]");
+  await expect(radios).toHaveCount(3);
+  for (const [index,{id}] of catalogue.basemaps.entries()) {
+    await legend.locator(`input[name=basemap-choice][value="${id}"]`).check();
+    await expect(page.locator(`img.leaflet-tile-loaded[src*="${tilePrefix(id)}"]`).first()).toBeVisible();
+    const basin = legend.getByRole("checkbox",{name:"Bassin versant",exact:true});
+    await expect(page.locator("img.leaflet-tile:not(.leaflet-tile-loaded)")).toHaveCount(0);
+    const expected = [[229,230,229],[235,233,227],[223,226,219]][index];
+    await expect.poll(async () => {
+      const {centre} = await territoryPixels(page,point,true);
+      return Math.max(...centre.map((v,i) => Math.abs(v - expected[i])));
+    }).toBeLessThan(5);
+    const visible = await territoryPixels(page,point,true);
+    const requests = calls.get(id);
+    await basin.uncheck();
+    expect((await territoryPixels(page,point,true)).centre).toEqual([255,255,255]);
+    await mask.uncheck();
+    expect(await territoryPixels(page,point,true)).toEqual(visible);
+    await mask.check();
+    await basin.check();
+    expect(calls.get(id)).toBe(requests);
+  }
+  const samples = {relief:[48.2,2.2],metier:[48.24,2.22],gps:[48.24,2.26],saisie:[48.18,2.28]};
+  await page.evaluate(samples => {
+    const map = window.qualificationMap;
+    const relief = LidarCanvas.createOverlay(map,L);
+    const ctx = relief.canvas.getContext("2d");
+    ctx.fillStyle = "#187984";
+    ctx.fillRect(0,0,relief.canvas.width,relief.canvas.height);
+    for (const [key,pane] of [["metier","overlayPane"],["gps","user-position"],["saisie","map-candidate"]])
+      L.circleMarker(samples[key],{pane,radius:8,stroke:false,fillColor:"#780bad",fillOpacity:1}).addTo(map);
+  },samples);
+  const violet=[120,11,173];
+  const foreground={metier:violet,gps:violet,saisie:violet};
+  expect(await territoryPixels(page,samples,true,true)).toEqual({relief:[24,121,132],...foreground});
+  await legend.getByRole("checkbox",{name:"Bassin versant",exact:true}).uncheck();
+  expect(await territoryPixels(page,samples,true,true)).toEqual({relief:[255,255,255],...foreground});
+  await legend.getByRole("checkbox",{name:"Bassin versant",exact:true}).check();
+  for (contours of [["administratif"],[]]) {
+    await page.reload();
+    await expect(page.locator(".territoire-masque")).toBeAttached();
+    const pixel = (await territoryPixels(page,point)).centre;
+    expect(pixel).toEqual(contours.length ? [0,80,160] : [255,255,255]);
+  }
+  const wrapped = await page.evaluate(() => {
+    const map = window.qualificationMap;
+    map.setView([0,400],2,{animate:false});
+    const sample = map.containerPointToLatLng(map.getSize().divideBy(2).add([40,40]));
+    return [sample.lat,sample.lng];
+  });
+  expect(wrapped[1]).toBeGreaterThan(180);
+  await expect.poll(async () => (await territoryPixels(page,{copieDuMonde:wrapped})).copieDuMonde)
+    .toEqual([255,255,255]);
 });

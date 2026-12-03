@@ -1,3 +1,4 @@
+const {expectLoginOnly, enterSession} = require("./fixtures/session-login");
 const { test, expect } = require("@playwright/test");
 const path = require("node:path");
 const {closeTestSession} = require("./fixtures/close-test-session");
@@ -23,6 +24,8 @@ async function checkLayout(page, panel, width, height, touch) {
   expect(legend.width).toBeGreaterThanOrEqual(touch ? 44 : 24);
   expect(heritage.y).toBeGreaterThanOrEqual(legend.y + legend.height);
   expect(heritage.y + heritage.height).toBeLessThanOrEqual(height);
+  const map = await page.locator("#map").boundingBox();
+  expect(map.x + map.width - controls.x - controls.width).toBe(controls.y - map.y);
   expect(controls.x).toBeGreaterThanOrEqual(legend.x + legend.width);
   expect(controls.x + controls.width).toBeLessThanOrEqual(width);
   if (box) {
@@ -113,6 +116,8 @@ for (const [width,height,touch] of [[1280,844,false],[820,1024,true],[390,844,tr
         await legendTab.click();
         const right = await editor.boundingBox(), left = await legend.boundingBox();
         expect(left.x+left.width).toBeLessThan(right.x);
+        const zoom = await page.locator(".leaflet-control-zoom").boundingBox();
+        expect(zoom.x + zoom.width).toBeLessThan(right.x);
         await legend.locator("#close-map-legend").click();
         await expect(legendTab).toBeFocused();
       }
@@ -124,21 +129,16 @@ for (const [width,height,touch] of [[1280,844,false],[820,1024,true],[390,844,tr
 
 for (const width of [1280,390]) test.describe("Navigation publique à "+width+" px", () => {
 test.use({viewport:{width,height:844}, hasTouch:width===390, reducedMotion:"reduce"});
-test("légende publique et hors ligne, retour clavier et panneau commun de Base", async ({page,context,baseURL}) => {
+test("connexion seule au démarrage, légende hors ligne et panneau commun de Base", async ({page,context,baseURL}) => {
   await servePublicBasemaps(page,context,baseURL);
   await page.goto("/carte");
   const legend = page.locator("#map-legend"), tab = page.locator("#toggle-map-legend");
-  await expect(page.locator("#session-account")).toHaveAttribute("aria-label","Connexion");
-  const treeTab = page.locator("#toggle-heritage"), tree = page.locator("#heritage-panel");
-  const privateReads = [];
-  page.on("request", req => {
-    if (/\/api\/(systemes-endiguement|consultation|territoires)\b/.test(new URL(req.url()).pathname)) privateReads.push(req.url());
-  });
-  await expect(treeTab).toBeEnabled();
-  await shot(page,"deconnecte-fermes-"+width);
-  await tab.focus();
-  await tab.press("Enter");
-  await expect(legend.getByRole("radio")).toHaveCount(3);
+  await expectLoginOnly(page);
+  await enterSession(page);
+  await context.setOffline(true);
+  await tab.click();
+  await expect(legend.getByRole("radio")).toHaveCount(0);
+  await expect(legend.locator(".basemap-selector-status")).toContainText(/hors connexion/);
   await expect(legend.getByText("Hydrographie", {exact:true})).toBeVisible();
   await expect(legend.locator("[data-map-layer=cours_eau]")).toBeDisabled();
   await expect(legend.locator("[data-terr-layer=bassin] input[type=range]")).toBeDisabled();
@@ -147,35 +147,32 @@ test("légende publique et hors ligne, retour clavier et panneau commun de Base"
   await expect(group).not.toHaveAttribute("open","");
   await expect(legend.locator("[data-map-layer]")).toHaveCount(16);
   await expect(legend.locator("[data-map-layer]:enabled")).toHaveCount(0);
-  const ortho = legend.getByRole("radio", {name:"BD ORTHO IGN"});
-  await ortho.check();
-  await expect(ortho).toBeChecked();
-  await group.locator("summary").click();
-  await shot(page,"deconnecte-legende-"+width);
-  await group.locator("summary").click();
-  await treeTab.click();
+  await page.locator("#toggle-heritage").click();
   await expect(legend).toBeHidden();
-  await expect(tree).toContainText("Connectez-vous pour consulter le patrimoine.");
-  await shot(page,"deconnecte-patrimoine-"+width);
+  await expect(page.locator("#heritage-panel")).toContainText("Connectez-vous pour consulter le patrimoine.");
   await tab.click();
-  await expect(tree).toBeHidden();
   await expect(group).not.toHaveAttribute("open","");
-  await group.locator("summary").click();
-  expect(privateReads).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(legend).toBeHidden();
   await expect(tab).toBeFocused();
-  await context.setOffline(true);
-  await tab.click();
-  await expect(legend.getByRole("radio")).toHaveCount(0);
-  await expect(legend.locator(".basemap-selector-status")).toContainText(/hors connexion/);
-  await expect(legend.getByText("Hydrographie", {exact:true})).toBeVisible();
-  await expect(legend.locator("[data-map-layer=cours_eau]")).toBeDisabled();
-  await expect(legend.locator("[data-terr-layer=bassin] input[type=range]")).toBeDisabled();
   await context.setOffline(false);
   if (width === 390) return;
   await page.goto("/base");
   await expect(page.locator("#toggle-map-legend")).toHaveCount(0);
   await expect(page.locator("#heritage-panel.navigation-panel .navigation-panel-title h2")).toHaveText("Patrimoine");
 });
+});
+
+test.describe("Zoom tactile de la PWA", () => {
+  test.use({hasTouch:true, viewport:{width:390,height:844}});
+  test("les boutons de zoom sont masqués dans les deux orientations", async ({page}) => {
+    await page.addInitScript(() => Object.defineProperty(navigator,"standalone",{value:true}));
+    await page.goto("/carte");
+    await enterSession(page);
+    for (const viewport of [{width:390,height:844},{width:844,height:390}]) {
+      await page.setViewportSize(viewport);
+      await expect(page.locator(".app-header")).toHaveAttribute("data-runtime","standalone");
+      await expect(page.locator(".leaflet-control-zoom")).toBeHidden();
+    }
+  });
 });

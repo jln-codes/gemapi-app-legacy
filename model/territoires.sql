@@ -1,4 +1,4 @@
--- Complément de configuration géographique du modèle v0.7.0.
+-- Complément de configuration géographique du modèle v0.8.0.
 DO $territoires$
 DECLARE
     dest text := current_setting('gemapi_install.destination');

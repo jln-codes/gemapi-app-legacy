@@ -1,5 +1,5 @@
 -- roles.sql — PostgreSQL 16+ / schéma applicatif gemapi
--- À exécuter par l'administrateur de la base, APRÈS model/schema_v0.7.0.sql.
+-- À exécuter par l'administrateur de la base, APRÈS model/schema_v0.8.0.sql.
 -- Ne crée aucun utilisateur individuel et ne modifie aucune fiche technicien.
 BEGIN;
 SELECT pg_catalog.set_config('search_path',pg_catalog.format('pg_catalog,%I,gemapi,pg_temp',n.nspname),true)
@@ -43,9 +43,6 @@ GRANT SELECT ON TABLE
   gemapi.desordres,
   gemapi.observations,
   gemapi.photos,
-  gemapi.equipements_mesure__desordres,
-  gemapi.ouvrages_hydrauliques__desordres,
-  gemapi.ouvrages_particuliers__desordres,
   gemapi.ouvrages_hydrauliques__objets_lies,
   gemapi.prestations,
   gemapi.ah, gemapi.ah_stockage, gemapi.ah_ouvrage,
@@ -103,9 +100,6 @@ GRANT INSERT, UPDATE, DELETE ON TABLE
   gemapi.desordres,
   gemapi.observations,
   gemapi.photos,
-  gemapi.equipements_mesure__desordres,
-  gemapi.ouvrages_hydrauliques__desordres,
-  gemapi.ouvrages_particuliers__desordres,
   gemapi.ouvrages_hydrauliques__objets_lies
 TO milieux_patrimoine;
 GRANT INSERT, UPDATE, DELETE ON TABLE

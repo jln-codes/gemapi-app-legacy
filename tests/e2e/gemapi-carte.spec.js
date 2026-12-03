@@ -1,3 +1,4 @@
+const {expectLoginOnly} = require("./fixtures/session-login");
 const { test, expect } = require("@playwright/test");
 const path = require("node:path");
 const {closeTestSession} = require("./fixtures/close-test-session");
@@ -75,7 +76,7 @@ test("visibilités, légende, arbre patrimonial et sélection des descendants",a
   await page.locator("#toggle-map-legend").click();
   await expect(page.locator('[data-map-layer="prestations"]')).toBeChecked();
   expect(errors).toEqual([]);
-  await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
+  await page.getByRole("button", {name:/Se déconnecter$/}).click();
 });
 test("recherche, objets sans géométrie, galerie et changement de compte",async ({page,context}) => {
   await login(page,"prestataire");
@@ -108,9 +109,8 @@ test("recherche, objets sans géométrie, galerie et changement de compte",async
   await expect(page.locator("#map-read-detail")).toHaveCount(0);
   await expect(page.locator("#map-results")).toBeEmpty();
   await expect(form).toBeHidden();
-  await tab.getByRole("button", {name:"Déconnexion",exact:true}).click();
-  await page.locator("#toggle-heritage").click();
-  await expect(page.locator("#heritage-panel")).toContainText("Connectez-vous pour consulter le patrimoine.");
+  await tab.getByRole("button", {name:/Se déconnecter$/}).click();
+  await expectLoginOnly(page);
   await expect(page.locator("#heritage-tree .tree-row")).toHaveCount(0);
 });
 
@@ -141,8 +141,25 @@ test("filtre communal, repères, aménagements et archives depuis les outils hé
   await filtered;
   const form = page.locator("#map-search");
   await page.getByRole("button",{name:"Rechercher sur la carte"}).click();
-  await form.locator("#open-map-territory").click();
-  await page.locator("#clear-territoire").click(); await page.locator("#submit-territoire").click();
+  await form.locator("#search-communes summary").click();
+  await expect(page.locator("#territoire-modal")).toBeHidden();
+  await expect(form.locator('input[type=file]')).toHaveCount(0);
+  const local = form.locator("#search-commune-choices input");
+  await local.first().check(); await local.nth(1).check();
+  await form.locator("#search-commune-query").fill(code);
+  await expect(local).toHaveCount(1); await expect(local.first()).toBeChecked();
+  const request = page.waitForRequest(r => new URL(r.url()).pathname === "/api/consultation/recherche");
+  await form.getByRole("button",{name:"Rechercher",exact:true}).click();
+  expect(new URL((await request).url()).searchParams.getAll("commune")).toHaveLength(2);
+  await form.locator("[name=family]").selectOption("communes");
+  await expect(form.locator("#search-communes")).toBeHidden();
+  await expect(form.locator("[name=archives]")).toBeHidden();
+  await form.locator("[name=family]").selectOption("");
+  await form.locator("#search-communes summary").click();
+  await form.locator("#search-commune-query").fill("");
+  await expect(local).toHaveCount(64);
+  for (const choice of await local.all()) if (await choice.isChecked()) await choice.uncheck();
+  await form.locator("#search-communes summary").click();
   await form.locator("[name=family]").selectOption("digues_reperes");
   await form.getByRole("button",{name:"Rechercher",exact:true}).click();
   await page.locator("#map-results button").filter({hasText:"Repères de digues"}).first().click();
@@ -162,8 +179,9 @@ test("filtre communal, repères, aménagements et archives depuis les outils hé
   if (!await form.isVisible()) await page.locator("#toggle-map-search").click();
   await form.locator("[name=family]").selectOption("desordres");
   const archived = page.waitForResponse(r => r.url().includes("/api/consultation/recherche?") && r.url().includes("archives=true"));
-  await form.locator("[name=archives]").check(); expect((await archived).status()).toBe(200);
-  await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
+  await form.locator("[name=archives]").check();
+  await form.getByRole("button",{name:"Rechercher",exact:true}).click(); expect((await archived).status()).toBe(200);
+  await page.getByRole("button", {name:/Se déconnecter$/}).click();
 });
 
 test("lecture en vue étroite et suppression des couches à la déconnexion", async ({page}) => {
@@ -181,12 +199,11 @@ test("lecture en vue étroite et suppression des couches à la déconnexion", as
   await page.keyboard.press("Escape");
   await expect(page.locator("#map-search")).toBeHidden();
   await expect(search).toBeFocused();
-  await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Connexion",exact:true})).toBeVisible();
+  await page.getByRole("button", {name:/Se déconnecter$/}).click();
+  await expect(page.getByRole("heading", {name:"Connexion"})).toBeVisible();
   await page.goto("/carte");
-  await expect(search).toBeDisabled();
-  await page.locator("#toggle-heritage").click();
-  await expect(page.locator("#heritage-panel")).toContainText("Connectez-vous pour consulter le patrimoine.");
+  await expect(search).toBeHidden();
+  await expectLoginOnly(page);
   await expect(page.locator("#heritage-tree .tree-row")).toHaveCount(0);
   await expect(page.locator(".leaflet-overlay-pane path")).toHaveCount(0);
 });

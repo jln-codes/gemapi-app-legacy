@@ -247,6 +247,25 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
             ).fetchall()
             self.assertCountEqual([f["id"] for f in result], [row[0] for row in truth])
             self.assertTrue(result)
+            matches = c.get("/api/consultation/recherche", params={
+                "famille": "prestations", "commune": values, "limite": 100,
+            }).json()["items"]
+            self.assertCountEqual([row["id"] for row in matches], [row[0] for row in truth])
+            self.assertEqual({f["geometry"]["type"].removeprefix("Multi") for f in result},
+                             {"Point", "LineString", "Polygon"})
+            self.assertIn("rattachement", {f["properties"]["origine"] for f in result})
+            parent, code = self.admin.execute(
+                "SELECT s.id,c.insee FROM sites_terrestres s JOIN communes c ON ST_Intersects(s.geom,c.geom) LIMIT 1"
+            ).fetchone()
+            witness = uuid4()
+            self.admin.execute("INSERT INTO desordres(id,designation,site_terrestre_id) VALUES (%s,'Sans tracé',%s)",
+                               (witness, parent))
+            self.addCleanup(self.admin.execute, "DELETE FROM desordres WHERE id=%s", (witness,))
+            for commune, expected in ((code, 1), ("00000", 0)):
+                page = c.get("/api/consultation/recherche", params={
+                    "famille": "desordres", "q": str(witness), "commune": commune,
+                }).json()
+                self.assertEqual(len(page["items"]), expected)
             tree = c.get("/api/systemes-endiguement").json()
             self.assertEqual(sorted(len(s["digues"]) for s in tree["systemes"]), [1, 2])
             for s in tree["systemes"]:
@@ -417,7 +436,7 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
     def test_recent_urgency_and_archives(self):
         id = uuid4()
         self.admin.execute(
-            "INSERT INTO desordres(id,designation,geometry,date_fin) VALUES (%s,'Témoin',ST_SetSRID(ST_MakePoint(810000,6400000),2154),current_date)",
+            "INSERT INTO desordres(id,digue_id,designation,geometry,date_fin) VALUES (%s,(SELECT id FROM digues LIMIT 1),'Témoin',ST_SetSRID(ST_MakePoint(810000,6400000),2154),current_date)",
             (id,),
         )
         try:
@@ -438,6 +457,17 @@ class ConsultationTest(DisposableDemo, unittest.TestCase):
                 self.assertTrue(recent["derniere_observation_id"].endswith("003"))
                 self.assertNotIn(str(id), {f["id"] for f in c.get("/api/desordres").json()["features"]})
                 self.assertIn(str(id), {f["id"] for f in c.get("/api/desordres?archives=true").json()["features"]})
+
+                def layer_properties():
+                    return next(f["properties"] for f in c.get("/api/desordres?archives=true").json()["features"]
+                                if f["id"] == str(id))
+
+                self.admin.execute("UPDATE observations SET urgence_id=NULL WHERE id=%s", (recent["derniere_observation_id"],))
+                self.assertEqual(layer_properties()["urgence_recente"], "Non renseignée")
+                self.admin.execute("DELETE FROM observations WHERE id=%s", (recent["derniere_observation_id"],))
+                self.assertEqual(layer_properties()["dernier_niveau_urgence_id"], "RefUrgence:3")
+                self.admin.execute("DELETE FROM observations WHERE desordre_id=%s", (id,))
+                self.assertEqual(layer_properties()["urgence_recente"], "Sans observation")
         finally:
             self.admin.execute("DELETE FROM observations WHERE desordre_id=%s", (id,))
             self.admin.execute("DELETE FROM desordres WHERE id=%s", (id,))

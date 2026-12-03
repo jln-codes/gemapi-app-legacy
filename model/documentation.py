@@ -14,7 +14,7 @@ from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, 
 
 
 MODEL = Path(__file__).resolve().parent
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 STYLES = getSampleStyleSheet()
 STYLES.add(ParagraphStyle("Cell", fontSize=8, leading=10, splitLongWords=1))
 STYLES.add(ParagraphStyle("SmallTitle", parent=STYLES["Heading3"], spaceBefore=9))
@@ -97,7 +97,7 @@ def build(database, schema, output):
     fks = sum(k == "f" for o in tables for k, _ in o["constraints"])
     views = len(objects) - len(tables)
     counts = (len(tables), fields, fks, views, sum(map(len, values.values())))
-    if counts != (49, 444, 110, 6, 298):
+    if counts != (46, 441, 107, 6, 298):
         raise ValueError(f"Installation incompatible avec la référence v{VERSION} : {counts}")
     flow = [paragraph("Modèle patrimonial GEMAPI", "Title"),
             paragraph(f"Dictionnaire PostgreSQL/PostGIS · version {VERSION}", "Heading2"),

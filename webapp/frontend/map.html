@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#23443D">
-    <meta name="application-name" content="gemapi.dev">
+    <meta name="application-name" content="gemapi.app">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,16 +14,17 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/branding/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/branding/favicon-16x16.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/branding/apple-touch-icon.png">
-    <title>gemapi.dev</title>
-    <meta name="description" content="gemapi.dev — cartographie et données.">
+    <title>gemapi.app</title>
+    <meta name="description" content="gemapi.app — cartographie et données.">
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="/static/css/modal.css">
     <link rel="stylesheet" href="/static/css/app.css">
     <link rel="stylesheet" href="/static/css/entity-forms.css">
     <link rel="stylesheet" href="/static/css/map-disorder-legend.css">
     <link rel="stylesheet" href="/static/css/business-session.css">
+    <link rel="stylesheet" href="/static/css/login.css">
   </head>
-  <body class="map-page" data-interface="map">
+  <body data-session-screen="checking" class="map-page" data-interface="map">
     <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false"><symbol id="gps-location-icon" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M12 18l-2 -4l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5l-2.901 8.034" /><path d="M21.121 20.121a3 3 0 1 0 -4.242 0c.418 .419 1.125 1.045 2.121 1.879c1.051 -.89 1.759 -1.516 2.121 -1.879" /><path d="M19 18v.01" /></symbol></svg>
     <main data-technical-shell>
       <header class="app-header" data-interface="map"></header>
@@ -31,7 +32,14 @@
       <form id="map-search" class="map-read-filters" aria-label="Recherche cartographique" hidden>
         <label>Rechercher un objet<input type="search" name="q" maxlength="128" placeholder="Nom, désignation ou UUID"></label>
         <label>Famille<select name="family"><option value="">Toutes les familles</option></select></label>
-        <button type="button" id="open-map-territory">Toutes les communes</button>
+        <details id="search-communes">
+          <summary>Filtre communal · <span id="search-commune-count">Toutes les communes</span></summary>
+          <label>Rechercher une commune (nom ou INSEE)
+            <input id="search-commune-query" type="search" maxlength="128" autocomplete="off">
+          </label>
+          <div id="search-commune-choices" class="territoire-choices"></div>
+          <button id="search-commune-next" type="button" hidden>Communes suivantes</button>
+        </details>
         <label><input type="checkbox" name="archives"> Inclure les désordres archivés</label>
         <button type="submit">Rechercher</button>
         <div id="map-results" aria-live="polite"></div>
@@ -48,21 +56,21 @@
               <div id="basemap-selector" class="basemap-selector"></div>
               <div id="legend-territory-controls">
                 <div data-terr-layer="masque">
-                  <label><input type="checkbox" data-terr-visible>Masque extérieur</label>
+                  <label><input type="checkbox" data-terr-visible checked>Masque extérieur</label>
                   <label class="legend-territory-opacity">Opacité du masque extérieur
-                    <input type="range" data-terr-opacity min="0" max="100" value="65">
-                    <output>65 %</output>
+                    <input type="range" data-terr-opacity min="0" max="100" value="100">
+                    <output>100 %</output>
                   </label>
                 </div>
                 <div data-terr-layer="bassin">
-                  <label><input type="checkbox" data-terr-visible><i class="line territoire-bassin" aria-hidden="true"></i>Bassin versant</label>
+                  <label><input type="checkbox" data-terr-visible checked><i class="line territoire-bassin" aria-hidden="true"></i>Bassin versant</label>
                   <label class="legend-territory-opacity">Opacité de l’intérieur du bassin
                     <input type="range" data-terr-opacity min="0" max="100" value="0">
                     <output>0 %</output>
                   </label>
                 </div>
                 <div data-terr-layer="administratif">
-                  <label><input type="checkbox" data-terr-visible><i class="line territoire-administratif" aria-hidden="true"></i>Contour administratif</label>
+                  <label><input type="checkbox" data-terr-visible checked><i class="line territoire-administratif" aria-hidden="true"></i>Contour administratif</label>
                   <label class="legend-territory-opacity">Opacité de l’intérieur administratif
                     <input type="range" data-terr-opacity min="0" max="100" value="0">
                     <output>0 %</output>
@@ -97,10 +105,10 @@
               </div>
               <div class="legend-external-group">
                 <div class="legend-live-external-group" data-capability="external-map-layers">
-                  <label><input type="checkbox" data-layer-toggle="vigicrues"><i class="vigicrues" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19.875c0 .621-.512 1.125-1.143 1.125h-5.714a1.134 1.134 0 0 1-1.143-1.125v-15.875a1 1 0 0 1 1-1h5.857c.631 0 1.143.504 1.143 1.125l0 15.75M16 9h-2M16 6h-3M16 12h-3M16 18h-3M16 15h-2"/></svg></i>Hub'Eau · Stations hydrométriques</label><small id="hydro-status" role="status"></small>
+                  <label><input type="checkbox" data-layer-toggle="vigicrues"><i class="vigicrues" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19.875c0 .621-.512 1.125-1.143 1.125h-5.714a1.134 1.134 0 0 1-1.143-1.125v-15.875a1 1 0 0 1 1-1h5.857c.631 0 1.143.504 1.143 1.125l0 15.75M16 9h-2M16 6h-3M16 12h-3M16 18h-3M16 15h-2"/></svg></i>Stations Hub'Eau</label><small id="hydro-status" role="status"></small>
                   <div class="legend-weather-item">
                     <div class="legend-weather-header">
-                      <label><input type="checkbox" data-layer-toggle="precipitations"><i class="weather"></i>Météo-France · Précipitations prévues</label>
+                      <label><input type="checkbox" data-layer-toggle="precipitations"><i class="weather"></i>Prévisions Météo-France</label>
                       <button
                         id="toggle-weather-legend"
                         class="weather-legend-toggle"
@@ -116,7 +124,7 @@
                   </div>
                 </div>
                 <div id="lidar-legend-item" class="legend-lidar-item">
-                  <label><input id="lidar-toggle" type="checkbox" disabled><i class="lidar-relief" aria-hidden="true"></i>Relief LiDAR HD</label>
+                  <label title="MNT LiDAR HD de l’IGN. La date d’acquisition varie selon le secteur."><input id="lidar-toggle" type="checkbox" disabled><i class="lidar-relief" aria-hidden="true"></i>LiDAR HD 2026</label>
                   <div id="lidar-legend-controls" class="legend-lidar-controls" hidden>
                     <label>Opacité <input id="lidar-opacity" type="range" min="0" max="100" value="68"><output id="lidar-opacity-label">68 %</output></label>
                     <div class="legend-lidar-ramp" aria-hidden="true"></div>
@@ -175,9 +183,9 @@
           </div>
           <div class="map-action-buttons">
             <button id="open-directions" hidden class="map-directions-button" type="button"
-              title="Ouvrir Waze vers le centre de la carte" aria-label="Ouvrir Waze vers le centre de la carte" hidden>
+              title="Ouvrir Waze vers le centre de la carte" aria-label="Ouvrir Waze vers le centre de la carte">
               <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"
-                viewBox="0 0 24 24" fill="none" stroke="#607d8b" stroke-width="1"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M6.66 17.52a7 7 0 0 1 -3.66 -4.52c2 0 3 -1 3 -2.51c0 -3.92 2.25 -7.49 7.38 -7.49c4.62 0 7.62 3.51 7.62 8a8.08 8.08 0 0 1 -3.39 6.62" />
                 <path d="M10 18.69a17.29 17.29 0 0 0 3.33 .3h.54" />
@@ -190,7 +198,7 @@
             <button id="locate-map" hidden class="map-directions-button" type="button"
               title="Centrer sur ma position" aria-label="Centrer sur ma position">
               <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"
-                viewBox="0 0 24 24" fill="none" stroke="#607d8b" stroke-width="1"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M14.916 11.707a3 3 0 1 0 -2.916 2.293" />
                 <path d="M11.991 21.485a1.994 1.994 0 0 1 -1.404 -.585l-4.244 -4.243a8 8 0 1 1 13.651 -5.351" />
@@ -530,10 +538,11 @@
         </div>
       </div>
       <div id="pwa-update-notice" class="pwa-update-notice" role="status" hidden>
-        <span>Une nouvelle version de gemapi.dev est disponible.</span>
+        <span>Une nouvelle version de gemapi.app est disponible.</span>
         <button id="pwa-update-button" type="button">Mettre à jour</button>
       </div>
     </main>
+    <section id="session-login" class="session-login" aria-label="Connexion" hidden></section>
     <script src="/static/vendor/leaflet/leaflet.js"></script>
     <script src="/static/vendor/leaflet-editable/Leaflet.Editable.js"></script>
     <script src="/static/vendor/marked/marked.umd.js"></script>
@@ -556,6 +565,7 @@
     <script type="application/x-business-script" data-business-src="/static/js/reference-data.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/entity-editor-shell.js"></script>
     <script src="/static/js/entity-form-session.js"></script>
+    <script src="/static/js/display-date.js"></script>
     <script src="/static/js/entity-form-view.js"></script>
     <script src="/static/js/entity-geometry-draft.js"></script>
     <script src="/static/js/relation-selector.js"></script>
@@ -621,6 +631,7 @@
     <script type="application/x-business-script" data-business-src="/static/js/zone-stockage-editor.js"></script>
     <script type="application/x-business-script" data-business-src="/static/js/prestation-editor.js"></script>
     <script src="/static/js/pwa.js"></script>
+    <script src="/static/js/login.js"></script>
     <script src="/static/js/shell-session.js"></script>
     <script src="/static/js/editing.js"></script>
     <script src="/static/js/map-editing.js"></script>

@@ -588,7 +588,7 @@ def export_report(records, filters, filter_summary, warnings, destination, inclu
                 table_active = False
     total_pages = page_number + 1
     for number, base in enumerate(page_bases):
-        _label(layout, "GEMAPI-App — rapport en lecture seule", LEFT, base + 201,
+        _label(layout, "gemapi.app — rapport en lecture seule", LEFT, base + 201,
                190, 5, 7, GRAY)
         _label(layout, f"Page {number + 1} / {total_pages}", 247, base + 201,
                40, 5, 7, GRAY)
@@ -682,7 +682,7 @@ def export_detailed_report(records, destination, include_photos=False,
             progress("Mise en page des prestations", index + 1, len(records))
         base = new_page()  # QGIS adds a 10 mm scene gap between pages.
         continuation = []
-        line("Rapport de prestations — GEMAPI-App", 10, base + 9, 110, 14, True, BLUE)
+        line("Rapport de prestations — gemapi.app", 10, base + 9, 110, 14, True, BLUE)
         line(f"Édité par {editor} le {generated_on}", 10, base + 20, 145, 8, False, GRAY)
         logo = QgsLayoutItemPicture(layout)
         logo.setPicturePath(str(INSTITUTIONAL_LOGO))

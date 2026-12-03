@@ -35,17 +35,7 @@
       if (value === null || value === undefined) return "NoData";
       return `${Number(value).toFixed(1)} mm`;
     }
-    function formatWeatherDate(value) {
-      if (!value) return "non précisée";
-      const date = new Date(value);
-      return Number.isNaN(date.getTime())
-        ? value
-        : date.toLocaleString("fr-FR", {
-          dateStyle: "short",
-          timeStyle: "short",
-          timeZone: "UTC",
-        });
-    }
+    const measureDate = value => DisplayDate.format(value, "minutes") || "non précisée";
     function clearPrecipitationLayer() {
       if (precipitationLayer) {
         map.removeLayer(precipitationLayer);
@@ -120,7 +110,7 @@
           fillOpacity: value && value > 0 ? 0.48 : 0,
         });
         rectangle.bindTooltip(
-          `Précipitations 24 h : ${precipitationLabel(value)}<br>Échéance : ${formatWeatherDate(data.valid_time)} UTC`
+          `Précipitations 24 h : ${precipitationLabel(value)}<br>Échéance : ${measureDate(data.valid_time)}`
         );
         rectangle.addTo(precipitationLayer);
       });
@@ -156,9 +146,9 @@
       weatherTimelineRange.disabled = steps.length < 2;
       const selected = steps[selectedWeatherStepIndex];
       if (weatherTimelineProvenance) {
-        weatherTimelineProvenance.textContent = selected?.model
-          ? `${selected.model} · cumul 24 h`
-          : "Cumul 24 h";
+        const provenance = selected?.model ? `${selected.model} · cumul 24 h` : "Cumul 24 h";
+        weatherTimelineProvenance.textContent = selected?.valid_time
+          ? `${provenance} · ${measureDate(selected.valid_time)}` : provenance;
       }
       weatherTimeline.hidden = false;
     }
@@ -298,15 +288,15 @@
         fields.push(["Débit", "discharge"]);
       }
       if (heightTime && dischargeTime && heightTime === dischargeTime) {
-        values.measure_time = formatWeatherDate(heightTime) + " UTC";
+        values.measure_time = measureDate(heightTime);
         fields.push(["Mesure", "measure_time"]);
       } else {
         if (heightTime) {
-          values.height_time = formatWeatherDate(heightTime) + " UTC";
+          values.height_time = measureDate(heightTime);
           fields.push(["Mesure hauteur", "height_time"]);
         }
         if (dischargeTime) {
-          values.discharge_time = formatWeatherDate(dischargeTime) + " UTC";
+          values.discharge_time = measureDate(dischargeTime);
           fields.push(["Mesure débit", "discharge_time"]);
         }
       }
@@ -314,7 +304,7 @@
         const [label, unit] = quantity === "height" ? ["H", "m"] : ["Q", "m³/s"];
         for (const measurement of measurements) {
           const key = quantity + measurement.station_code;
-          values[key] = `${measurement.value} ${unit} · ${formatWeatherDate(measurement.source_time)} UTC`;
+          values[key] = `${measurement.value} ${unit} · ${measureDate(measurement.source_time)}`;
           fields.push([`${label} · ${measurement.station_code}`, key]);
         }
       }
@@ -344,7 +334,7 @@
             const params = new URLSearchParams({station: properties.code_site, kind});
             const data = await read("/api/hydrometrie/series?" + params, signal);
             const points = data.series.flatMap(series => series.points.map(point =>
-              [point.source_time || point.forecast_time || point.time, point.value, series.unit].filter(v => v != null).join(" · ")));
+              [DisplayDate.format(point.source_time || point.forecast_time || point.time, "minutes"), point.value, series.unit].filter(v => v != null).join(" · ")));
             output.textContent = [data.source, ...(points.length ? points : ["Aucune valeur disponible."])].join(" / ");
           } catch (error) {
             if (!signal.aborted) output.textContent = error.message;

@@ -213,7 +213,9 @@ TARGETS = {
     "cheminement_id": "cheminements",
     "vegetation_id": "vegetation",
 }
-PARENTS["desordres"] = {**TARGETS, "digue_id": "digues"}
+PARENTS["desordres"] = {**TARGETS, "digue_id": "digues",
+    "equipement_mesure_id": "equipements_mesure", "ouvrage_hydraulique_id": "ouvrages_hydrauliques",
+    "ouvrage_particulier_id": "ouvrages_particuliers"}
 PARENTS["prestations"] = {**TARGETS, "digue_id": "digues", "cours_eau_id": "cours_eau"}
 PARENTS["observations"] = {
     **TARGETS,
@@ -232,12 +234,6 @@ LINKS = [
         "sites_terrestres",
     ),
 ]
-for table, col in (
-    ("equipements_mesure", "equipement_mesure_id"),
-    ("ouvrages_particuliers", "ouvrage_particulier_id"),
-    ("ouvrages_hydrauliques", "ouvrage_hydraulique_id"),
-):
-    LINKS.append((table + "__desordres", col, table, "desordre_id", "desordres"))
 for col, target in (
     ("cheminement_id", "cheminements"),
     ("autre_ouvrage_hydraulique_id", "ouvrages_hydrauliques"),
@@ -385,11 +381,20 @@ class MapReader:
         )
         return joins + " LEFT JOIN LATERAL (" + " UNION ALL ".join(parts) + ") cible ON true"
 
-    def territorial_match(self, family):
+    def territorial_match(self, family, *, include_parent=False):
         column = FAMILIES[family].geom
         shapes = []
         if column:
             shapes = [f"SELECT t.{column} AS geom"]
+            # Les vues de référence et prestations_carte projettent déjà leur géométrie effective.
+            if include_parent and family in ("troncons", "desordres", *TREE_EQUIPMENT):
+                for fk, parent in PARENTS[family].items():
+                    if parent == "digues":
+                        children = self.children_sql(parent, f"t.{fk}")
+                        parent_shapes = f"SELECT geom FROM ({children}) attached"
+                    else:
+                        parent_shapes = f"SELECT p.{FAMILIES[parent].geom} AS geom FROM {self.source(parent)} p WHERE p.id=t.{fk}"
+                    shapes.append(f"SELECT geom FROM ({parent_shapes}) parent WHERE t.{column} IS NULL AND t.{fk} IS NOT NULL")
         elif family in ("observations", "photos"):
             join = self.observation_location(family)
             # Une ligne de départ permet de conserver les références corrélées au sujet.
@@ -405,7 +410,7 @@ class MapReader:
             + ") geo WHERE ST_Intersects(c.geom,geo.geom)))"
         )
 
-    def filters(self, family, bbox, communes, archives):
+    def filters(self, family, bbox, communes, archives, *, include_parent=False):
         spec = FAMILIES[family]
         predicates, args = [], {}
         if family == "desordres" and not archives:
@@ -418,7 +423,7 @@ class MapReader:
         if communes:
             if len(communes) > 100:
                 fail(422, "Trop de communes.")
-            predicates.append(self.territorial_match(family))
+            predicates.append(self.territorial_match(family, include_parent=include_parent))
             args["communes"] = communes
         return predicates, args
 
@@ -607,7 +612,7 @@ class MapReader:
         args = {"q": q, "limit": limit + 1, "offset": offset}
         for family in families:
             spec = FAMILIES[family]
-            where, params = self.filters(family, None, communes, archives)
+            where, params = self.filters(family, None, communes, archives, include_parent=True)
             args.update(params)
             terms = [f"strpos(lower(coalesce(t.{spec.label},'')),lower(%(q)s))>0", "t.id::text=%(q)s"]
             if family == "communes":

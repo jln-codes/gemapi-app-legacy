@@ -304,9 +304,9 @@ def _connection(config, *, read_only, prepare):
         connection.close()
 
 
-# Empreinte des relations et colonnes v0.7.0 issue de l'installation témoin.
+# Empreinte des relations et colonnes v0.8.0 issue de l'installation témoin.
 # Les OID de types dépendent de chaque installation de PostGIS.
-MODEL_SIGNATURE = "eddb066936c92588204a4a9c70ed47e4"
+MODEL_SIGNATURE = "fff6c401836e780317698e20a1c159cf"
 # Le digest historique encode les typmods de la livraison CC50. Normaliser uniquement
 # leur SRID après le contrôle de cohérence, en conservant le type et les dimensions.
 MODEL_STRUCTURE = """
@@ -352,7 +352,7 @@ def prepare_model(cursor, schema):
     cursor.execute(MODEL_STRUCTURE, (schema,))
     fingerprint, readable = cursor.fetchone()
     if fingerprint != MODEL_SIGNATURE:
-        raise WebDatabaseSchemaError("Structure du modèle incompatible avec la v0.7.0.")
+        raise WebDatabaseSchemaError("Structure du modèle incompatible avec la v0.8.0.")
     if not readable:
         raise WebDatabaseSchemaError("Droit de consultation du modèle incomplet.")
 
@@ -435,6 +435,6 @@ def get_sql_connection() -> Iterator[Any]:
 if __name__ == "__main__":
     try:
         with open_read_connection():
-            print("Modèle v0.7.0 et droits de lecture disponibles.")
+            print("Modèle v0.8.0 et droits de lecture disponibles.")
     except (WebDatabaseConfigurationError, WebDatabaseError, WebDatabaseSchemaError) as error:
         raise SystemExit(str(error)) from None

@@ -1,7 +1,10 @@
+const {closeTestSession} = require("./fixtures/close-test-session");
+const {expectLoginOnly} = require("./fixtures/session-login");
 const { test, expect } = require("@playwright/test");
 const path = require("node:path");
 test.skip(!process.env.GEMAPI_TEST_PASSWORD, "Session PostgreSQL jetable requise");
 test.use({ trace: "off" });
+test.afterEach(closeTestSession);
 test.beforeEach(async ({ context, baseURL }) => {
   await context.route("**/*", (route) =>
     new URL(route.request().url()).origin === new URL(baseURL).origin ? route.continue() : route.abort(),
@@ -86,16 +89,15 @@ for (const [view, width, height] of [
           q === "(display-mode: standalone)" ? { matches: true, addEventListener() {} } : match(q);
       });
     await page.goto("/" + view);
-    await expect(page.getByRole("button", {name:"Connexion",exact:true})).toBeVisible();
+    await expectLoginOnly(page);
     const priv = page.locator(view === "carte" ? "#toggle-map-search" : "#show-statistics");
     await expect(priv).toBeDisabled();
     await capture(page, name + "-public");
-    const original = await layout(page);
     await login(page);
     if (view === "base") await page.goto("/base");
     await expect(priv).toBeEnabled({ timeout: 25000 });
-    await expect(page.getByRole("button", {name:"Déconnexion",exact:true})).toBeVisible();
-    expect(await layout(page)).toEqual(original);
+    await expect(page.getByRole("button", {name:/Se déconnecter$/})).toBeVisible();
+    const original = await layout(page);
     await capture(page, name + "-connecte");
     await menu(page, "#toggle-tools-menu", "#tools-menu-list", name + "-outils");
     await page.locator("#open-interface-settings").click();
@@ -120,10 +122,9 @@ for (const [view, width, height] of [
       await expect(page.locator("#field-lock")).toBeVisible();
       await page.locator("#close-offline-consultation-modal").click();
     }
-    await page.getByRole("button", {name:"Déconnexion",exact:true}).click();
+    await page.getByRole("button", {name:/Se déconnecter$/}).click();
     await expect(priv).toBeDisabled();
-    await expect(page.getByRole("button", {name:"Connexion",exact:true})).toBeVisible();
-    expect(await layout(page)).toEqual(original);
+    await expectLoginOnly(page);
     await capture(page, name + "-deconnecte");
     let baseTab;
     if (view === "carte" && width === 1280) {
@@ -131,16 +132,15 @@ for (const [view, width, height] of [
       await baseTab.goto("/base");
     }
     await context.setOffline(true);
-    await expect(page.getByRole("button", {name:"Connexion",exact:true})).toBeDisabled();
-    expect(await layout(page)).toEqual(original);
+    await expectLoginOnly(page);
     await capture(page, name + "-hors-ligne");
     if (view === "carte") {
-      await page.locator("#toggle-tools-menu").click();
-      await page.getByRole("menuitem", { name: "Dossier terrain…" }).click();
+      await page.getByRole("button",{name:"Ouvrir le dossier terrain local"}).click();
+      await expect(page.locator("[data-session-icon=database-off]")).toBeVisible();
       await expect(page.locator("#field-code")).toBeVisible();
       await capture(page, name + "-dossier-verrouille");
       if (baseTab) {
-        await expect(baseTab.getByRole("button", {name:"Connexion",exact:true})).toBeDisabled();
+        await expectLoginOnly(baseTab);
         await expect(baseTab.locator("#app-workspace")).toBeHidden();
         await capture(baseTab, "apres-base-dossier-carte-verrouille");
       }
@@ -165,7 +165,7 @@ test("expiration PostgreSQL et en-tête", async ({ page, context }) => {
   const base = await context.newPage();
   await base.goto("/base");
   await expect(base.locator("#show-statistics")).toBeEnabled({ timeout: 25000 });
-  const snapshots = await Promise.all([layout(page), layout(base)]);
+
   await expect
     .poll(async () => (await context.request.get("/api/auth/me")).status(), {
       timeout: 120000,
@@ -175,12 +175,53 @@ test("expiration PostgreSQL et en-tête", async ({ page, context }) => {
   for (const [i, tab] of [page, base].entries()) {
     await tab.bringToFront();
     await tab.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
-    await expect(tab.getByRole("button", {name:"Connexion",exact:true})).toBeVisible();
+    await expectLoginOnly(tab);
     await expect(tab.locator(i ? "#show-statistics" : "#toggle-map-search")).toBeDisabled();
-    expect(await layout(tab)).toEqual(snapshots[i]);
     const view = i ? "base" : "carte";
     await capture(tab, "expiration-" + view);
     await tab.setViewportSize(i ? { width: 768, height: 1024 } : { width: 390, height: 844 });
     await capture(tab, "expiration-" + view + "-portrait");
   }
+});
+
+test("une vérification obsolète ne rouvre pas la session après déconnexion", async ({page}) => {
+  await login(page);
+  let release, received;
+  const delayed = new Promise(resolve => { release = resolve; });
+  const captured = new Promise(resolve => { received = resolve; });
+  await page.route("**/api/auth/me", async route => {
+    const response = await route.fetch();
+    received(response.status());
+    await delayed;
+    await route.fulfill({response});
+  }, {times:1});
+  await page.evaluate(() => dispatchEvent(new Event("pageshow")));
+  expect(await captured).toBe(200);
+  const lateResponse = page.waitForResponse(r => new URL(r.url()).pathname === "/api/auth/me" && r.status() === 200);
+  try {
+    await page.locator("#session-account").click();
+    await expectLoginOnly(page);
+  } finally { release(); }
+  await (await lateResponse).finished();
+  expect((await page.request.get("/api/auth/me")).status()).toBe(401);
+  await expectLoginOnly(page);
+});
+
+test("serveur indisponible en session terrain puis retour de PostgreSQL", async ({page}) => {
+  await login(page);
+  const account = page.locator("#session-account");
+  await expect(account.locator('[data-session-icon="database"]')).toBeVisible();
+  expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+  await page.route("**/api/auth/me", route => route.fulfill({status:503}));
+  await page.evaluate(() => dispatchEvent(new Event("pageshow")));
+  await expect(account).toHaveAttribute("title", "Se connecter");
+  await expect(account.locator('[data-session-icon="database-off"]')).toBeVisible();
+  await account.click();
+  await expectLoginOnly(page);
+  await page.unroute("**/api/auth/me");
+  await expect(account).toHaveAttribute("title", "Se déconnecter", {timeout:15000});
+  await expect(account.locator('[data-session-icon="database"]')).toBeVisible();
+  await expect(page.locator("#session-login")).toBeHidden();
+  await account.click();
+  await expectLoginOnly(page);
 });

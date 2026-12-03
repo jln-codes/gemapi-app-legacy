@@ -30,9 +30,9 @@ test("démo distribuée, Carte, fond, JPEG protégé et Base", async ({page, con
   await page.locator("#close-lightbox").click();
   await page.goto("/base");
   await expect(page.locator("#family-statistics section")).toHaveCount(8);
-  await page.getByRole("button", {name: "Déconnexion", exact: true}).click();
+  await page.getByRole("button", {name:/Se déconnecter$/}).click();
   if (baseURL === "https://gemapi.dev") {
-    await expect(page.getByRole("button", {name: "Connexion", exact: true})).toBeVisible();
+    await expect(page.getByRole("heading", {name:"Connexion"})).toBeVisible();
     await context.setOffline(true);
     const shell = await page.goto("/carte");
     expect(shell.fromServiceWorker() && shell.ok()).toBe(true);
@@ -40,7 +40,7 @@ test("démo distribuée, Carte, fond, JPEG protégé et Base", async ({page, con
       const response = await fetch(document.querySelector('link[rel="manifest"]').href);
       return response.json();
     });
-    expect(manifest).toMatchObject({name:"gemapi.dev", display:"standalone", scope:"/"});
+    expect(manifest).toMatchObject({name:"gemapi.app", short_name:"gemapi.app", display:"standalone", scope:"/"});
     expect(manifest.icons.some(icon => icon.sizes === "512x512")).toBe(true);
   }
 });

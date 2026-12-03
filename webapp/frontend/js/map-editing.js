@@ -44,30 +44,24 @@
       );
       const fields = { identification: [], characteristics: [], attachments: [] };
       const initial = new Map(),
-        attachments = {},
         linkChanges = [],
         files = {};
       let editedGeometry,
         vertexLayer = null,
         axis;
+      const parent = api.parentSelector(inputs);
       for (const field of inputs) {
         const section = field.reference
           ? "attachments"
           : ["nom", "intitule", "designation", "libelle"].includes(field.name)
             ? "identification"
             : "characteristics";
-        fields[section].push(api.descriptor(field, state?.champs[field.name]));
-      }
-      for (const name of ["equipements_mesure", "ouvrages_particuliers", "ouvrages_hydrauliques"]) {
-        if (key === "desordres")
-          fields.attachments.push({
-            name: "liens_" + name,
-            label: "Associations · " + EntityFormView.familyLabel(name),
-            kind: "select",
-            multiple: true,
-            size: 3,
-            options: (state?.associations[name] || []).map((v) => [v, v]),
-          });
+        const definition = api.descriptor(field, state?.champs[field.name]);
+        if (field.parent_unique) {
+          if (!fields[section].includes(parent.field)) fields[section].push(parent.field);
+          definition.label = "Objet patrimonial";
+        }
+        fields[section].push(definition);
       }
       for (const slot of key === "photos"
         ? ["original"]
@@ -137,17 +131,6 @@
           );
         }
       }
-      for (const [name, input] of view.controls) {
-        if (!name.startsWith("liens_")) continue;
-        const family = name.slice(6);
-        for (const o of input.options) o.selected = true;
-        const url = "/api/edition/desordres/options/liens_" + family;
-        api.attachOptions(input, url, live, (msg) => view.setStatus(msg, true));
-        input.onchange = () => {
-          attachments[family] = RelationSelector.values(input);
-          changed();
-        };
-      }
       view.form.addEventListener("input", changed);
       view.form.addEventListener("change", changed);
       const river = view.controls.get("riviere_id") || view.controls.get("cours_eau_id");
@@ -156,7 +139,9 @@
           signature = null;
           preview?.remove();
         };
-        view.extensions.append(
+        const riverHost = parent ? river.closest("label") : view.extensions;
+        view.controls.get("famille_patrimoniale")?.addEventListener("change", river.onchange);
+        riverHost.append(
           api.button("Prévisualiser le cours d’eau", async () => {
             try {
               const selected = river.value;
@@ -484,7 +469,6 @@
           signature,
           axis,
           editedGeometry,
-          attachments: { ...attachments },
           links: [...linkChanges],
           geometry: draft?.capture(),
           gps: gps?.getState(),
@@ -519,7 +503,6 @@
         axis = held.axis;
         editedGeometry = held.editedGeometry;
         signature = held.signature;
-        Object.assign(attachments, held.attachments);
         linkChanges.push(...held.links);
         editor.dirty = true;
         editor.uncertain = held.uncertain;
@@ -531,6 +514,7 @@
         );
         api.forget(owner, "carte", held);
       }
+      parent?.bind(view.controls, held && Object.hasOwn(held.values, parent.field.name));
       async function save(event) {
         event.preventDefault();
         if (!live() || editor.pending || editor.uncertain || !view.form.reportValidity()) return;
@@ -563,14 +547,12 @@
               delete changes[f.name];
             }
           } else if (signature) extras.signature = signature;
-          if (Object.keys(attachments).length) extras.associations = attachments;
           editor.pending = true;
           view.sync({ pending: true });
-          if (!state || Object.keys(changes).length || extras.associations || extras.liens) {
+          if (!state || Object.keys(changes).length || extras.liens) {
             state = await api.mutation(key, state, changes, extras);
             if (!live()) return;
             for (const f of inputs) initial.set(f.name, view.controls.get(f.name).value);
-            for (const family of Object.keys(attachments)) delete attachments[family];
             linkChanges.length = 0;
             axis = undefined;
             editedGeometry = undefined;

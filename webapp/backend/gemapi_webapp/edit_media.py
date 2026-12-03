@@ -1,4 +1,4 @@
-"""Publication privée des originaux v0.7.0, lisibles avec les chemins relatifs du QGZ."""
+"""Publication privée des originaux v0.8.0, lisibles avec les chemins relatifs du QGZ."""
 
 import hashlib
 import os

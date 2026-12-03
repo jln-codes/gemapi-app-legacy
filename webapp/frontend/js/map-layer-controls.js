@@ -110,8 +110,12 @@
     const items = disorderUrgencyLegendItems(urgencyStyle);
     panel.replaceChildren();
     items.forEach((item) => {
-      const row = rootElement.createElement("div");
+      const row = rootElement.createElement("label");
       row.className = "legend-disorder-urgency-row";
+      const choice = rootElement.createElement("input");
+      choice.type = "checkbox";
+      choice.checked = true;
+      choice.dataset.urgency = item.id ?? "sans-observation";
       const swatch = rootElement.createElement("i");
       swatch.className = "legend-disorder-urgency-swatch";
       swatch.setAttribute("aria-hidden", "true");
@@ -120,7 +124,7 @@
       const label = rootElement.createElement("span");
       label.className = "legend-disorder-urgency-label";
       label.textContent = item.label;
-      row.append(swatch, label);
+      row.append(choice, swatch, label);
       panel.append(row);
     });
     const disclosure = createDisclosure({

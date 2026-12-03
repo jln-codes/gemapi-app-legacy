@@ -13,6 +13,7 @@
   if (!mapElement) return;
 
   const map = L.map(mapElement, { editable: true });
+  map.zoomControl.setPosition("topright");
   const incomingPosition = EntityNavigation.positionFromSearch(location.search);
   const center = incomingPosition ? [incomingPosition.lat, incomingPosition.lon] : [46.8, 2.5];
   map.setView(center, incomingPosition?.zoom ?? 6, {animate:false});
@@ -120,7 +121,7 @@
         },
       }));
       applyPositionSettings();
-      message.textContent = "Paramètres enregistrés sur cet appareil.";
+      form.closest("dialog").close();
     } catch { message.textContent = "Enregistrement local impossible."; }
   });
   form.querySelector("#reset-pwa-settings").addEventListener("click", () => {

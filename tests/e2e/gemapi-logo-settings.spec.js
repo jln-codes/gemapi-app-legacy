@@ -1,3 +1,4 @@
+const {expectLoginOnly, enterSession} = require("./fixtures/session-login");
 const {test, expect} = require("@playwright/test");
 const path = require("node:path");
 const {closeTestSession} = require("./fixtures/close-test-session");
@@ -28,14 +29,16 @@ async function header(page) {
         const b=rect(s); return [b.x,b.y,b.width,b.height];
       }), width:document.documentElement.clientWidth, pageWidth:document.documentElement.scrollWidth};
   });
-  expect(metrics.frame[1] - metrics.frame[0]).toBe(metrics.height);
+  if (metrics.logo[0]) {
+    expect(metrics.frame[1] - metrics.frame[0]).toBe(metrics.height);
+    for (const edges of metrics.textButtons) expect(edges).toEqual(metrics.frame);
+    for (let i=0;i<2;i++) expect(Math.abs(metrics.frame[i] - metrics.ink[i])).toBeLessThan(.02);
+    expect(metrics.logo[0]/metrics.logo[1]).toBeCloseTo(3,2);
+    expect(Math.abs(metrics.logoTop-metrics.gearTop)).toBeLessThan(1);
+  }
   expect(metrics.textButtons.length).toBeGreaterThan(0);
-  for (const edges of metrics.textButtons) expect(edges).toEqual(metrics.frame);
-  for (let i=0;i<2;i++) expect(Math.abs(metrics.frame[i] - metrics.ink[i])).toBeLessThan(.02);
-  expect(metrics.logo[0]/metrics.logo[1]).toBeCloseTo(3,2);
-  expect(Math.abs(metrics.logoTop-metrics.gearTop)).toBeLessThan(1);
   for (const [,y,w,h] of metrics.actions) {
-    expect(y).toBe(metrics.gearTop); expect(w).toBe(metrics.height); expect(h).toBe(metrics.height);
+    expect(y).toBe(metrics.gearTop); expect(w).toBe(await page.evaluate(() => matchMedia("(pointer:coarse)").matches ? 44 : 36)); expect(h).toBe(metrics.height);
   }
   expect(metrics.actions[0][0]).toBeLessThan(metrics.actions[1][0]);
   expect(metrics.actions[1][0]).toBeLessThan(metrics.actions[2][0]);
@@ -61,6 +64,8 @@ test("logo, alignement, modales et persistance entre Carte et Base", async ({pag
   }
   finally { release(); }
   await page.waitForLoadState("load");
+  await expectLoginOnly(page);
+  await enterSession(page);
   await expect(gear).toBeEnabled();
   const actions=await header(page);
   await expect(brand).toHaveAttribute("title","Ouvrir Base de données");
@@ -68,13 +73,12 @@ test("logo, alignement, modales et persistance entre Carte et Base", async ({pag
   await gear.click();
   const dialog=page.getByRole("dialog",{name:"Paramètres de Carte"});
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator("#url-content-mode")).toBeDisabled();
-  await dialog.locator("#pwa-distance-meters").fill("12.5");
-  await dialog.getByRole("button",{name:"Enregistrer"}).click();
-  await expect(dialog.locator("#pwa-settings-message")).toContainText("enregistrés");
+  await expect(dialog.locator("#url-content-mode")).toBeEnabled();
+  await expect(dialog.locator("#map-settings-host")).toBeHidden();
   await dialog.locator("#open-interface-in-new-tab").uncheck();
   await capture(page,"parametres-carte-desktop");
-  await dialog.getByRole("button",{name:"Fermer les paramètres"}).click();
+  await dialog.getByRole("button",{name:"Enregistrer"}).click();
+  await expect(dialog).toBeHidden();
   await expect(gear).toBeFocused();
   await brand.click();
   await expect(page).toHaveURL(/\/base$/);
@@ -87,9 +91,7 @@ test("logo, alignement, modales et persistance entre Carte et Base", async ({pag
   await capture(page,"parametres-base-desktop");
   await page.keyboard.press("Escape");await expect(gear).toBeFocused();
   await brand.click(); await gear.click();
-  await expect(dialog.locator("#pwa-distance-meters")).toHaveValue("12.5");
-  await dialog.getByRole("button",{name:"Réinitialiser"}).click();
-  await expect(dialog.locator("#pwa-distance-meters")).toHaveValue("5");
+  await expect(dialog.locator("#open-interface-in-new-tab")).not.toBeChecked();
   await page.keyboard.press("Escape");
   await page.setViewportSize({width:699,height:744});
   await header(page);
@@ -99,7 +101,7 @@ test("logo, alignement, modales et persistance entre Carte et Base", async ({pag
   await expect(brand).toHaveAttribute("href","/base");
 });
 
-test("PWA terrain, préférences GPS et Waze, logo visible et inactif", async ({page,context}) => {
+test("PWA terrain, préférences GPS et Waze, cartouche masqué", async ({page,context}) => {
   await page.setViewportSize({width:390,height:844});
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({latitude:45.6,longitude:4.7,accuracy:8});
@@ -112,10 +114,10 @@ test("PWA terrain, préférences GPS et Waze, logo visible et inactif", async ({
     };
   });
   await page.goto("/base");await expect(page).toHaveURL(/\/carte$/);
+  await enterSession(page);
   await header(page);
   const brand=page.locator(".app-brand");
-  await expect(brand).toBeVisible();await expect(brand).toHaveAttribute("aria-disabled","true");
-  await brand.click({force:true});expect(context.pages()).toHaveLength(1);
+  await expect(brand).toBeHidden();
   await expect(page).toHaveURL(/\/carte$/);
   const gear=page.locator("#open-interface-settings");
   await gear.click();
@@ -123,9 +125,9 @@ test("PWA terrain, préférences GPS et Waze, logo visible et inactif", async ({
   await expect(dialog.locator("#open-interface-in-new-tab")).toBeHidden();
   await dialog.locator("#pwa-show-waze-button").uncheck();
   await dialog.locator("#pwa-show-user-position").check();
-  await dialog.getByRole("button",{name:"Enregistrer"}).click();
   await capture(page,"parametres-carte-pwa");
-  await page.keyboard.press("Escape");
+  await dialog.getByRole("button",{name:"Enregistrer"}).click();
+  await expect(dialog).toBeHidden();
   await expect(page.locator("#open-directions")).toBeHidden();
   await expect(page.locator(".user-position-marker")).toBeVisible();
   await gear.click();await dialog.getByRole("button",{name:"Réinitialiser"}).click();
@@ -141,7 +143,9 @@ test("PWA terrain, préférences GPS et Waze, logo visible et inactif", async ({
   await gear.click();
   await dialog.locator("#pwa-show-user-position").check();
   await dialog.getByRole("button",{name:"Enregistrer"}).click();
-  await expect(dialog.locator("#pwa-settings-message")).toContainText("refusé");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("#user-position-status")).toContainText("refusé");
+  await gear.click();
   await expect(dialog.locator("#pwa-show-user-position")).not.toBeChecked();
   expect(await page.evaluate(() => PwaMapSettings.loadSettings().showUserPosition)).toBe(false);
 });
@@ -166,4 +170,67 @@ test("le logo respecte les modifications de Carte non enregistrées",async ({pag
   await Promise.all([decision,page.locator(".app-brand").click({noWaitAfter:true})]);
   await expect(field).toHaveValue("Saisie à conserver");
   expect(new URL(page.url()).pathname).toBe("/carte");
+  const account = page.locator("#session-account");
+  let logouts = 0;
+  page.on("request", r => { if (new URL(r.url()).pathname === "/api/auth/logout") logouts++; });
+  page.once("dialog", dialog => dialog.dismiss());
+  await account.click();
+  await expect(field).toHaveValue("Saisie à conserver");
+  expect(logouts).toBe(0);
+  page.once("dialog", dialog => dialog.accept());
+  await account.click();
+  await expectLoginOnly(page);
+  expect(logouts).toBe(1);
+});
+
+for (const viewport of [{width:390,height:844}, {width:844,height:390}]) {
+  test.describe("Réglages tactiles à "+viewport.width+" px", () => {
+    test.use({viewport, hasTouch:true});
+    test("commandes du bandeau et validation du formulaire GPS", async ({page}) => {
+      await page.addInitScript(() => Object.defineProperty(navigator,"standalone",{value:true}));
+      await page.goto("/carte");
+      await enterSession(page,"gestion");
+      for (const id of ["toggle-create-menu","toggle-tools-menu","toggle-ai"]) {
+        const command = page.locator("#"+id);
+        await command.tap();
+        await expect(command).toHaveAttribute("aria-expanded","true");
+        await command.tap();
+        await expect(command).toHaveAttribute("aria-expanded","false");
+      }
+      const gear = page.locator("#open-interface-settings"), dialog = page.locator("#interface-settings");
+      await gear.tap();
+      await expect(dialog.locator(".interface-preferences")).toBeHidden();
+      await expect(dialog.locator("input:visible")).toHaveCount(6);
+      const numbers = dialog.locator('input[type="number"]');
+      const boxes = await numbers.evaluateAll(inputs => inputs.map(input => {
+        const field = input.getBoundingClientRect(), label = input.labels[0].getBoundingClientRect();
+        return [field.right, field.width, Math.abs(field.top + field.height/2 - label.top - label.height/2)];
+      }));
+      for (const [right,width,delta] of boxes) {
+        expect(right).toBe(boxes[0][0]); expect(width).toBe(boxes[0][1]); expect(delta).toBeLessThan(1);
+      }
+      await numbers.first().tap(); await numbers.first().fill("1");
+      const save = dialog.getByRole("button",{name:"Enregistrer"});
+      await save.tap();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator("#pwa-settings-message")).toContainText("hors limites");
+      await numbers.first().fill("12.5");
+      await save.tap(); await expect(dialog).toBeHidden();
+      await gear.tap(); await expect(numbers.first()).toHaveValue("12.5");
+      await capture(page,"parametres-tactiles-"+viewport.width);
+    });
+  });
+}
+test("Carte desktop en paysage de faible hauteur", async ({page}) => {
+  await page.setViewportSize({width:1100,height:480});
+  await page.goto("/carte");
+  await enterSession(page,"gestion");
+  await expect(page.locator(".app-brand")).toBeVisible();
+  await capture(page,"carte-desktop-bas");
+  await page.locator("#open-interface-settings").click();
+  const dialog = page.locator("#interface-settings");
+  await expect(dialog.locator("input:visible,select:visible")).toHaveCount(3);
+  await capture(page,"parametres-desktop-bas");
+  await dialog.getByRole("button",{name:"Enregistrer"}).click();
+  await expect(dialog).toBeHidden();
 });

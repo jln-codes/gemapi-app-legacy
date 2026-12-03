@@ -199,7 +199,7 @@ def main():
         else:
             raise RuntimeError("PostgreSQL de test n'est pas prêt")
         sql(container, "CREATE EXTENSION IF NOT EXISTS postgis;")
-        sql(container, (ROOT / "model" / "schema_v0.7.0.sql").read_text(encoding="utf-8"))
+        sql(container, (ROOT / "model" / "schema_v0.8.0.sql").read_text(encoding="utf-8"))
         check_ah_relations(container)
         check_site_relations(container)
         columns = sql(container, "SELECT count(*) FROM information_schema.columns "

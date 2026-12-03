@@ -31,14 +31,19 @@
     ? require("./entity-form-session.js") : root.EntityFormSession;
   const geometryDraft = typeof module === "object" && module.exports
     ? require("./entity-geometry-draft.js") : root.EntityGeometryDraft;
+  const displayDate = typeof module === "object" && module.exports
+    ? require("./display-date.js") : root.DisplayDate;
+  const formView = typeof module === "object" && module.exports
+    ? require("./entity-form-view.js") : root.EntityFormView;
   const dataEntityDetail = factory(dependency, concurrency, observationForm, mobilierForm,
     ouvrageForm, cheminementForm, vegetationForm, amenagementForm, zoneForm, prestationForm,
-    relationSelector, disorderRelatedObjects, litForm, formSession, tronconForm, geometryDraft);
+    relationSelector, disorderRelatedObjects, litForm, formSession, tronconForm, geometryDraft, displayDate, formView);
   if (typeof module === "object" && module.exports) module.exports = dataEntityDetail;
   root.DataEntityDetail = dataEntityDetail;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (referenceData, Concurrency,
     ObservationForm, MobilierForm, OuvrageForm, CheminementForm, VegetationForm,
-    AmenagementForm, ZoneForm, PrestationForm, RelationSelector, DisorderRelatedObjects, LitForm, FormSession, TronconForm, GeometryDraft) {
+    AmenagementForm, ZoneForm, PrestationForm, RelationSelector, DisorderRelatedObjects, LitForm, FormSession,
+    TronconForm, GeometryDraft, DisplayDate, EntityFormView) {
   "use strict";
 
   function pilotConfig(classId, formAdapter = MobilierForm) {
@@ -566,6 +571,7 @@
 
     function fieldDisplay(field, values) {
       const [key, _label, kind, _editable, _catalog, labelKey] = field;
+      if (EntityFormView.validationLabel(key, current.entityClass)) return EntityFormView.validationValue(values[key]);
       if (kind === "select") return text(values[labelKey]);
       if (kind === "checkbox") return values[key] ? "Oui" : "Non";
       if (kind === "tristate") {
@@ -576,6 +582,7 @@
       if (kind === "relations" || kind === "objects") return text(values[`${key}_labels`]);
       if (kind === "unified_troncons") return formatUnifiedTroncons(values[key]).join(", ") || "aucun";
       if (kind === "subobjects") return formatSubobjects(values, key);
+      if (kind === "date" || DisplayDate.isField(key)) return text(DisplayDate.format(values[key]));
       return text(values[key]);
     }
 
@@ -730,9 +737,17 @@
         [config.pilotProfile ? "Rattachement et localisation" : "Rattachement patrimonial",
           detailFields.filter((field) => !field[3])],
       ];
-      groups.filter(([_heading, fields]) => fields.length).forEach(([heading, group, key]) => {
+      const validationLabel = field => EntityFormView.validationLabel(field[0], current.entityClass);
+      const validationFields = groups.flatMap(([, fields]) => fields.filter(validationLabel));
+      if (current.entityClass === "observations" && Object.hasOwn(current.values, "valid")) {
+        validationFields.push(["valid", "Validée", "tristate"]);
+      }
+      const readGroups = groups.map(([heading, fields, key]) => [heading, fields.filter(field => !validationLabel(field)), key]);
+      readGroups.push(["Informations techniques", validationFields, "technical"]);
+      readGroups.filter(([_heading, fields]) => fields.length).forEach(([heading, group, key]) => {
         const container = key === "diagnostics" ? documentTarget.createElement("details") : section(heading);
-        if (key) container.dataset.tronconSection = key;
+        if (key === "technical") container.dataset.section = key;
+        else if (key) container.dataset.tronconSection = key;
         if (key === "diagnostics") {
           container.className = "troncon-diagnostics";
           const summary = documentTarget.createElement("summary"); summary.textContent = heading; container.append(summary);
@@ -750,7 +765,7 @@
           const row = documentTarget.createElement("div");
           const term = documentTarget.createElement("dt");
           const value = documentTarget.createElement("dd");
-          term.textContent = field[1];
+          term.textContent = validationLabel(field) || field[1];
           value.textContent = fieldDisplay(field, current.values);
           row.append(term, value);
           fields.append(row);

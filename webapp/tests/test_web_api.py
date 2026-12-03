@@ -538,7 +538,7 @@ class AiProviderTest(unittest.TestCase):
 @unittest.skipIf(app is None, "FastAPI indisponible dans l’environnement de test")
 class WebApplicationTest(unittest.TestCase):
     def test_application_metadata_uses_gemapi_identity(self):
-        self.assertEqual(app.title, "gemapi.dev")
+        self.assertEqual(app.title, "gemapi.app")
         self.assertNotIn("SIRS", app.title)
 
     def test_application_exposes_expected_routes(self):
@@ -1687,7 +1687,8 @@ process.stdout.write(JSON.stringify({
         source = (FRONTEND_DIRECTORY / "js" / "sql-tool.js").read_text(
             encoding="utf-8"
         )
-        program = r'''
+        date_module = FRONTEND_DIRECTORY / "js" / "display-date.js"
+        program = f'const DisplayDate = require({json.dumps(str(date_module))});\n' + r'''
 class FakeElement {
   constructor(tagName = "div") {
     this.tagName = tagName;
@@ -1728,6 +1729,7 @@ global.document = {
 };
 ''' + source + r'''
 (async () => {
+  process.env.TZ = "Europe/Paris";
   let queryFetchCalls = 0;
   global.fetch = async (url) => {
     if (url === "/api/sql/presets") {
@@ -1793,8 +1795,8 @@ global.document = {
   };
 
   renderSqlResult({
-    columns: ["libellé", "valeur"],
-    rows: [["été; \"chaud\"\nligne 2", null]],
+    columns: ["libellé", "valeur", "date", "horodatage"],
+    rows: [["été; \"chaud\"\nligne 2", null, "2024-12-31", "2024-12-31T23:59:58.123456+00:00"]],
     rowCount: 1,
     durationMs: 1,
     truncated: false,
@@ -1813,6 +1815,7 @@ global.document = {
     revokedUrl,
     filename: sqlExportFilename(new Date(2026, 8, 6, 12, 34, 56)),
   };
+  const displayDates = table.tbody.children[0].children.slice(2).map(cell => cell.textContent);
   const protectedCsvCells = [
     "=1+1", "+1+1", "-1+1", "@SUM(A1:A2)", "   =1+1",
     "texte normal", "", null, "Été", 'lieu; "dit"\nligne 2', 42, -7,
@@ -1851,7 +1854,7 @@ global.document = {
     ariaBusy: sqlQueryForm.attributes["aria-busy"],
   };
   process.stdout.write(JSON.stringify({
-    preset, pending, success, csv, protectedCsvCells,
+    preset, pending, success, csv, displayDates, protectedCsvCells,
     presetFailure, submitCalls, prevented, failure
   }));
 })();
@@ -1879,10 +1882,11 @@ global.document = {
         self.assertEqual(result["success"]["cellChildren"], 0)
         self.assertFalse(result["success"]["buttonDisabled"])
         self.assertFalse(result["success"]["exportDisabled"])
+        self.assertEqual(result["displayDates"], ["31/12/2024", "01/01/2025 à 00:59:58"])
         self.assertEqual(
             result["csv"]["content"],
-            '"libellé";"valeur"\r\n'
-            '"été; ""chaud""\nligne 2";""\r\n',
+            '"libellé";"valeur";"date";"horodatage"\r\n'
+            '"été; ""chaud""\nligne 2";"";"2024-12-31";"2024-12-31T23:59:58.123456+00:00"\r\n',
         )
         self.assertEqual(result["csv"]["bom"], [0xEF, 0xBB, 0xBF])
         self.assertEqual(result["csv"]["revokedUrl"], "blob:csv")

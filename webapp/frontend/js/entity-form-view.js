@@ -5,10 +5,10 @@
   else root.EntityFormView = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
-  const SECTIONS = Object.freeze(["identification", "classification", "characteristics", "attachments", "geometry", "historical", "actions"]);
+  const SECTIONS = Object.freeze(["identification", "classification", "characteristics", "attachments", "geometry", "historical", "technical", "actions"]);
   const LABELS = Object.freeze({ identification: "Identification", classification: "Classification",
     characteristics: "Caractéristiques", attachments: "Rattachements", geometry: "Géométrie",
-    historical: "Informations historiques complémentaires", actions: "Actions" });
+    historical: "Informations historiques complémentaires", technical: "Informations techniques", actions: "Actions" });
   const FAMILIES = Object.freeze({
     communes: ["Commune", "Nouvelle"], cours_eau: ["Cours d’eau", "Nouveau"],
     ah: ["Aménagement hydraulique", "Nouvel"], ah_stockage: ["Zone de stockage", "Nouvelle"],
@@ -568,6 +568,11 @@
       block.append(node("p", "help", "Ces valeurs renseignées sont conservées ; elles complètent les champs habituellement proposés pour ce sous-type."));
       appendFields(block, descriptor.fields.historical); fieldset.append(block);
     }
+    if (descriptor.fields.technical?.length) {
+      const block = section("technical");
+      appendFields(block, descriptor.fields.technical);
+      fieldset.append(block);
+    }
     const actions = section("actions"); actions.classList.add("entity-form__actions");
     const cancel = button("cancel", "Fermer", onCancel);
     const save = button("save", "Enregistrer"); save.type = "submit";
@@ -728,5 +733,8 @@
       status, error, save, cancel, close, observations, observationList, createObservation,
       generalTab, observationsTab, representsRelation };
   }
-  return { create, validate, fromFields, geometryStatus, setMetreDistance, SECTIONS, familyLabel: family => FAMILIES[family]?.[0] };
+  const validationLabel = (name, family) => name === "valid" || name === "valide"
+    ? (["observations", "photos"].includes(family) ? "Validée" : "Validé") : null;
+  const validationValue = value => value == null ? "Non renseigné" : value ? "Oui" : "Non";
+  return { create, validate, fromFields, validationLabel, validationValue, geometryStatus, setMetreDistance, SECTIONS, familyLabel: family => FAMILIES[family]?.[0] };
 });

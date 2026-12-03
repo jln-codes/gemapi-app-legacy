@@ -181,8 +181,10 @@
                 value = document.createElement("dd");
               heading.textContent =
                 data.forms[op.family].champs.find((field) => field.name === key)?.label || key;
+              const describe = raw => DisplayDate.isField(key)
+                ? (DisplayDate.format(raw) ?? "—") : JSON.stringify(raw);
               value.textContent =
-                "Terrain · " + JSON.stringify(local) + " / Serveur · " + JSON.stringify(current.champs[key]);
+                "Terrain · " + describe(local) + " / Serveur · " + describe(current.champs[key]);
               comparison.append(heading, value);
             }
             const note = document.createElement("p");
@@ -229,18 +231,25 @@
       records.append(title);
       const list = document.createElement("dl");
       records.append(list);
+      const technical = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Informations techniques";
+      const technicalFields = document.createElement("dl");
+      technical.append(summary, technicalFields);
       const fields = data.forms[record.family].champs;
       for (const field of fields) {
         const value = record.state.champs[field.name];
-        if (value == null || field.types) continue;
+        const validation = EntityFormView.validationLabel(field.name, record.family);
+        if (value === undefined || (value === null && !validation) || field.types) continue;
         const dt = document.createElement("dt"),
           dd = document.createElement("dd");
-        dt.textContent = field.label;
-        dd.textContent =
-          data.forms[record.family].options[field.name]?.find((x) => x.id === String(value))?.label ||
-          String(value);
-        list.append(dt, dd);
+        dt.textContent = validation || field.label;
+        dd.textContent = validation ? EntityFormView.validationValue(value)
+          : data.forms[record.family].options[field.name]?.find((x) => x.id === String(value))?.label ||
+            (DisplayDate.isField(field.name) ? DisplayDate.format(value) : String(value));
+        (validation ? technicalFields : list).append(dt, dd);
       }
+      if (technicalFields.childElementCount) records.append(technical);
       for (const link of record.links?.items || []) {
         const row = document.createElement("p");
         row.textContent = link.liens.join(", ") + " · " + link.libelle;

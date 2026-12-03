@@ -161,6 +161,7 @@ ${technical ? "" : `
             </select>
           </label>
           <span id="url-content-status" role="status"></span>
+          ${interfaceType === "map" ? '<div class="editor-actions"><button type="button" id="save-map-preferences">Enregistrer</button></div>' : ''}
         </div>
         ${interfaceType === "map" ? '<div id="map-settings-host"></div>' : ''}
       </dialog>`;
@@ -191,6 +192,14 @@ ${technical ? "" : `
     sync.addEventListener("change", () => {
       HeritageSelectionSync.writePreference(sync.checked);
       onSelectionChange(sync.checked);
+    });
+    document.querySelector("#save-map-preferences")?.addEventListener("click", () => {
+      try {
+        localStorage.setItem(HeritageSelectionSync.PREFERENCE_KEY, String(sync.checked));
+        localStorage.setItem(tabKey, String(newTab.checked));
+        if (urlKey()) localStorage.setItem(urlKey(), urlMode.value);
+        document.querySelector("#interface-settings").close();
+      } catch { status.textContent = "Stockage local indisponible."; }
     });
     newTab.addEventListener("change", () => save(tabKey, String(newTab.checked)));
     urlMode.addEventListener("change", () => { save(urlKey(),urlMode.value); onUrlChange(); });
@@ -263,7 +272,7 @@ ${technical ? "" : `
     header.innerHTML = `
       <a class="app-brand view-switcher" href="${config.switchHref}" data-interface-target="${config.switchTarget}"
         aria-label="${interfaceType === "map" ? "Base" : "Carte"}" title="Ouvrir ${config.switchLabel}">
-        <img src="/branding/cartouche.png" alt="gemapi.dev" width="1200" height="400">
+        <img src="/branding/cartouche.png" alt="gemapi.app" width="1200" height="400">
       </a>
       <div class="header-navigation">
         <div class="app-navigation-viewport">
@@ -293,7 +302,13 @@ ${technical ? "" : `
         ${technical ? `
         <button id="session-account" class="header-action" type="button" disabled
           aria-label="Vérification de la session" title="Vérification de la session">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.657 3.582 3 8 3s8 -1.343 8 -3V6"/><path d="M4 12v6c0 1.657 3.582 3 8 3s8 -1.343 8 -3v-6"/></svg>
+          <svg data-session-icon="database" hidden viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.657 3.582 3 8 3s8 -1.343 8 -3V6"/><path d="M4 12v6c0 1.657 3.582 3 8 3s8 -1.343 8 -3v-6"/></svg>
+          <svg data-session-icon="database-off" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.983 8.978c3.955 -.182 7.017 -1.446 7.017 -2.978c0 -1.657 -3.582 -3 -8 -3c-1.661 0 -3.204 .19 -4.483 .515m-2.783 1.228c-.471 .382 -.734 .808 -.734 1.257c0 1.22 1.944 2.271 4.734 2.74"/>
+            <path d="M4 6v6c0 1.657 3.582 3 8 3c.986 0 1.93 -.067 2.802 -.19m3.187 -.82c1.251 -.53 2.011 -1.228 2.011 -1.99v-6"/>
+            <path d="M4 12v6c0 1.657 3.582 3 8 3c3.217 0 5.991 -.712 7.261 -1.74m.739 -3.26v-4"/>
+            <path d="M3 3l18 18"/>
+          </svg>
         </button>` : ""}
         <span id="network-status" class="header-action header-network-status" role="img" aria-label="État du serveur en cours de vérification" title="État du serveur en cours de vérification" aria-live="polite" aria-atomic="true">
           <svg data-network-icon="network" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M6 9a6 6 0 1 0 12 0a6 6 0 0 0 -12 0"/><path d="M12 3c1.333 .333 2 2.333 2 6s-.667 5.667 -2 6"/><path d="M12 3c-1.333 .333 -2 2.333 -2 6s.667 5.667 2 6"/><path d="M6 9h12"/><path d="M3 20h7"/><path d="M14 20h7"/><path d="M10 20a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M12 15v3"/></svg>
@@ -411,12 +426,16 @@ ${technical ? "" : `
       } else {
         brand.removeAttribute("href");
         brand.setAttribute("aria-disabled","true");
-        brand.setAttribute("aria-label","gemapi.dev");
-        brand.title = "gemapi.dev";
+        brand.setAttribute("aria-label","gemapi.app");
+        brand.title = "gemapi.app";
       }
       interInterfacePreferences.forEach((item) => {
-        item.hidden = !current.canUseInterInterfacePreferences;
+        item.hidden = interfaceType === "map" ? standalone : !current.canUseInterInterfacePreferences;
       });
+      if (interfaceType === "map") {
+        dialog.querySelector(".interface-preferences").hidden = standalone;
+        dialog.querySelector("#map-settings-host").hidden = !standalone;
+      }
       desktopTools.forEach((item) => { item.hidden = !current.canUseDesktopMapTools; });
       externalMapLayers.forEach((item) => { item.hidden = !current.canShowExternalMapLayers; });
       fieldTools.forEach((item) => { item.hidden = !current.canUseFieldMapTools; });
