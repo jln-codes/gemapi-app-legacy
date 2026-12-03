@@ -160,11 +160,15 @@ def main():
         db.autocommit = True
         if args.operation == "list":
             target.verify(db)
-            rows = db.execute("""SELECT rolname,rolcanlogin,rolconnlimit,rolvaliduntil::text FROM pg_roles
-                WHERE shobj_description(oid,'pg_authid')=%s ORDER BY rolname""", (target.marker + ":user",))
-            for name, active, limit, expiry in rows:
-                groups = [PROFILES[target.groups.index(g)] for g,*_ in memberships(db,name) if g in target.groups]
-                print(name, "LOGIN" if active else "NOLOGIN", ",".join(groups) or "—", limit, expiry or "—", sep="\t")
+            rows = db.execute("""
+                SELECT u.rolname,u.rolcanlogin,u.rolconnlimit,u.rolvaliduntil::text,g.rolname
+                FROM pg_roles u LEFT JOIN pg_auth_members m ON m.member=u.oid
+                LEFT JOIN pg_roles g ON g.oid=m.roleid
+                WHERE shobj_description(u.oid,'pg_authid')=%s ORDER BY u.rolname
+            """, (target.marker + ":user",))
+            for name, active, limit, expiry, group in rows:
+                profile = PROFILES[target.groups.index(group)] if group in target.groups else "—"
+                print(name, "LOGIN" if active else "NOLOGIN", profile, limit, expiry or "—", sep="\t")
             return
         db.execute("SELECT pg_advisory_lock(hashtextextended(%s,0))", ("gemapi:account:"+args.login,))
         change(db, target, args, password)
