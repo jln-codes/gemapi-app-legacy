@@ -4895,8 +4895,10 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
 .create-menu-list summary { cursor: pointer; font-weight: 650; padding: .55rem .75rem; }
 .create-menu-list details button { display: block; width: 100%; padding-left: 1.6rem; }
 
-.legend-rain-item #rain-controls { margin: .25rem 0 .35rem 1.5rem; }
-.legend-rain-item select { font: inherit; max-width: 100%; }
+.legend-external-group:has(> .legend-rain-item) { grid-template-columns: minmax(0, 1fr); }
+.legend-rain-item { container-type: inline-size; min-width: 0; }
+.legend-rain-item #rain-controls { margin: .25rem 0; }
+.legend-rain-item select { font: inherit; min-width: 0; max-width: 100%; }
 .legend-rain-item small { display: block; font-size: .78rem; }
 .legend-rain-item small:empty { display: none; }
 .legend-rain-item #rain-period { color: var(--text-muted, #475569); }
@@ -4906,6 +4908,18 @@ body:not(.show-uuid) .base-detail .disorder-related-object-id { display: none; }
   transform: rotate(45deg); box-shadow: 0 0 0 1px #164f79;
 }
 .rain-marker { text-align: center; padding-top: 3px; }
-.rain-marker.unavailable span { background: white; border: 2px dashed #476173; box-shadow: none; }
+.rain-marker.unavailable span, .legend-rain-item i.rain-drop.unavailable {
+  position: relative; background: white; border-color: #476173; box-shadow: none;
+}
+.rain-marker.unavailable span::after, .legend-rain-item i.rain-drop.unavailable::after {
+  content: ""; position: absolute; background: #354859; width: 21px; height: 3px;
+  left: 50%; top: 50%; transform: translate(-50%, -50%); outline: 1px solid white;
+}
+.rain-selectors { display: flex; align-items: center; gap: .3rem; font-size: clamp(.67rem, 3.55cqi, .78rem); }
+.legend .rain-selectors label { display: flex; flex: none; gap: .15rem; align-items: center; }
+#rain-scale { font-size: .78rem; color: var(--text-muted, #475569); }
+#rain-scale small { margin-top: .2rem; }
+.rain-attribution a { color: inherit; }
+.rain-raster { image-rendering: auto; }
 .rain-popup { max-width: 250px; }
 .rain-popup p { margin: .3rem 0; }

@@ -13,6 +13,7 @@ dependencies = [
     "fastapi>=0.121,<1",
     "httpx==0.28.1",
     "matplotlib>=3.8,<4",
+    "numpy>=1.24,<3",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2,<3",
     "pypdf>=5,<7",

@@ -14,7 +14,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/branding/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/branding/favicon-16x16.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/branding/apple-touch-icon.png">
-    <title>gemapi.app</title>
+    <title>Carte — gemapi.app</title>
     <meta name="description" content="gemapi.app — cartographie et données.">
     <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="/static/css/modal.css">
@@ -106,13 +106,15 @@
               <div class="legend-external-group">
                 <div class="legend-rain-item">
                   <label><input id="rain-stations" type="checkbox" disabled><i class="rain-drop" aria-hidden="true"></i>Pluviomètres Infoclimat</label>
-                  <label>Surface de pluie <select id="rain-method" aria-label="Surface de pluie" disabled>
-                    <option value="">Aucune</option><option value="thiessen">Thiessen</option><option value="idw">IDW · interpolation</option>
-                  </select></label>
                   <div id="rain-controls" hidden>
-                    <label>Période <select id="rain-duration" aria-label="Durée du cumul pluviométrique">
-                      <option value="1">1 j</option><option value="3">3 j</option><option value="7">7 j</option><option value="15">15 j</option>
-                    </select></label>
+                    <div class="rain-selectors">
+                      <label>Méthode <select id="rain-method" disabled>
+                        <option value="thiessen">Thiessen</option><option value="idw">Interpolation IDW</option>
+                      </select></label>
+                      <label>Période <select id="rain-duration" aria-label="Durée du cumul pluviométrique">
+                        <option value="1">1 j</option><option value="3">3 j</option><option value="7">7 j</option><option value="15">15 j</option>
+                      </select></label>
+                    </div>
                     <small id="rain-period"></small>
                   </div>
                   <div id="rain-scale" aria-live="polite"></div>

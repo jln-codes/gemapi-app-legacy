@@ -21,7 +21,7 @@
     const status = el("rain-status"), period = el("rain-period");
     let payload, controller, loading, enabled, timer, expires = 0;
     const surface = RainSurface.attach(map, read);
-    const visible = () => toggle.checked || Boolean(surface.method.value);
+    const visible = () => toggle.checked;
     const points = L.layerGroup();
     const icons = [false,true].map(ok => L.divIcon({className:"rain-marker"+(ok?"":" unavailable"),
       html:"<span></span>", iconSize:[24,24], iconAnchor:[12,12]}));
@@ -45,13 +45,13 @@
       if (payload.stale) add("Cache ancien ou acquisition indisponible");
       if (s.anomaly) add("Qualité du lot : "+s.anomaly.replaceAll("_"," "));
       add("Dernière acquisition : "+(s.success ? s.success.replace("T"," ").replace("Z"," UTC") : "aucune"));
-      box.append(RainSurface.attribution([s.license,...s.sources]));
+      box.append(RainSurface.attribution([s.license,...s.sources], true));
       return box;
     }
     function render() {
       points.clearLayers();
       period.textContent = "";
-      void surface.render(duration.value, payload);
+      void surface.render(duration.value, visible() ? payload : null);
       if (!payload || !visible()) return;
       const n = duration.value;
       const selected = payload.stations;
@@ -59,13 +59,28 @@
       status.textContent = [!navigator.onLine ? "Hors connexion." : "", info, payload.stale ? "Cache ancien ou incomplet." : "",
         !selected.length && !info ? "Aucune station autorisée sur ce territoire." : ""].filter(Boolean).join(" ");
       if (selected.length) period.textContent = interval(selected[0].periods[n]);
-      if (!toggle.checked) return;
+      const atPosition = new Map();
+      for (const station of selected) {
+        const key = station.coordinates.join(",");
+        if (!atPosition.has(key)) atPosition.set(key, []);
+        atPosition.get(key).push(station);
+      }
       for (const s of selected) {
         const p = s.periods[n], usable = ["complet","partiel"].includes(p.state);
         const [lon,lat] = s.coordinates;
         const marker = L.marker([lat,lon], {pane:LeafletLayerOrder.PANES.HYDROMETRY.name,
           icon:icons[Number(usable)], title:s.name, alt:s.name});
-        marker.bindPopup(() => popup(s,p)).addTo(points);
+        marker.bindPopup(() => {
+          const content = popup(s,p);
+          for (const other of atPosition.get(s.coordinates.join(","))) {
+            if (other.id === s.id) continue;
+            const details = document.createElement("details"), summary = document.createElement("summary");
+            summary.textContent = other.name + " · même position";
+            details.append(summary, popup(other,other.periods[n]));
+            content.append(details);
+          }
+          return content;
+        }, {maxHeight:280}).addTo(points);
       }
       points.addTo(map);
     }
@@ -114,12 +129,23 @@
       enabled = active;
       toggle.checked = false;
       toggle.disabled = surface.method.disabled = !active;
-      surface.method.value = "";
+      surface.method.value = "thiessen";
       duration.value = "1";
       invalidate();
     }
     surface.method.addEventListener("change", refresh);
-    toggle.addEventListener("change", refresh);
+    const forecast = document.querySelector('[data-layer-toggle="precipitations"]');
+    function disable(control) {
+      control.checked = false;
+      control.dispatchEvent(new Event("change"));
+    }
+    toggle.addEventListener("change", () => {
+      if (toggle.checked && forecast.checked) disable(forecast);
+      void refresh();
+    });
+    forecast.addEventListener("change", () => {
+      if (forecast.checked && toggle.checked) disable(toggle);
+    });
     duration.addEventListener("change", render);
     addEventListener("online", invalidate);
     addEventListener("offline", () => {

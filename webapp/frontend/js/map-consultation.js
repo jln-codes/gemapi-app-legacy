@@ -46,7 +46,8 @@
     const rows = [
       ".navigation-panel-title", ".heritage-selection-summary", "#heritage-loading",
       ".heritage-branch h3", ".tree-row", ".tree-consultation", "summary",
-      "label", ".legend-disorder-urgencies", ".basemap-selector-status",
+      "label:not(.rain-selectors > label)", ".rain-selectors", "#rain-period", "#rain-scale > small",
+      "#rain-status", ".legend-disorder-urgencies", ".basemap-selector-status",
       "#weather-status", "#hydro-status", ".weather-legend-row", "#lidar-status", "#lidar-range",
     ].join(",");
     let observer;

@@ -22,7 +22,7 @@ test("Carte, Base et branding depuis le proxy", async ({ page }) => {
   await expect(page).toHaveTitle("Connexion · gemapi.app");
   await expect(page.getByRole("img", { name: "gemapi.app" })).toBeVisible();
   await page.goto("/carte");
-  await expect(page).toHaveTitle("gemapi.app");
+  await expect(page).toHaveTitle("Carte — gemapi.app");
   await expect(page.locator('meta[name="application-name"]')).toHaveAttribute("content", "gemapi.app");
   await expect(page.getByRole("img", { name: "gemapi.app" })).toBeVisible();
   await expectLoginOnly(page);
@@ -37,10 +37,16 @@ test("Carte, Base et branding depuis le proxy", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Base", exact: true }).click();
   await expect(page).toHaveURL(/\/base$/);
-  await expect(page).toHaveTitle("Données — gemapi.app");
+  await expect(page).toHaveTitle("Base — gemapi.app");
   await expect(page.getByRole("img", { name: "gemapi.app" })).toBeVisible();
   await expect(page.locator("#session-account")).toBeVisible();
   await expect(page.getByRole("link", { name: "Carte", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#session-account")).toBeVisible();
+  await expect(page).toHaveTitle("Base — gemapi.app");
+  await page.goBack();
+  await expect(page).toHaveURL(url=>url.pathname==="/carte");
+  await expect(page).toHaveTitle("Carte — gemapi.app");
   expect(pageErrors).toEqual([]);
 });
 
